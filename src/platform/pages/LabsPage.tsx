@@ -2,6 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { FlaskConical } from 'lucide-react';
 import { AlgebraPlayground } from '../../components/workbench/AlgebraPlayground';
 import { AnomalyWorkbench } from '../../components/workbench/AnomalyWorkbench';
+import { BayesExplorerWorkbench } from '../../components/workbench/BayesExplorerWorkbench';
+import { DescriptiveStatsWorkbench } from '../../components/workbench/DescriptiveStatsWorkbench';
+import { DistributionSimulatorWorkbench } from '../../components/workbench/DistributionSimulatorWorkbench';
+import { InferenceCIWorkbench } from '../../components/workbench/InferenceCIWorkbench';
 import { NormalizationWorkbench } from '../../components/workbench/NormalizationWorkbench';
 import { SchemaMapperWorkbench } from '../../components/workbench/SchemaMapperWorkbench';
 import { SQLWorkbench } from '../../components/workbench/SQLWorkbench';
@@ -122,6 +126,18 @@ export const LabsPage: React.FC<LabsPageProps> = ({ course, onGoLearn }) => {
             title={activeLab.title}
             caption={activeLab.subtitle}
           />
+        )}
+        {activeLab.engineKind === 'stats-descriptive' && (
+          <DescriptiveStatsWorkbench title={activeLab.title} caption={activeLab.subtitle} />
+        )}
+        {activeLab.engineKind === 'stats-bayes' && (
+          <BayesExplorerWorkbench title={activeLab.title} caption={activeLab.subtitle} />
+        )}
+        {activeLab.engineKind === 'stats-distribution' && (
+          <DistributionSimulatorWorkbench title={activeLab.title} caption={activeLab.subtitle} />
+        )}
+        {activeLab.engineKind === 'stats-inference' && (
+          <InferenceCIWorkbench title={activeLab.title} caption={activeLab.subtitle} />
         )}
       </div>
     </div>

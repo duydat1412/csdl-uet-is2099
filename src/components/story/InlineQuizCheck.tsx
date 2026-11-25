@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCircle2, HelpCircle, XCircle } from 'lucide-react';
+import { CheckCircle2, HelpCircle, Lightbulb } from 'lucide-react';
 import { QuizChallenge } from '../../domain/types';
 import { RichText } from '../common/RichText';
 
@@ -59,8 +59,8 @@ export const InlineQuizCheck: React.FC<InlineQuizCheckProps> = ({
           let bg = 'var(--bg-canvas)';
 
           if (submitted && isSelected) {
-            border = optIsAnswer ? 'var(--success-border)' : 'var(--error-border)';
-            bg = optIsAnswer ? 'var(--success-bg)' : 'var(--error-bg)';
+            border = optIsAnswer ? 'var(--success-border)' : 'var(--coach-border)';
+            bg = optIsAnswer ? 'var(--success-bg)' : 'var(--coach-bg)';
           } else if (isSelected) {
             border = 'var(--accent-border)';
             bg = 'var(--accent-soft)';
@@ -95,7 +95,7 @@ export const InlineQuizCheck: React.FC<InlineQuizCheckProps> = ({
                 optIsAnswer ? (
                   <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--success-text)' }} />
                 ) : (
-                  <XCircle className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--error-text)' }} />
+                  <Lightbulb className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--coach-text)' }} />
                 )
               )}
             </button>
@@ -105,15 +105,17 @@ export const InlineQuizCheck: React.FC<InlineQuizCheckProps> = ({
 
       {submitted && chosenOption && (
         <div
-          className="mt-3 p-3 rounded-lg border text-xs sm:text-sm leading-relaxed"
+          className="mt-3 p-3 rounded-lg border text-xs sm:text-sm leading-relaxed transition-opacity"
           style={{
-            backgroundColor: isCorrect ? 'var(--success-bg)' : 'var(--error-bg)',
-            borderColor: isCorrect ? 'var(--success-border)' : 'var(--error-border)',
-            color: isCorrect ? 'var(--success-text)' : 'var(--error-text)',
+            backgroundColor: isCorrect ? 'var(--success-bg)' : 'var(--coach-bg)',
+            borderColor: isCorrect ? 'var(--success-border)' : 'var(--coach-border)',
+            color: isCorrect ? 'var(--success-text)' : 'var(--coach-text)',
           }}
         >
           <div className="font-bold mb-0.5">
-            {isCorrect ? 'Chính xác! Bước tiếp theo đã được mở khóa.' : 'Chưa đúng — hãy xem giải thích bên dưới và thử lại:'}
+            {isCorrect
+              ? 'Chính xác! Bước tiếp theo đã được mở khóa.'
+              : 'Chưa khớp — cùng rà lại bẫy hay gặp và chọn thử lại nhé:'}
           </div>
           <RichText content={chosenOption.explanation} />
         </div>

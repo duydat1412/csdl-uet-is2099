@@ -16,7 +16,7 @@ import { APP_VERSION } from './platform/version';
 import { isThemeDark, ProgressProvider, useProgress } from './store/progressStore';
 
 const StudyHubShellInner: React.FC = () => {
-  const { state: hubState, navigate, selectCourse } = useHub();
+  const { state: hubState, navigate, selectCourse, toggleFocusMode } = useHub();
   const { state: progressState, selectLesson } = useProgress();
   const activeCourse = useMemo(
     () => findCourseById(hubState.activeCourseId),
@@ -29,7 +29,7 @@ const StudyHubShellInner: React.FC = () => {
 
   const isDark = isThemeDark(progressState.theme);
 
-  // Global keyboard shortcuts: Ctrl/Cmd+K -> Search; Alt+1..5 -> Switch Pages
+  // Global keyboard shortcuts: Ctrl/Cmd+K -> Search; Alt+F -> Focus Tunnel; Alt+1..5 -> Switch Pages
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -38,6 +38,11 @@ const StudyHubShellInner: React.FC = () => {
         return;
       }
       if (e.altKey && !e.ctrlKey && !e.metaKey) {
+        if (e.key.toLowerCase() === 'f') {
+          e.preventDefault();
+          toggleFocusMode();
+          return;
+        }
         const routeByDigit: Record<string, HubRouteId> = {
           '1': 'home',
           '2': 'dashboard',
@@ -54,7 +59,7 @@ const StudyHubShellInner: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [navigate]);
+  }, [navigate, toggleFocusMode]);
 
   const commandActions = useMemo<CommandPaletteAction[]>(() => {
     const list: CommandPaletteAction[] = [
@@ -104,6 +109,16 @@ const StudyHubShellInner: React.FC = () => {
           setExternalRefOpen(true);
         },
       },
+      {
+        id: 'toggle-focus-mode',
+        category: 'Tập trung',
+        title: hubState.focusMode
+          ? 'Tắt Focus Tunnel Mode (Alt+F)'
+          : 'Bật Focus Tunnel Mode — Ẩn nhiễu & Thu gọn bước cũ (Alt+F)',
+        onSelect: () => {
+          toggleFocusMode();
+        },
+      },
     ];
 
     for (const c of ALL_COURSES) {
@@ -146,18 +161,19 @@ const StudyHubShellInner: React.FC = () => {
     }
 
     return list;
-  }, [activeCourse, navigate, selectCourse, selectLesson]);
+  }, [activeCourse, hubState.focusMode, navigate, selectCourse, selectLesson, toggleFocusMode]);
 
   return (
     <HubKonstaShell isDark={isDark}>
-      {hubState.activeRoute !== 'home' && (
-        <FloatingGlassDock
-          courses={ALL_COURSES}
-          activeCourse={activeCourse}
-          onOpenCommandPalette={() => setCommandOpen(true)}
-          onOpenChangelog={() => setChangelogOpen(true)}
-        />
-      )}
+      {hubState.activeRoute !== 'home' &&
+        !(hubState.focusMode && hubState.activeRoute === 'learn') && (
+          <FloatingGlassDock
+            courses={ALL_COURSES}
+            activeCourse={activeCourse}
+            onOpenCommandPalette={() => setCommandOpen(true)}
+            onOpenChangelog={() => setChangelogOpen(true)}
+          />
+        )}
 
       <SceneTransition sceneKey={`${hubState.activeRoute}-${activeCourse.id}`} className="flex-1 w-full">
         {hubState.activeRoute === 'home' && (

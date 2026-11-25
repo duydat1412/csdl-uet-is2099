@@ -30,7 +30,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 }) => {
   const { state: hubState, navigate, selectCourse, setDailyGoalTarget, resetHubStats } =
     useHub();
-  const { state: progressState, isLessonCompleted, isStepCompleted } = useProgress();
+  const { state: progressState, selectLesson, isLessonCompleted, isStepCompleted } = useProgress();
 
   const todayIso = getLocalIsoDate();
   const todayCount = hubState.dailyActivityByDate[todayIso] ?? 0;
@@ -61,6 +61,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     courseLessons[0] ??
     null;
 
+  const nextSpotlightLesson =
+    (currentLessonObj && !isLessonCompleted(currentLessonObj.id)
+      ? currentLessonObj
+      : courseLessons.find((l) => !isLessonCompleted(l.id))) ??
+    currentLessonObj;
+
   return (
     <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 pb-20">
       {/* Header Row */}
@@ -88,6 +94,55 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           <span>Đặt lại Streak</span>
         </button>
       </div>
+
+      {/* Single-Next-Action Spotlight (ADHD Low-Friction Focus Anchor) */}
+      {nextSpotlightLesson && (
+        <IosGlassSurface className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1 min-w-0">
+            <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--accent-primary)' }}>
+              Hành động duy nhất tiếp theo · ~{nextSpotlightLesson.estimatedMinutes} phút
+            </div>
+            <div className="text-base sm:text-lg font-bold leading-snug truncate">
+              <span className="font-mono mr-1.5" style={{ color: 'var(--accent-primary)' }}>
+                {nextSpotlightLesson.orderLabel}
+              </span>
+              {nextSpotlightLesson.title}
+            </div>
+            <p className="text-xs sm:text-sm truncate" style={{ color: 'var(--text-secondary)' }}>
+              {activeCourse.code} · {nextSpotlightLesson.slideRange}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                selectLesson(nextSpotlightLesson.id);
+                navigate('learn');
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer"
+              style={{ backgroundColor: 'var(--accent-primary)', color: '#FFFFFF' }}
+            >
+              <span>Vào học ngay bước tiếp theo</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+            {activeCourse.exams.length > 0 && (
+              <button
+                type="button"
+                onClick={() => navigate('exams')}
+                className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold border cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  color: 'var(--text-secondary)',
+                  borderColor: 'var(--border-subtle)',
+                }}
+              >
+                <ClipboardCheck className="w-3.5 h-3.5" />
+                <span>Thi thử 90p</span>
+              </button>
+            )}
+          </div>
+        </IosGlassSurface>
+      )}
 
       {/* Top 3 KPI Glass Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

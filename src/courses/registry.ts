@@ -1,9 +1,9 @@
 import {
   COURSE_TEMPLATE_MANIFEST,
   INT2210_PREVIEW_COURSE,
-  MAT1052_PREVIEW_COURSE,
 } from './_course-template';
 import { IS2099_COURSE } from './is2099-database';
+import { MAT1052_COURSE } from './mat1052-probability';
 import { CourseManifest } from '../platform/types';
 
 /**
@@ -13,7 +13,7 @@ import { CourseManifest } from '../platform/types';
  */
 export const ALL_COURSES: CourseManifest[] = [
   IS2099_COURSE,
-  MAT1052_PREVIEW_COURSE,
+  MAT1052_COURSE,
   INT2210_PREVIEW_COURSE,
   COURSE_TEMPLATE_MANIFEST,
 ];

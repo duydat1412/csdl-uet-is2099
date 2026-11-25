@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, GitFork, Layers, Sigma, Table2, X } from 'lucide-react';
+import { BookOpen, GitFork, Layers, Sigma, Table2, TableProperties, X } from 'lucide-react';
+import { findCourseById } from '../../courses/registry';
+import { useHub } from '../../platform/store/hubStore';
 import { MathFormula } from '../common/MathFormula';
 import { RichText } from '../common/RichText';
 
@@ -9,9 +11,37 @@ export interface ReferenceDrawerProps {
 }
 
 type RefTab = 'algebra' | 'norm-sql' | 'er' | 'mapping';
+type CourseRefTab = 'formulas' | 'tables';
+
+const UET_CRITICAL_TABLE_MARKDOWN = [
+  '| Độ tin cậy | Hai đuôi $\\alpha$ | Một đuôi $\\alpha/2$ | $Z_{\\text{crit}}$ | $t_{df=5}$ | $t_{df=10}$ | $t_{df=20}$ | $t_{df=30}$ |',
+  '| --- | --- | --- | --- | --- | --- | --- | --- |',
+  '| $80\\%$ | $0.20$ | $0.10$ | $1.282$ | $1.476$ | $1.372$ | $1.325$ | $1.310$ |',
+  '| $90\\%$ | $0.10$ | $0.05$ | $1.645$ | $2.015$ | $1.812$ | $1.725$ | $1.697$ |',
+  '| $95\\%$ | $0.05$ | $0.025$ | $1.960$ | $2.571$ | $2.228$ | $2.086$ | $2.042$ |',
+  '| $98\\%$ | $0.02$ | $0.01$ | $2.326$ | $3.365$ | $2.764$ | $2.528$ | $2.457$ |',
+  '| $99\\%$ | $0.01$ | $0.005$ | $2.576$ | $4.032$ | $3.169$ | $2.845$ | $2.750$ |',
+].join('\n');
+
+const UET_NORMAL_PHI_MARKDOWN = [
+  '| $z$ | $\\Phi(z) = P(Z \\le z)$ | $z$ | $\\Phi(z) = P(Z \\le z)$ |',
+  '| --- | --- | --- | --- |',
+  '| $-2.50$ | $0.0062$ | $0.50$ | $0.6915$ |',
+  '| $-2.00$ | $0.0228$ | $1.00$ | $0.8413$ |',
+  '| $-1.96$ | $0.0250$ | $1.28$ | $0.8997$ |',
+  '| $-1.645$ | $0.0500$ | $1.645$ | $0.9500$ |',
+  '| $-1.00$ | $0.1587$ | $1.96$ | $0.9750$ |',
+  '| $-0.50$ | $0.3085$ | $2.00$ | $0.9772$ |',
+  '| $0.00$ | $0.5000$ | $2.576$ | $0.9950$ |',
+].join('\n');
 
 export const ReferenceDrawer: React.FC<ReferenceDrawerProps> = ({ open, onClose }) => {
+  const { state: hubState } = useHub();
+  const activeCourse = findCourseById(hubState.activeCourseId);
+  const isIs2099 = activeCourse.id === 'is2099';
+
   const [tab, setTab] = useState<RefTab>('algebra');
+  const [courseTab, setCourseTab] = useState<CourseRefTab>('formulas');
 
   useEffect(() => {
     if (!open) return;
@@ -52,9 +82,13 @@ export const ReferenceDrawer: React.FC<ReferenceDrawerProps> = ({ open, onClose 
           <div className="flex items-center gap-2">
             <BookOpen className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
             <div>
-              <h2 className="text-sm font-bold leading-tight">Sổ tay Ký hiệu & Công thức UET</h2>
+              <h2 className="text-sm font-bold leading-tight">
+                {isIs2099 ? 'Sổ tay Ký hiệu & Công thức UET' : `${activeCourse.code} · Sổ tay Công thức & Tra cứu`}
+              </h2>
               <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                Chuẩn bài giảng Nhập môn Cơ sở dữ liệu (C1 → C4_1 &amp; SQL)
+                {isIs2099
+                  ? 'Chuẩn bài giảng Nhập môn Cơ sở dữ liệu (C1 → C4_1 & SQL)'
+                  : activeCourse.title}
               </p>
             </div>
           </div>
@@ -72,34 +106,138 @@ export const ReferenceDrawer: React.FC<ReferenceDrawerProps> = ({ open, onClose 
           </button>
         </div>
 
-        <div
-          className="px-5 pt-3 pb-0 border-b flex flex-wrap gap-1.5"
-          style={{ borderColor: 'var(--border-subtle)' }}
-        >
-          {[
-            { id: 'algebra' as const, label: 'Đại số QH (C3_2)', Icon: Sigma },
-            { id: 'norm-sql' as const, label: 'Chuẩn hóa & SQL (C4_1)', Icon: GitFork },
-            { id: 'er' as const, label: 'ER & EER (C2)', Icon: Layers },
-            { id: 'mapping' as const, label: 'Ánh xạ ER → Bảng (C3_1)', Icon: Table2 },
-          ].map(({ id, label, Icon }) => {
-            const active = tab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setTab(id)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer"
-                style={{
-                  borderColor: active ? 'var(--accent-primary)' : 'transparent',
-                  color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                }}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{label}</span>
-              </button>
-            );
-          })}
-        </div>
+        {!isIs2099 ? (
+          <>
+            <div
+              className="px-5 pt-3 pb-0 border-b flex flex-wrap gap-1.5"
+              style={{ borderColor: 'var(--border-subtle)' }}
+            >
+              {[
+                { id: 'formulas' as const, label: 'Công thức cốt lõi (LaTeX)', Icon: Sigma },
+                ...(activeCourse.id === 'mat1052'
+                  ? [{ id: 'tables' as const, label: 'Bảng tra Z & Student-t (UET)', Icon: TableProperties }]
+                  : []),
+              ].map(({ id, label, Icon }) => {
+                const active = courseTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setCourseTab(id)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer"
+                    style={{
+                      borderColor: active ? 'var(--accent-primary)' : 'transparent',
+                      color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                    }}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="p-5 space-y-4 text-sm leading-relaxed">
+              {courseTab === 'formulas' &&
+                (activeCourse.formulaSections.length > 0 ? (
+                  activeCourse.formulaSections.map((sec) => (
+                    <section
+                      key={sec.id}
+                      className="rounded-lg p-3.5 border space-y-2"
+                      style={{
+                        backgroundColor: 'var(--bg-subtle)',
+                        borderColor: 'var(--border-subtle)',
+                      }}
+                    >
+                      <h3
+                        className="text-xs font-bold uppercase tracking-wider"
+                        style={{ color: 'var(--accent-primary)' }}
+                      >
+                        {sec.title}
+                      </h3>
+                      <RichText content={sec.markdownLatex} />
+                    </section>
+                  ))
+                ) : (
+                  <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                    Môn học này chưa khai báo mục công thức riêng.
+                  </p>
+                ))}
+
+              {courseTab === 'tables' && activeCourse.id === 'mat1052' && (
+                <div className="space-y-4">
+                  <section
+                    className="rounded-lg p-3.5 border space-y-2"
+                    style={{
+                      backgroundColor: 'var(--bg-subtle)',
+                      borderColor: 'var(--border-subtle)',
+                    }}
+                  >
+                    <h3
+                      className="text-xs font-bold tracking-wide"
+                      style={{ color: 'var(--accent-primary)' }}
+                    >
+                      <RichText content={'Bảng 1 · Giá trị tới hạn $Z_{\\alpha/2}$ và Student-$t_{\\alpha/2, df}$ thường dùng'} />
+                    </h3>
+                    <div className="overflow-x-auto">
+                      <RichText content={UET_CRITICAL_TABLE_MARKDOWN} />
+                    </div>
+                  </section>
+
+                  <section
+                    className="rounded-lg p-3.5 border space-y-2"
+                    style={{
+                      backgroundColor: 'var(--bg-subtle)',
+                      borderColor: 'var(--border-subtle)',
+                    }}
+                  >
+                    <h3
+                      className="text-xs font-bold tracking-wide"
+                      style={{ color: 'var(--accent-primary)' }}
+                    >
+                      <RichText content={'Bảng 2 · Phân phối Chuẩn Tắc $\\Phi(z) = P(Z \\le z)$ nhanh'} />
+                    </h3>
+                    <div className="overflow-x-auto">
+                      <RichText content={UET_NORMAL_PHI_MARKDOWN} />
+                    </div>
+                    <div className="text-xs pt-1" style={{ color: 'var(--text-muted)' }}>
+                      <RichText content={'Ghi nhớ: $P(Z > z) = 1 - \\Phi(z)$ và $\\Phi(-z) = 1 - \\Phi(z)$. Trong bài thi UET, bạn có thể mở **Phòng Lab Phân phối** để tra $\\Phi(z)$ tới 4 chữ số thập phân.'} />
+                    </div>
+                  </section>
+                </div>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            <div
+              className="px-5 pt-3 pb-0 border-b flex flex-wrap gap-1.5"
+              style={{ borderColor: 'var(--border-subtle)' }}
+            >
+              {[
+                { id: 'algebra' as const, label: 'Đại số QH (C3_2)', Icon: Sigma },
+                { id: 'norm-sql' as const, label: 'Chuẩn hóa & SQL (C4_1)', Icon: GitFork },
+                { id: 'er' as const, label: 'ER & EER (C2)', Icon: Layers },
+                { id: 'mapping' as const, label: 'Ánh xạ ER → Bảng (C3_1)', Icon: Table2 },
+              ].map(({ id, label, Icon }) => {
+                const active = tab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setTab(id)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer"
+                    style={{
+                      borderColor: active ? 'var(--accent-primary)' : 'transparent',
+                      color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                    }}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
 
         <div className="p-5 space-y-5 text-sm leading-relaxed">
           {tab === 'algebra' && (
@@ -156,14 +294,14 @@ export const ReferenceDrawer: React.FC<ReferenceDrawerProps> = ({ open, onClose 
                   style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}
                 >
                   <div className="text-xs font-semibold">
-                    <RichText content="Phép chia $R(Z) \div S(X)$ với $X \subseteq Z$ và $Y = Z - X$:" />
+                    <RichText content={'Phép chia $R(Z) \div S(X)$ với $X \subseteq Z$ và $Y = Z - X$:'} />
                   </div>
                   <MathFormula
                     tex="T_1 \leftarrow \pi_Y(R) \;;\; T_2 \leftarrow \pi_Y((S \times T_1) - R) \;;\; T \leftarrow T_1 - T_2"
                     displayMode
                   />
                   <div className="text-xs font-semibold pt-1">
-                    <RichText content="Gom nhóm & Hàm tập hợp ($\text{COUNT}(A)$ bỏ qua `null`, còn $\text{COUNT}(*)$ đếm mọi bộ):" />
+                    <RichText content={'Gom nhóm & Hàm tập hợp ($\text{COUNT}(A)$ bỏ qua `null`, còn $\text{COUNT}(*)$ đếm mọi bộ):'} />
                   </div>
                   <MathFormula
                     tex="{}_{G_1, \dots, G_k}\mathcal{F}_{f_1(A_1), \dots, f_m(A_m)}(R)"
@@ -208,7 +346,7 @@ export const ReferenceDrawer: React.FC<ReferenceDrawerProps> = ({ open, onClose 
                 style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}
               >
                   <div className="text-xs font-semibold">
-                    <RichText content="7 Quy tắc vàng chuyển ER/EER sang Lược đồ Quan hệ (C3_1 tr. 26–40)" />
+                    <RichText content={'7 Quy tắc vàng chuyển ER/EER sang Lược đồ Quan hệ (C3_1 tr. 26–40)'} />
                   </div>
                 <RichText
                   content={[
@@ -262,6 +400,8 @@ export const ReferenceDrawer: React.FC<ReferenceDrawerProps> = ({ open, onClose 
             </section>
           )}
         </div>
+          </>
+        )}
       </aside>
     </div>
   );

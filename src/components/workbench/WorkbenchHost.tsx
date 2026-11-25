@@ -6,7 +6,11 @@ import { MicroStepSpec } from '../../domain/types';
 import { RichText } from '../common/RichText';
 import { AlgebraPlayground } from './AlgebraPlayground';
 import { AnomalyWorkbench } from './AnomalyWorkbench';
+import { BayesExplorerWorkbench } from './BayesExplorerWorkbench';
+import { DescriptiveStatsWorkbench } from './DescriptiveStatsWorkbench';
+import { DistributionSimulatorWorkbench, DistFamily } from './DistributionSimulatorWorkbench';
 import { ERDiagramCanvas } from './ERDiagramCanvas';
+import { InferenceCIWorkbench, InferenceLabMode } from './InferenceCIWorkbench';
 import { NormalizationWorkbench } from './NormalizationWorkbench';
 import { RelationTableView } from './RelationTableView';
 import { SQLWorkbench } from './SQLWorkbench';
@@ -188,6 +192,80 @@ export const WorkbenchHost: React.FC<WorkbenchHostProps> = ({
         title={wb.title}
         caption={wb.caption}
         initialSql={wb.initialSql}
+      />
+    );
+  }
+
+  const numericChallenge = ch?.type === 'stats-numeric' ? ch : undefined;
+  const numericSolved = Boolean(
+    numericChallenge &&
+      savedAnswer &&
+      !Number.isNaN(Number(savedAnswer)) &&
+      Math.abs(Number(savedAnswer) - numericChallenge.targetValue) <= numericChallenge.tolerance,
+  );
+
+  if (wb?.kind === 'stats-descriptive') {
+    return (
+      <DescriptiveStatsWorkbench
+        title={wb.title}
+        caption={wb.caption}
+        presetMode={
+          (wb.statsPreset?.mode as 'boxplot' | 'regression' | 'simpson' | undefined) ?? 'boxplot'
+        }
+        challenge={numericChallenge}
+        savedAnswer={savedAnswer}
+        isCompleted={numericSolved}
+        onSaveAnswer={onSaveAnswer}
+        onSolved={onSolved}
+      />
+    );
+  }
+
+  if (wb?.kind === 'stats-bayes') {
+    return (
+      <BayesExplorerWorkbench
+        title={wb.title}
+        caption={wb.caption}
+        initialPrior={typeof wb.statsPreset?.prior === 'number' ? wb.statsPreset.prior : undefined}
+        initialSensitivity={
+          typeof wb.statsPreset?.sensitivity === 'number' ? wb.statsPreset.sensitivity : undefined
+        }
+        initialFpr={typeof wb.statsPreset?.fpr === 'number' ? wb.statsPreset.fpr : undefined}
+        challenge={numericChallenge}
+        savedAnswer={savedAnswer}
+        isCompleted={numericSolved}
+        onSaveAnswer={onSaveAnswer}
+        onSolved={onSolved}
+      />
+    );
+  }
+
+  if (wb?.kind === 'stats-distribution') {
+    return (
+      <DistributionSimulatorWorkbench
+        title={wb.title}
+        caption={wb.caption}
+        presetFamily={(wb.statsPreset?.family as DistFamily | undefined) ?? 'normal'}
+        challenge={numericChallenge}
+        savedAnswer={savedAnswer}
+        isCompleted={numericSolved}
+        onSaveAnswer={onSaveAnswer}
+        onSolved={onSolved}
+      />
+    );
+  }
+
+  if (wb?.kind === 'stats-inference' || numericChallenge) {
+    return (
+      <InferenceCIWorkbench
+        title={wb?.title}
+        caption={wb?.caption}
+        presetMode={(wb?.statsPreset?.mode as InferenceLabMode | undefined) ?? 'hypothesis'}
+        challenge={numericChallenge}
+        savedAnswer={savedAnswer}
+        isCompleted={numericSolved}
+        onSaveAnswer={onSaveAnswer}
+        onSolved={onSolved}
       />
     );
   }

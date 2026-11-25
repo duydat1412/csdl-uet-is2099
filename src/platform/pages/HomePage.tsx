@@ -699,9 +699,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <li>
                   <button
                     type="button"
-                    onClick={() =>
-                      document.getElementById('course-catalog')?.scrollIntoView?.({ behavior: 'smooth' })
-                    }
+                    onClick={() => handleLaunchCourse('mat1052', 'learn')}
                     className="opacity-85 hover:opacity-100 hover:underline transition-opacity cursor-pointer text-left"
                   >
                     MAT1052 · Xác suất Thống kê

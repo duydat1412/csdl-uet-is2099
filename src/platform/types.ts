@@ -7,7 +7,16 @@ export interface LabToolDescriptor {
   title: string;
   subtitle: string;
   badge: string;
-  engineKind: 'algebra' | 'normalization' | 'sql' | 'er-schema' | 'anomaly';
+  engineKind:
+    | 'algebra'
+    | 'normalization'
+    | 'sql'
+    | 'er-schema'
+    | 'anomaly'
+    | 'stats-descriptive'
+    | 'stats-bayes'
+    | 'stats-distribution'
+    | 'stats-inference';
   defaultDatasetId?: string;
   defaultDiagramId?: string;
 }

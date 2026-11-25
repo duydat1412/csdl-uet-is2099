@@ -256,6 +256,23 @@ export interface SQLChallenge {
   hints: string[];
 }
 
+export interface NumericStepChallenge {
+  type: 'stats-numeric';
+  prompt: string;
+  targetValue: number;
+  tolerance: number;
+  unitLabel?: string;
+  precision?: number;
+  solutionLatex: string;
+  solutionSummary: string;
+  commonMistakeHints?: Array<{
+    wrongValue: number;
+    tolerance?: number;
+    coachMessage: string;
+  }>;
+  hints: string[];
+}
+
 export type WorkbenchChallenge =
   | QuizChallenge
   | AnomalySimChallenge
@@ -264,7 +281,8 @@ export type WorkbenchChallenge =
   | SchemaMapperChallenge
   | AlgebraChallenge
   | FDChallenge
-  | SQLChallenge;
+  | SQLChallenge
+  | NumericStepChallenge;
 
 export interface WorkbenchPanelConfig {
   kind:
@@ -275,7 +293,11 @@ export interface WorkbenchPanelConfig {
     | 'algebra'
     | 'normalization'
     | 'sql'
-    | 'dataset-preview';
+    | 'dataset-preview'
+    | 'stats-descriptive'
+    | 'stats-bayes'
+    | 'stats-distribution'
+    | 'stats-inference';
   datasetId?: string;
   diagramId?: string;
   title: string;
@@ -287,6 +309,13 @@ export interface WorkbenchPanelConfig {
     attributes: string[];
     fds: FunctionalDependencySpec[];
   };
+  statsPreset?: Record<string, unknown>;
+}
+
+export interface PredictionPromptSpec {
+  question: string;
+  options: string[];
+  revealNote: string;
 }
 
 export interface MicroStepSpec {
@@ -296,6 +325,7 @@ export interface MicroStepSpec {
   narrative: string;
   callouts?: CalloutSpec[];
   workedExamples?: WorkedExampleSpec[];
+  predictionPrompt?: PredictionPromptSpec;
   workbench?: WorkbenchPanelConfig;
   challenge?: WorkbenchChallenge;
 }

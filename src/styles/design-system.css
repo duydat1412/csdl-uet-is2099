@@ -49,6 +49,10 @@
   --error-text: #991B1B;
   --error-border: rgba(239, 68, 68, 0.34);
 
+  --coach-bg: rgba(245, 158, 11, 0.10);
+  --coach-text: #78350F;
+  --coach-border: rgba(217, 119, 6, 0.34);
+
   --info-bg: rgba(14, 165, 233, 0.11);
   --info-text: #075985;
   --info-border: rgba(14, 165, 233, 0.34);
@@ -96,6 +100,10 @@ html.dark {
   --error-bg: rgba(239, 68, 68, 0.16);
   --error-text: #FECACA;
   --error-border: rgba(248, 113, 113, 0.4);
+
+  --coach-bg: rgba(245, 158, 11, 0.14);
+  --coach-text: #FDE68A;
+  --coach-border: rgba(251, 191, 36, 0.34);
 
   --info-bg: rgba(56, 189, 248, 0.15);
   --info-text: #BAE6FD;

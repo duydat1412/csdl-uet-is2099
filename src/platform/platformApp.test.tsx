@@ -66,4 +66,53 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
       }),
     ).toBeInTheDocument();
   });
+
+  it('launches MAT1052 Probability, verifies ReferenceDrawer Z/t table, Alt+F Focus Tunnel, Labs & Exam Arena', () => {
+    render(<App />);
+
+    // Both IS2099 and MAT1052 have active "Tham gia học phần" buttons on Home
+    const courseButtons = screen.getAllByRole('button', { name: /Tham gia học phần/i });
+    expect(courseButtons.length).toBeGreaterThanOrEqual(2);
+    fireEvent.click(courseButtons[1]);
+
+    // Lesson 1.1 of MAT1052 loads cleanly
+    expect(
+      screen.getByRole('heading', {
+        name: /Câu hỏi Thống kê & Phân loại Dữ liệu/i,
+      }),
+    ).toBeInTheDocument();
+
+    // Sprint timer 15:00 & Focus Tunnel toggle present
+    expect(screen.getByText('15:00')).toBeInTheDocument();
+    expect(
+      screen.getByRole('navigation', { name: /Điều hướng phân khu STUDYHUB/i }),
+    ).toBeInTheDocument();
+
+    // Alt+F turns on Focus Tunnel Mode -> hides floating top dock
+    fireEvent.keyDown(window, { key: 'f', altKey: true });
+    expect(
+      screen.queryByRole('navigation', { name: /Điều hướng phân khu STUDYHUB/i }),
+    ).not.toBeInTheDocument();
+
+    // Toggle Focus Tunnel off again so dock returns
+    fireEvent.keyDown(window, { key: 'f', altKey: true });
+    expect(
+      screen.getByRole('navigation', { name: /Điều hướng phân khu STUDYHUB/i }),
+    ).toBeInTheDocument();
+
+    // Open MAT1052 ReferenceDrawer & switch to Z/t table tab
+    fireEvent.click(screen.getByRole('button', { name: /Sổ tay Ký hiệu/i }));
+    expect(screen.getByText(/MAT1052 · Sổ tay Công thức/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Bảng tra Z & Student-t/i }));
+    expect(screen.getAllByText(/1\.960/i).length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(screen.getByRole('button', { name: /Đóng sổ tay/i }));
+
+    // Labs page loads all 4 stats engines
+    fireEvent.click(screen.getAllByRole('button', { name: /Phòng Lab/i })[0]);
+    expect(screen.getByRole('button', { name: /Cây Bayes & Lưới 1\.000 người/i })).toBeInTheDocument();
+
+    // Exam Arena loads MAT1052-DE01
+    fireEvent.click(screen.getAllByRole('button', { name: /Luyện đề/i })[0]);
+    expect(screen.getByText(/MAT1052-DE01/i)).toBeInTheDocument();
+  });
 });

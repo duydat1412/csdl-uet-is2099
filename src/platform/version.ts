@@ -1,6 +1,6 @@
-export const APP_VERSION = 'Beta v1.3';
-export const APP_CODENAME = 'iOS Liquid Glass · Multi-Course Hub';
-export const APP_RELEASE_DATE = '2026-11-18';
+export const APP_VERSION = 'Beta v1.4';
+export const APP_CODENAME = 'ADHD Focus Core · MAT1052 + IS2099';
+export const APP_RELEASE_DATE = '2026-11-25';
 export const APP_REPOSITORY_URL = 'https://github.com/duydat1412/csdl-uet-is2099';
 
 export interface ChangelogEntry {
@@ -12,6 +12,18 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: 'Beta v1.4',
+    date: '2026-11-25',
+    tag: 'beta',
+    headline: 'Khởi chạy Toàn bộ Học phần UET · MAT1052 (Xác suất Thống kê) & Lõi Tập trung ADHD',
+    highlights: [
+      'Kích hoạt trọn vẹn lộ trình 6 Chặng · 27 Bài giảng micro-step (Tuần 01–15 + File bài tập UET) tối ưu hóa cho đề thi Cuối kỳ Trắc nghiệm + Tự luận theo tỷ trọng CLO 20-20-40-20.',
+      'Bổ sung 3 bộ máy toán thống kê thuần TypeScript và 4 Bàn thực hành Trực quan (Boxplot/OLS/Simpson, Cây Bayes & Lưới 1.000 người, Phân phối & Lab gieo 200 mẫu CLT, Khoảng Tin cậy · Kiểm định Z/t · Power · χ²).',
+      'Nâng cấp lõi ADHD Focus Core dùng chung toàn Hub: Focus Tunnel Mode (Alt+F ẩn dock nổi & thu gọn bước đã xong), Đồng hồ Sprint 15:00, thẻ Dự đoán Trước Khi Xem (Predict-Then-Reveal), Gợi ý Sửa bẫy Dịu nhẹ (--coach-*) và Bảng tra Z / Student-t tích hợp ngay trong Sổ tay Công thức.',
+      'Ra mắt 2 Đề thi thử Cuối kỳ MAT1052 90 phút kèm barem tự luận từng 0.25 điểm.',
+    ],
+  },
   {
     version: 'Beta v1.3',
     date: '2026-11-18',

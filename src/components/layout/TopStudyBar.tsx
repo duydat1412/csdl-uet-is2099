@@ -6,14 +6,19 @@ import {
   ChevronLeft,
   ChevronRight,
   Circle,
+  Focus,
   Lock,
   Monitor,
   Moon,
+  Pause,
+  Play,
   RotateCcw,
   Sun,
+  Timer,
   Unlock,
 } from 'lucide-react';
 import { LessonSpec, ModuleSpec } from '../../domain/types';
+import { useHub } from '../../platform/store/hubStore';
 import { ThemeMode, useProgress } from '../../store/progressStore';
 
 export interface TopStudyBarProps {
@@ -50,8 +55,28 @@ export const TopStudyBar: React.FC<TopStudyBarProps> = ({
     resetProgress,
   } = useProgress();
 
+  const { state: hubState, toggleFocusMode } = useHub();
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [sprintSeconds, setSprintSeconds] = useState(15 * 60);
+  const [sprintRunning, setSprintRunning] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!sprintRunning) return;
+    const timer = window.setInterval(() => {
+      setSprintSeconds((prev) => {
+        if (prev <= 1) {
+          setSprintRunning(false);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [sprintRunning]);
+
+  const sprintMm = String(Math.floor(sprintSeconds / 60)).padStart(2, '0');
+  const sprintSs = String(sprintSeconds % 60).padStart(2, '0');
 
   const totalLessons = modules.reduce((acc, m) => acc + m.lessons.length, 0);
   const completedCount = modules.reduce(
@@ -345,6 +370,57 @@ export const TopStudyBar: React.FC<TopStudyBarProps> = ({
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
         </div>
+
+        <div
+          className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-md border text-xs font-mono"
+          style={{
+            backgroundColor: sprintRunning ? 'var(--accent-soft)' : 'var(--bg-subtle)',
+            borderColor: sprintRunning ? 'var(--accent-border)' : 'var(--border-subtle)',
+            color: sprintRunning ? 'var(--accent-primary)' : 'var(--text-secondary)',
+          }}
+          title="Sprint Tập trung 15 phút"
+        >
+          <Timer className="w-3.5 h-3.5" />
+          <span>{sprintMm}:{sprintSs}</span>
+          <button
+            type="button"
+            onClick={() => {
+              if (sprintSeconds === 0) setSprintSeconds(15 * 60);
+              setSprintRunning((r) => !r);
+            }}
+            aria-label={sprintRunning ? 'Tạm dừng Sprint 15 phút' : 'Bắt đầu Sprint 15 phút'}
+            className="p-0.5 rounded hover:opacity-80 cursor-pointer"
+          >
+            {sprintRunning ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSprintRunning(false);
+              setSprintSeconds(15 * 60);
+            }}
+            aria-label="Đặt lại đồng hồ Sprint"
+            className="p-0.5 rounded hover:opacity-80 cursor-pointer"
+          >
+            <RotateCcw className="w-3 h-3" />
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={toggleFocusMode}
+          aria-pressed={hubState.focusMode}
+          title="Focus Tunnel Mode (Alt+F): ẩn thanh nổi và thu gọn các bước đã xong"
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer"
+          style={{
+            backgroundColor: hubState.focusMode ? 'var(--accent-primary)' : 'var(--bg-subtle)',
+            color: hubState.focusMode ? '#FFFFFF' : 'var(--text-primary)',
+            border: `1px solid ${hubState.focusMode ? 'var(--accent-primary)' : 'var(--border-subtle)'}`,
+          }}
+        >
+          <Focus className="w-3.5 h-3.5" />
+          <span className="hidden md:inline">Tập trung</span>
+        </button>
 
         <button
           type="button"

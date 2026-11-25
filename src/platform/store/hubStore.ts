@@ -28,6 +28,7 @@ export interface ExamAttemptRecord {
 export interface HubState {
   activeRoute: HubRouteId;
   activeCourseId: string;
+  focusMode: boolean;
   streak: StudyStreakState;
   dailyActivityByDate: Record<string, number>;
   dailyGoalTarget: number;
@@ -108,6 +109,7 @@ function buildDefaultHubState(defaultCourseId: string): HubState {
   return {
     activeRoute: 'home',
     activeCourseId: defaultCourseId,
+    focusMode: false,
     streak: {
       currentStreak: 0,
       longestStreak: 0,
@@ -148,6 +150,7 @@ function loadHubState(defaultCourseId: string): HubState {
         typeof parsed.activeCourseId === 'string' && parsed.activeCourseId.length > 0
           ? parsed.activeCourseId
           : defaultCourseId,
+      focusMode: typeof parsed.focusMode === 'boolean' ? parsed.focusMode : false,
       streak:
         parsed.streak && typeof parsed.streak === 'object'
           ? {
@@ -178,6 +181,8 @@ export interface HubContextValue {
   state: HubState;
   navigate: (route: HubRouteId) => void;
   selectCourse: (courseId: string) => void;
+  toggleFocusMode: () => void;
+  setFocusMode: (enabled: boolean) => void;
   recordStudyActivity: (dateOverride?: string) => void;
   setDailyGoalTarget: (target: number) => void;
   recordExamAttempt: (attempt: Omit<ExamAttemptRecord, 'id' | 'completedAt'>) => void;
@@ -214,6 +219,20 @@ export const HubProvider: React.FC<HubProviderProps> = ({ defaultCourseId, child
     setState((prev) => ({
       ...prev,
       activeCourseId: courseId,
+    }));
+  }, []);
+
+  const toggleFocusMode = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      focusMode: !prev.focusMode,
+    }));
+  }, []);
+
+  const setFocusMode = useCallback((enabled: boolean) => {
+    setState((prev) => ({
+      ...prev,
+      focusMode: enabled,
     }));
   }, []);
 
@@ -266,6 +285,8 @@ export const HubProvider: React.FC<HubProviderProps> = ({ defaultCourseId, child
       state,
       navigate,
       selectCourse,
+      toggleFocusMode,
+      setFocusMode,
       recordStudyActivity,
       setDailyGoalTarget,
       recordExamAttempt,
@@ -275,6 +296,8 @@ export const HubProvider: React.FC<HubProviderProps> = ({ defaultCourseId, child
       state,
       navigate,
       selectCourse,
+      toggleFocusMode,
+      setFocusMode,
       recordStudyActivity,
       setDailyGoalTarget,
       recordExamAttempt,

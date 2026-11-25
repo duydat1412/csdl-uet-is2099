@@ -2,14 +2,17 @@ import React, { useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Compass,
   Eye,
   FlaskConical,
   HelpCircle,
+  Lightbulb,
   Sparkles,
 } from 'lucide-react';
 import { LessonSpec, MicroStepSpec, ModuleSpec } from '../../domain/types';
+import { useHub } from '../../platform/store/hubStore';
 import { useProgress } from '../../store/progressStore';
 import { MathFormula } from '../common/MathFormula';
 import { RichText } from '../common/RichText';
@@ -83,6 +86,12 @@ function extractHintsAndSolution(step: MicroStepSpec): {
         hints: ch.hints,
         solutionSummary: ch.solutionSql,
       };
+    case 'stats-numeric':
+      return {
+        hints: ch.hints,
+        solutionSummary: ch.solutionSummary,
+        solutionLatex: ch.solutionLatex,
+      };
   }
 }
 
@@ -105,8 +114,11 @@ export const MicroStepStream: React.FC<MicroStepStreamProps> = ({
     getSavedAnswer,
   } = useProgress();
 
+  const { state: hubState } = useHub();
   const [revealedHintCountByStep, setRevealedHintCountByStep] = useState<Record<string, number>>({});
   const [showSolutionByStep, setShowSolutionByStep] = useState<Record<string, boolean>>({});
+  const [expandedDoneSteps, setExpandedDoneSteps] = useState<Record<string, boolean>>({});
+  const [predictionChoiceByStep, setPredictionChoiceByStep] = useState<Record<string, string>>({});
 
   const activeStepIdx = getActiveStepIndex(lesson.id);
   const unlockedIdx = state.freeNavigationMode
@@ -175,6 +187,47 @@ export const MicroStepStream: React.FC<MicroStepStreamProps> = ({
           const { hints, solutionSummary, solutionLatex } = extractHintsAndSolution(step);
           const hintLevel = revealedHintCountByStep[step.id] ?? 0;
           const showSolution = Boolean(showSolutionByStep[step.id]);
+
+          if (hubState.focusMode && stepDone && !isFocused && !expandedDoneSteps[step.id]) {
+            return (
+              <div
+                key={step.id}
+                ref={(el) => {
+                  stepRefs.current[idx] = el;
+                }}
+                onClick={() => {
+                  setExpandedDoneSteps((prev) => ({ ...prev, [step.id]: true }));
+                  setActiveStepIndex(lesson.id, idx);
+                }}
+                className="rounded-xl px-4 py-2.5 border flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                style={{
+                  backgroundColor: 'var(--success-bg)',
+                  borderColor: 'var(--success-border)',
+                }}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: 'var(--success-text)' }} />
+                  <span className="font-mono text-xs font-bold shrink-0" style={{ color: 'var(--success-text)' }}>
+                    Bước {idx + 1}
+                  </span>
+                  <span className="text-xs sm:text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
+                    {step.title}
+                  </span>
+                </div>
+                <span
+                  className="inline-flex items-center gap-1 text-xs font-semibold shrink-0"
+                  style={{ color: 'var(--success-text)' }}
+                >
+                  <span>Mở lại</span>
+                  <ChevronDown className="w-3.5 h-3.5" />
+                </span>
+              </div>
+            );
+          }
+
+          const hasPredictionGate = Boolean(
+            step.predictionPrompt && !predictionChoiceByStep[step.id] && !stepDone,
+          );
 
           return (
             <article
@@ -280,8 +333,60 @@ export const MicroStepStream: React.FC<MicroStepStreamProps> = ({
                 </div>
               )}
 
+              {/* Predict-Then-Reveal ADHD Curiosity Gate */}
+              {step.predictionPrompt && (
+                <div
+                  className="mt-4 rounded-xl p-4 border space-y-2.5"
+                  style={{
+                    backgroundColor: 'var(--coach-bg)',
+                    borderColor: 'var(--coach-border)',
+                  }}
+                >
+                  <div className="flex items-start gap-2">
+                    <Lightbulb className="w-4 h-4 mt-0.5 shrink-0" style={{ color: 'var(--coach-text)' }} />
+                    <div className="text-xs sm:text-sm font-semibold leading-relaxed" style={{ color: 'var(--coach-text)' }}>
+                      Đoán nhanh trước khi mở lời giải: <RichText content={step.predictionPrompt.question} />
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {step.predictionPrompt.options.map((opt) => {
+                      const picked = predictionChoiceByStep[step.id] === opt;
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setPredictionChoiceByStep((prev) => ({ ...prev, [step.id]: opt }));
+                          }}
+                          className="px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer"
+                          style={{
+                            backgroundColor: picked ? 'var(--accent-primary)' : 'var(--bg-surface)',
+                            color: picked ? '#FFFFFF' : 'var(--text-primary)',
+                            borderColor: picked ? 'var(--accent-primary)' : 'var(--border-subtle)',
+                          }}
+                        >
+                          <RichText content={opt} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {!hasPredictionGate && (
+                    <div
+                      className="p-2.5 rounded-lg text-xs sm:text-sm border"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-subtle)',
+                      }}
+                    >
+                      <RichText content={step.predictionPrompt.revealNote} />
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Challenge / Progression Action */}
-              {step.challenge?.type === 'quiz' && (
+              {!hasPredictionGate && step.challenge?.type === 'quiz' && (
                 <InlineQuizCheck
                   stepId={step.id}
                   quiz={step.challenge}
@@ -292,7 +397,7 @@ export const MicroStepStream: React.FC<MicroStepStreamProps> = ({
                 />
               )}
 
-              {step.challenge && step.challenge.type !== 'quiz' && (
+              {!hasPredictionGate && step.challenge && step.challenge.type !== 'quiz' && (
                 <div
                   className="mt-4 rounded-xl p-4 border space-y-3"
                   style={{
@@ -490,7 +595,7 @@ export const MicroStepStream: React.FC<MicroStepStreamProps> = ({
               <p className="text-xs sm:text-sm mt-0.5" style={{ color: 'var(--text-secondary)' }}>
                 {nextLesson
                   ? `Sẵn sàng tiếp tục sang ${nextLesson.orderLabel}: ${nextLesson.title}`
-                  : 'Chúc mừng bạn đã hoàn thành trọn vẹn lộ trình từ C1 đến hết Đại số Quan hệ (C3_2)!'}
+                  : 'Chúc mừng bạn đã hoàn thành trọn vẹn lộ trình học phần này!'}
               </p>
             </div>
           </div>
