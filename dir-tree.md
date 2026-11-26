@@ -5,7 +5,7 @@
 ## 1. Root & Tooling
 - `AGENTS.md` — Onboarding state, non-obvious conventions, gotchas, and context pointers.
 - `dir-tree.md` — This file index.
-- `index.html` — HTML shell & page `<title>` version badge (`Beta v1.4`).
+- `index.html` — HTML shell & page `<title>` version badge (`Beta v1.5`).
 - `package.json`, `tsconfig.json`, `vite.config.ts` — Scripts, TypeScript, Vite/Vitest config.
 - `.gitignore`, `.vercelignore` — Keep `materials/` binaries out of git & Vercel builds.
 
@@ -13,8 +13,8 @@
 - `src/App.tsx` — Root shell, global shortcuts (`Ctrl/Cmd+K`, `Alt+1..5`, `Alt+F`), Focus Tunnel dock hiding.
 - `src/main.tsx`, `src/testSetup.ts`, `src/vite-env.d.ts`
 - `src/styles/design-system.css` — Light/Dark glass tokens, `--coach-*` (formative), `--error-*` (exam/runtime).
-- `src/platform/types.ts` — `HubRouteId`, `LabToolDescriptor`, `ExamPaperSpec`, `CourseManifest`.
-- `src/platform/version.ts` — `APP_VERSION` (`Beta v1.4`) & `CHANGELOG_ENTRIES`.
+- `src/platform/types.ts` — `HubRouteId`, `LabToolDescriptor`, `ExamPaperSpec`, `ReferenceTabSpec`, `CourseManifest`.
+- `src/platform/version.ts` — `APP_VERSION` (`Beta v1.5`) & `CHANGELOG_ENTRIES`.
 - `src/platform/store/hubStore.ts` (+ `hubStore.test.ts`) — Multi-course active route, streak, 56d heatmap, `focusMode`.
 - `src/store/progressStore.ts` (+ `progressStore.test.ts`) — Lesson/step completion, answers, theme mode.
 - `src/platform/pages/`
@@ -31,20 +31,24 @@
 - `src/components/layout/`
   - `TopStudyBar.tsx` — Lesson switcher, step dots, 15:00 Sprint timer, `Tập trung` toggle, theme pills.
   - `SplitStudyWorkspace.tsx` — Desktop 45/55 split & `<1024px` mobile tabs.
-  - `ReferenceDrawer.tsx` — Course-aware formula sheet (`IS2099` 4 tabs; `MAT1052` formulas + $Z/t$ tables).
+  - `ReferenceDrawer.tsx` (+ `.test.tsx`) — Course-aware formula sheet & manifest `referenceTabs` (`IS2099` 4 tabs; `MAT1052` formulas + $Z/t$ tables; `INT2210` formulas + Big-O table).
 - `src/components/story/` — `ConceptCallout.tsx`, `InlineQuizCheck.tsx`, `MicroStepStream.tsx` (collapsed steps + Predict-Then-Reveal), `WorkedExampleCard.tsx`.
 - `src/components/workbench/`
-  - `WorkbenchHost.tsx` — Dispatches step challenges & exploratory panels to domain workbenches.
+  - `WorkbenchHost.tsx` — Dispatches step challenges, prediction gates & exploratory panels to domain workbenches.
   - `NumericStepChallenger.tsx` — Tolerance numeric grader with trap-based `--coach-*` feedback.
+  - `DsaTraceChallenger.tsx` — Sequence / shortest-path trace grader for DSA steps.
+  - `DsaPlayback.tsx`, `DsaWorkbenchPanel.tsx` — Shared DSA step playback controls & panel switcher.
   - *IS2099 workbenches*: `AlgebraPlayground.tsx`, `AnomalyWorkbench.tsx`, `ERDiagramCanvas.tsx`, `NormalizationWorkbench.tsx`, `RelationTableView.tsx`, `SQLWorkbench.tsx`, `SchemaMapperWorkbench.tsx`.
   - *MAT1052 workbenches*: `DescriptiveStatsWorkbench.tsx`, `BayesExplorerWorkbench.tsx`, `DistributionSimulatorWorkbench.tsx`, `InferenceCIWorkbench.tsx`.
-  - `workbench.test.tsx` — Unit & interaction tests for workbenches and `NumericStepChallenger`.
+  - *INT2210 workbenches*: `DsaLinearWorkbench.tsx`, `DsaSortHeapWorkbench.tsx`, `DsaTreeHashWorkbench.tsx`, `DsaGraphWorkbench.tsx`.
+  - `workbench.test.tsx` — Unit & interaction tests for workbenches, DSA playback, and challengers.
 
 ## 4. Pure Domain Engines (`src/domain/`)
-- `src/domain/types.ts` — Core schema, workbench, challenge (`Quiz`, `NumericStep`, DB challenges), lesson/module types.
+- `src/domain/types.ts` — Core schema, workbench, challenge (`Quiz`, `NumericStep`, `SequenceTrace`, DB challenges), lesson/module types.
 - `src/domain/algebra/` — `ast.ts`, `tokenizer.ts`, `parser.ts`, `evaluator.ts`, `latexFormatter.ts`, `algebraEngine.test.ts`.
 - `src/domain/anomaly/` — `anomalyEngine.ts` (+ `.test.ts`).
 - `src/domain/datasets/` — `uetDatasets.ts` (+ `.test.ts`), `uetERDiagrams.ts`.
+- `src/domain/dsa/` — `types.ts`, `traceChallenge.ts` (+ `.test.ts`), `linearComplexityEngine.ts`, `sortingHeapEngine.ts`, `treeHashEngine.ts`, `graphEngine.ts`, `dsaEngines.test.ts`.
 - `src/domain/er/` — `erMappingEngine.ts` (+ `.test.ts`).
 - `src/domain/fd/` — `fdEngine.ts` (+ `.test.ts`).
 - `src/domain/sql/` — `sqlEngine.ts` (+ `.test.ts`).
@@ -52,10 +56,11 @@
 
 ## 5. Courses & Curricula (`src/courses/`, `src/curriculum/`)
 - `src/courses/registry.ts` — `ALL_COURSES` master registry & `findCourseById`.
-- `src/courses/_course-template/index.ts` — `COURSE_TEMPLATE_MANIFEST` + `INT2210_PREVIEW_COURSE` (`coming-soon`).
+- `src/courses/_course-template/index.ts` — `COURSE_TEMPLATE_MANIFEST` + `INT2210_PREVIEW_COURSE` (legacy preview kept in template).
 - `src/courses/is2099-database/` — `index.ts`, `exams.ts` (imports 7 modules from `src/curriculum/`).
-  - `src/curriculum/` — `index.ts`, `module1-intro.ts` .. `module7-sql.ts`, `curriculumIntegrity.test.ts` (guards `IS2099` `7` mod/`31` lessons, `MAT1052` `6` mod/`27` lessons, KaTeX & control-char checks).
-- `src/courses/mat1052-probability/` — `index.ts`, `exams.ts` (`DE01`, `DE02`), `module1-data-eda.ts`, `module2-probability-bayes.ts`, `module3-random-vars-clt.ts`, `module4-estimation-bootstrap.ts`, `module5-hypothesis-testing.ts`, `module6-causal-modeling.ts`.
+  - `src/curriculum/` — `index.ts`, `module1-intro.ts` .. `module7-sql.ts`, `curriculumIntegrity.test.ts` (guards `IS2099` `7` mod/`31` lessons, `MAT1052` `6` mod/`27` lessons, `INT2210` `7` mod/`24` lessons, KaTeX & control-char checks).
+- `src/courses/mat1052-probability/` — `index.ts`, `exams.ts` (`DE01`, `DE02`), `module1-data-eda.ts` .. `module6-causal-modeling.ts`.
+- `src/courses/int2210-dsa/` — `index.ts`, `presets.ts`, `references.ts`, `exams.ts` (`INT2210-DE01`, `INT2210-DE02`), `module1-analysis-union-find.ts` .. `module7-graphs.ts`.
 
 ## 6. Architecture Specs & Implementation Plans (`docs/superpowers/`)
 - `docs/superpowers/specs/`
@@ -67,6 +72,7 @@
   - `2026-11-18-db-interactive-learning-mvp.md`
   - `2026-11-18-studyhub-beta-v1-multi-course-plan.md`
   - `2026-11-25-mat1052-adhd-probability-plan.md`
+  - `2026-11-26-int2210-dsa-plan.md` (`INT2210 / CS1058` DSA implementation through Beta v1.5)
 
 ## 7. Local Course Materials (`materials/` — untracked / ignored)
 - `materials/README.md` — Material organization notes.

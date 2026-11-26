@@ -161,7 +161,10 @@ export const NumericStepChallenger: React.FC<NumericStepChallengerProps> = ({
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>Chính xác! Bước tự tính này đã được ghi nhận hoàn thành.</span>
           </div>
-          <MathFormula tex={challenge.solutionLatex} displayMode />
+          <MathFormula
+            tex={challenge.solutionLatex.replace(/^\$\$\s*|\s*\$\$$/g, '').trim()}
+            displayMode
+          />
           <div style={{ color: 'var(--text-secondary)' }}>
             <RichText content={challenge.solutionSummary} />
           </div>

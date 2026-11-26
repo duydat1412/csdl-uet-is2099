@@ -1,6 +1,6 @@
-export const APP_VERSION = 'Beta v1.4';
-export const APP_CODENAME = 'ADHD Focus Core · MAT1052 + IS2099';
-export const APP_RELEASE_DATE = '2026-11-25';
+export const APP_VERSION = 'Beta v1.5';
+export const APP_CODENAME = 'INT2210 · Cấu trúc Dữ liệu & Giải thuật';
+export const APP_RELEASE_DATE = '2026-11-26';
 export const APP_REPOSITORY_URL = 'https://github.com/duydat1412/csdl-uet-is2099';
 
 export interface ChangelogEntry {
@@ -12,6 +12,18 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: 'Beta v1.5',
+    date: '2026-11-26',
+    tag: 'beta',
+    headline: 'Kích hoạt Toàn bộ Học phần UET · INT2210 / CS1058 (Cấu trúc Dữ liệu & Giải thuật)',
+    highlights: [
+      'Phát hành trọn bộ 7 Chặng · 24 Bài giảng micro-step (từ Phân tích Thuật toán, Union-Find, Stack/Queue, Sắp xếp & Heap đến BST/AVL/LLRB, Bảng băm và Đồ thị BFS/Tô-pô/MST/Dijkstra) kèm Predict-Then-Reveal.',
+      'Tích hợp 4 Bàn thực hành & Phòng Lab DSA tương tác: Stack/Queue/Độ phức tạp & Union-Find, Sắp xếp ổn định & Binary Max-Heap, Cây (BST/AVL/LLRB) & Bảng băm, Đồ thị đa thuật toán & nhiên liệu lượt về.',
+      'Bổ sung Bảng tra Big-O & Chọn Cấu trúc dữ liệu UET ngay trong Sổ tay Ký hiệu theo manifest từng môn học.',
+      'Ra mắt 2 Đề thi thử Cuối kỳ 100% Tự luận chuẩn UET (INT2210-DE01 95 phút & INT2210-DE02 90 phút) với barem chấm chi tiết từng 0.25 điểm.',
+    ],
+  },
   {
     version: 'Beta v1.4',
     date: '2026-11-25',

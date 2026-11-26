@@ -466,8 +466,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                         <span>{attempt.paperId}</span>
                       </div>
                       <div style={{ color: 'var(--text-muted)' }}>
-                        TN: {attempt.mcqScore}/{attempt.mcqTotal}đ · TL: {attempt.selfWrittenPoints}/
-                        {attempt.writtenTotal}đ
+                        {attempt.mcqTotal > 0 ? (
+                          <>
+                            TN: {attempt.mcqScore}/{attempt.mcqTotal}đ · TL: {attempt.selfWrittenPoints}/
+                            {attempt.writtenTotal}đ
+                          </>
+                        ) : (
+                          <>
+                            TL: {attempt.selfWrittenPoints}/{attempt.writtenTotal}đ
+                          </>
+                        )}
                       </div>
                     </div>
                     <span

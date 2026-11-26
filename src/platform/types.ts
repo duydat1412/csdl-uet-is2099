@@ -1,3 +1,4 @@
+import type { DsaPreset, DsaWorkbenchKind } from '../domain/dsa/types';
 import { ModuleSpec } from '../domain/types';
 
 export type HubRouteId = 'home' | 'dashboard' | 'learn' | 'labs' | 'exams';
@@ -16,9 +17,11 @@ export interface LabToolDescriptor {
     | 'stats-descriptive'
     | 'stats-bayes'
     | 'stats-distribution'
-    | 'stats-inference';
+    | 'stats-inference'
+    | DsaWorkbenchKind;
   defaultDatasetId?: string;
   defaultDiagramId?: string;
+  dsaPreset?: DsaPreset;
 }
 
 export interface ExamMcqQuestion {
@@ -65,6 +68,12 @@ export interface FormulaSectionSpec {
   markdownLatex: string;
 }
 
+export interface ReferenceTabSpec {
+  id: string;
+  label: string;
+  sections: FormulaSectionSpec[];
+}
+
 export interface CourseManifest {
   id: string;
   code: string;
@@ -79,4 +88,6 @@ export interface CourseManifest {
   labs: LabToolDescriptor[];
   exams: ExamPaperSpec[];
   formulaSections: FormulaSectionSpec[];
+  formulaTabLabel?: string;
+  referenceTabs?: ReferenceTabSpec[];
 }

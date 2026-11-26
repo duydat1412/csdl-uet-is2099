@@ -4,9 +4,8 @@ Multi-course UET interactive learning platform (`Platform Core + Course Manifest
 
 ## Project Handoff State
 
-- **Shipped (`Beta v1.4`)**: `IS2099` Cơ sở dữ liệu (`7` modules · `31` lessons, [is2099-database](src/courses/is2099-database/index.ts)) and `MAT1052` Xác suất Thống kê (`6` modules · `27` lessons + ADHD Focus Core, [mat1052-probability](src/courses/mat1052-probability/index.ts)).
-- **Next Up — Circle 1 (`INT2210 / CS1058` DSA)**: Design spec locked at [DSA spec](docs/superpowers/specs/2026-11-26-int2210-dsa-design.md). Run `/writing-plans` -> build `4` DSA engines/workbenches + `7` modules (`24` lessons) + `2` **100% Written** finals -> ship `Beta v1.5`.
-- **Queued — Circle 2 (`EPN1096` Vật lí đại cương 2)**: Raw slides (Ch. 1–17) & scanned exercise PDFs sit in `materials/Vật lí đại cương 2/`. Run `/brainstorming` (dedicated spec for 100% Written TL physics solver + workbenches) after DSA ships.
+- **Shipped (`Beta v1.5`)**: `IS2099` Cơ sở dữ liệu (`7` modules · `31` lessons, [is2099-database](src/courses/is2099-database/index.ts)), `MAT1052` Xác suất Thống kê (`6` modules · `27` lessons + ADHD Focus Core, [mat1052-probability](src/courses/mat1052-probability/index.ts)), and `INT2210 / CS1058` Cấu trúc Dữ liệu & Giải thuật (`7` modules · `24` lessons · `4` DSA labs · `2` **100% Written** finals, [int2210-dsa](src/courses/int2210-dsa/index.ts)).
+- **Next Up — Circle 2 (`EPN1096` Vật lí đại cương 2)**: Raw slides (Ch. 1–17) & scanned exercise PDFs sit in `materials/Vật lí đại cương 2/`. Run `/brainstorming` (dedicated spec for 100% Written TL physics solver + workbenches).
 
 ## Conventions & Hard-Won Gotchas
 

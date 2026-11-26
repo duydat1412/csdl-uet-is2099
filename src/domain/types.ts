@@ -1,3 +1,5 @@
+import type { DsaPreset, DsaWorkbenchKind } from './dsa/types';
+
 export type CellValue = string | number | null;
 
 export type DomainType = 'string' | 'integer' | 'float' | 'date';
@@ -273,6 +275,29 @@ export interface NumericStepChallenge {
   hints: string[];
 }
 
+export type TraceGrading =
+  | { kind: 'sequence'; expected: string }
+  | {
+      kind: 'shortest-path';
+      source: string;
+      target: string;
+      edges: readonly (readonly [string, string])[];
+      directed: boolean;
+      minimumHops: number;
+    };
+
+export interface SequenceTraceChallenge {
+  type: 'dsa-trace';
+  prompt: string;
+  hints: string[];
+  solutionSummary: string;
+  commonMistakeHints?: Array<{
+    wrongAnswer: string;
+    coachMessage: string;
+  }>;
+  grading: TraceGrading;
+}
+
 export type WorkbenchChallenge =
   | QuizChallenge
   | AnomalySimChallenge
@@ -282,7 +307,8 @@ export type WorkbenchChallenge =
   | AlgebraChallenge
   | FDChallenge
   | SQLChallenge
-  | NumericStepChallenge;
+  | NumericStepChallenge
+  | SequenceTraceChallenge;
 
 export interface WorkbenchPanelConfig {
   kind:
@@ -297,7 +323,8 @@ export interface WorkbenchPanelConfig {
     | 'stats-descriptive'
     | 'stats-bayes'
     | 'stats-distribution'
-    | 'stats-inference';
+    | 'stats-inference'
+    | DsaWorkbenchKind;
   datasetId?: string;
   diagramId?: string;
   title: string;
@@ -310,6 +337,8 @@ export interface WorkbenchPanelConfig {
     fds: FunctionalDependencySpec[];
   };
   statsPreset?: Record<string, unknown>;
+  dsaPreset?: DsaPreset;
+  revealAfterPrediction?: boolean;
 }
 
 export interface PredictionPromptSpec {

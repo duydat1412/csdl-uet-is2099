@@ -6,7 +6,6 @@ import { MicroStepStream } from '../../components/story/MicroStepStream';
 import { WorkbenchHost } from '../../components/workbench/WorkbenchHost';
 import { LessonSpec, ModuleSpec } from '../../domain/types';
 import { useProgress } from '../../store/progressStore';
-import { useHub } from '../store/hubStore';
 import { CourseManifest } from '../types';
 
 export interface LearnPageProps {
@@ -31,12 +30,13 @@ export const LearnPage: React.FC<LearnPageProps> = ({
     getActiveStepIndex,
     setActiveStepIndex,
     completeStep,
+    isStepCompleted,
     saveAnswer,
     getSavedAnswer,
   } = useProgress();
-  const { recordStudyActivity } = useHub();
 
   const [referenceOpen, setReferenceOpen] = useState(false);
+  const [predictionChoiceByStep, setPredictionChoiceByStep] = useState<Record<string, string>>({});
   const storyScrollRef = useRef<HTMLDivElement | null>(null);
   const stepRefs = useRef<Record<number, HTMLElement | null>>({});
 
@@ -131,6 +131,10 @@ export const LearnPage: React.FC<LearnPageProps> = ({
             lesson={currentLesson}
             nextLesson={nextLesson}
             stepRefs={stepRefs}
+            predictionChoiceByStep={predictionChoiceByStep}
+            onPredictionPick={(stepId, option) =>
+              setPredictionChoiceByStep((prev) => ({ ...prev, [stepId]: option }))
+            }
           />
         }
         workbenchPane={
@@ -138,15 +142,21 @@ export const LearnPage: React.FC<LearnPageProps> = ({
             key={`${currentLesson.id}-${activeStep.id}`}
             step={activeStep}
             savedAnswer={getSavedAnswer(activeStep.id)}
+            isCompleted={isStepCompleted(activeStep.id)}
+            predictionPicked={
+              Boolean(predictionChoiceByStep[activeStep.id]) ||
+              isStepCompleted(activeStep.id)
+            }
             onSaveAnswer={(val) => saveAnswer(activeStep.id, val)}
             onSolved={() => {
-              completeStep(
-                currentLesson.id,
-                activeStep.id,
-                safeStepIdx,
-                currentLesson.steps.length,
-              );
-              recordStudyActivity();
+              if (!isStepCompleted(activeStep.id)) {
+                completeStep(
+                  currentLesson.id,
+                  activeStep.id,
+                  safeStepIdx,
+                  currentLesson.steps.length,
+                );
+              }
             }}
           />
         }
@@ -154,6 +164,7 @@ export const LearnPage: React.FC<LearnPageProps> = ({
 
       <ReferenceDrawer
         open={drawerVisible}
+        course={course}
         onClose={() => {
           setReferenceOpen(false);
           onCloseExternalReference?.();

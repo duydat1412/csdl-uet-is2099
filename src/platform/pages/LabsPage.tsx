@@ -5,8 +5,19 @@ import { AnomalyWorkbench } from '../../components/workbench/AnomalyWorkbench';
 import { BayesExplorerWorkbench } from '../../components/workbench/BayesExplorerWorkbench';
 import { DescriptiveStatsWorkbench } from '../../components/workbench/DescriptiveStatsWorkbench';
 import { DistributionSimulatorWorkbench } from '../../components/workbench/DistributionSimulatorWorkbench';
+import { DsaWorkbenchPanel } from '../../components/workbench/DsaWorkbenchPanel';
 import { InferenceCIWorkbench } from '../../components/workbench/InferenceCIWorkbench';
 import { NormalizationWorkbench } from '../../components/workbench/NormalizationWorkbench';
+import { DsaWorkbenchKind } from '../../domain/dsa/types';
+
+function isDsaEngineKind(kind: string): kind is DsaWorkbenchKind {
+  return (
+    kind === 'dsa-linear' ||
+    kind === 'dsa-sort-heap' ||
+    kind === 'dsa-tree-hash' ||
+    kind === 'dsa-graph'
+  );
+}
 import { SchemaMapperWorkbench } from '../../components/workbench/SchemaMapperWorkbench';
 import { SQLWorkbench } from '../../components/workbench/SQLWorkbench';
 import { CourseManifest } from '../types';
@@ -138,6 +149,14 @@ export const LabsPage: React.FC<LabsPageProps> = ({ course, onGoLearn }) => {
         )}
         {activeLab.engineKind === 'stats-inference' && (
           <InferenceCIWorkbench title={activeLab.title} caption={activeLab.subtitle} />
+        )}
+        {isDsaEngineKind(activeLab.engineKind) && (
+          <DsaWorkbenchPanel
+            kind={activeLab.engineKind}
+            title={activeLab.title}
+            caption={activeLab.subtitle}
+            preset={activeLab.dsaPreset}
+          />
         )}
       </div>
     </div>

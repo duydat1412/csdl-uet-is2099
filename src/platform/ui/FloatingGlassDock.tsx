@@ -116,12 +116,12 @@ export const FloatingGlassDock: React.FC<FloatingGlassDockProps> = ({
           </button>
 
           {/* Course Switcher Pill */}
-          <div className="relative shrink-0" ref={courseMenuRef}>
+          <div className="relative min-w-0" ref={courseMenuRef}>
             <button
               type="button"
               onClick={() => setCourseMenuOpen((o) => !o)}
               aria-expanded={courseMenuOpen}
-              className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-xl text-xs font-semibold border cursor-pointer max-w-[140px] sm:max-w-[200px] md:max-w-[140px] xl:max-w-[220px]"
+              className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-xl text-xs font-semibold border cursor-pointer overflow-hidden max-w-[132px] sm:max-w-[220px] md:max-w-[165px] xl:max-w-[260px]"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--border-subtle)',
@@ -132,8 +132,8 @@ export const FloatingGlassDock: React.FC<FloatingGlassDockProps> = ({
                 className="w-2 h-2 rounded-full shrink-0"
                 style={{ backgroundColor: activeCourse.accentHex }}
               />
-              <span className="font-mono font-bold shrink-0">{activeCourse.code}</span>
-              <span className="hidden sm:inline md:hidden xl:inline truncate" style={{ color: 'var(--text-secondary)' }}>
+              <span className="font-mono font-bold truncate min-w-0">{activeCourse.code}</span>
+              <span className="hidden sm:inline md:hidden xl:inline truncate min-w-0" style={{ color: 'var(--text-secondary)' }}>
                 {activeCourse.shortTitle}
               </span>
               <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-65" />

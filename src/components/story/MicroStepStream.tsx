@@ -25,6 +25,8 @@ export interface MicroStepStreamProps {
   lesson: LessonSpec;
   nextLesson: LessonSpec | null;
   stepRefs: React.MutableRefObject<Record<number, HTMLElement | null>>;
+  predictionChoiceByStep?: Readonly<Record<string, string>>;
+  onPredictionPick?: (stepId: string, option: string) => void;
 }
 
 function extractHintsAndSolution(step: MicroStepSpec): {
@@ -92,6 +94,11 @@ function extractHintsAndSolution(step: MicroStepSpec): {
         solutionSummary: ch.solutionSummary,
         solutionLatex: ch.solutionLatex,
       };
+    case 'dsa-trace':
+      return {
+        hints: ch.hints,
+        solutionSummary: ch.solutionSummary,
+      };
   }
 }
 
@@ -100,6 +107,8 @@ export const MicroStepStream: React.FC<MicroStepStreamProps> = ({
   lesson,
   nextLesson,
   stepRefs,
+  predictionChoiceByStep: controlledPredictionChoiceByStep,
+  onPredictionPick,
 }) => {
   const {
     state,
@@ -118,7 +127,14 @@ export const MicroStepStream: React.FC<MicroStepStreamProps> = ({
   const [revealedHintCountByStep, setRevealedHintCountByStep] = useState<Record<string, number>>({});
   const [showSolutionByStep, setShowSolutionByStep] = useState<Record<string, boolean>>({});
   const [expandedDoneSteps, setExpandedDoneSteps] = useState<Record<string, boolean>>({});
-  const [predictionChoiceByStep, setPredictionChoiceByStep] = useState<Record<string, string>>({});
+  const [localPredictionChoiceByStep, setLocalPredictionChoiceByStep] = useState<Record<string, string>>({});
+  const predictionChoiceByStep = controlledPredictionChoiceByStep ?? localPredictionChoiceByStep;
+  const handlePickPrediction = (stepId: string, option: string) => {
+    if (!controlledPredictionChoiceByStep) {
+      setLocalPredictionChoiceByStep((prev) => ({ ...prev, [stepId]: option }));
+    }
+    onPredictionPick?.(stepId, option);
+  };
 
   const activeStepIdx = getActiveStepIndex(lesson.id);
   const unlockedIdx = state.freeNavigationMode
@@ -357,7 +373,7 @@ export const MicroStepStream: React.FC<MicroStepStreamProps> = ({
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            setPredictionChoiceByStep((prev) => ({ ...prev, [step.id]: opt }));
+                            handlePickPrediction(step.id, opt);
                           }}
                           className="px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer"
                           style={{

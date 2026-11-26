@@ -216,128 +216,130 @@ export const ExamArenaPage: React.FC<ExamArenaPageProps> = ({ course, onGoLearn 
       </ReadingGlassPanel>
 
       {/* PART I: AUTO-GRADED LATEX MCQ */}
-      <ReadingGlassPanel className="p-5 sm:p-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
-          <div className="flex items-center gap-2">
-            <ClipboardCheck className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
-            <h2 className="text-base sm:text-lg font-bold">
-              Phần I. Trắc nghiệm Chuyên sâu ({mcqTotal.toFixed(1)} điểm)
-            </h2>
+      {activePaper.mcqQuestions.length > 0 && (
+        <ReadingGlassPanel className="p-5 sm:p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+            <div className="flex items-center gap-2">
+              <ClipboardCheck className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
+              <h2 className="text-base sm:text-lg font-bold">
+                Phần I. Trắc nghiệm Chuyên sâu ({mcqTotal.toFixed(1)} điểm)
+              </h2>
+            </div>
+
+            {mcqSubmitted && (
+              <span
+                className="font-mono text-xs font-bold px-3 py-1 rounded-full"
+                style={{ backgroundColor: 'var(--success-bg)', color: 'var(--success-text)' }}
+              >
+                Điểm Trắc nghiệm: {mcqScore.toFixed(1)} / {mcqTotal.toFixed(1)}
+              </span>
+            )}
           </div>
 
-          {mcqSubmitted && (
-            <span
-              className="font-mono text-xs font-bold px-3 py-1 rounded-full"
-              style={{ backgroundColor: 'var(--success-bg)', color: 'var(--success-text)' }}
-            >
-              Điểm Trắc nghiệm: {mcqScore.toFixed(1)} / {mcqTotal.toFixed(1)}
-            </span>
-          )}
-        </div>
-
-        <div className="space-y-4">
-          {activePaper.mcqQuestions.map((q, qIdx) => {
-            const chosen = mcqAnswers[q.id];
-            const isCorrect = chosen === q.correctOptionId;
-            return (
-              <div
-                key={q.id}
-                className="rounded-2xl p-4 border space-y-3"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-subtle)',
-                }}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="font-mono font-bold" style={{ color: 'var(--accent-primary)' }}>
-                    Câu {qIdx + 1} · {q.points} điểm
-                  </span>
-                  <span
-                    className="px-2 py-0.5 rounded-full font-medium"
-                    style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-muted)' }}
-                  >
-                    {q.topicTag}
-                  </span>
-                </div>
-
-                <div className="text-sm font-semibold">
-                  <RichText content={q.prompt} />
-                </div>
-
-                <div className="space-y-2">
-                  {q.options.map((opt, optIdx) => {
-                    const selected = chosen === opt.id;
-                    const optIsRight = opt.id === q.correctOptionId;
-
-                    let bg = 'var(--bg-canvas)';
-                    let border = 'var(--border-subtle)';
-                    if (mcqSubmitted && optIsRight) {
-                      bg = 'var(--success-bg)';
-                      border = 'var(--success-border)';
-                    } else if (mcqSubmitted && selected && !optIsRight) {
-                      bg = 'var(--error-bg)';
-                      border = 'var(--error-border)';
-                    } else if (selected) {
-                      bg = 'var(--accent-soft)';
-                      border = 'var(--accent-border)';
-                    }
-
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() =>
-                          setMcqAnswers((prev) => ({ ...prev, [q.id]: opt.id }))
-                        }
-                        className="w-full text-left px-3.5 py-2.5 rounded-xl border flex items-start gap-2.5 cursor-pointer transition-colors"
-                        style={{ backgroundColor: bg, borderColor: border }}
-                      >
-                        <span
-                          className="font-mono text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5"
-                          style={{
-                            backgroundColor: selected
-                              ? 'var(--accent-primary)'
-                              : 'var(--bg-subtle)',
-                            color: selected ? '#FFFFFF' : 'var(--text-secondary)',
-                          }}
-                        >
-                          {String.fromCharCode(65 + optIdx)}
-                        </span>
-                        <div className="flex-1 min-w-0 text-sm">
-                          <RichText content={opt.label} />
-                        </div>
-                        {mcqSubmitted && optIsRight && (
-                          <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--success-text)' }} />
-                        )}
-                        {mcqSubmitted && selected && !optIsRight && (
-                          <XCircle className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--error-text)' }} />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {mcqSubmitted && (
-                  <div
-                    className="p-3 rounded-xl text-xs sm:text-sm border"
-                    style={{
-                      backgroundColor: isCorrect ? 'var(--success-bg)' : 'var(--info-bg)',
-                      borderColor: isCorrect ? 'var(--success-border)' : 'var(--info-border)',
-                      color: isCorrect ? 'var(--success-text)' : 'var(--info-text)',
-                    }}
-                  >
-                    <RichText
-                      content={
-                        q.options.find((o) => o.id === q.correctOptionId)?.explanation ?? ''
-                      }
-                    />
+          <div className="space-y-4">
+            {activePaper.mcqQuestions.map((q, qIdx) => {
+              const chosen = mcqAnswers[q.id];
+              const isCorrect = chosen === q.correctOptionId;
+              return (
+                <div
+                  key={q.id}
+                  className="rounded-2xl p-4 border space-y-3"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-mono font-bold" style={{ color: 'var(--accent-primary)' }}>
+                      Câu {qIdx + 1} · {q.points} điểm
+                    </span>
+                    <span
+                      className="px-2 py-0.5 rounded-full font-medium"
+                      style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-muted)' }}
+                    >
+                      {q.topicTag}
+                    </span>
                   </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </ReadingGlassPanel>
+
+                  <div className="text-sm font-semibold">
+                    <RichText content={q.prompt} />
+                  </div>
+
+                  <div className="space-y-2">
+                    {q.options.map((opt, optIdx) => {
+                      const selected = chosen === opt.id;
+                      const optIsRight = opt.id === q.correctOptionId;
+
+                      let bg = 'var(--bg-canvas)';
+                      let border = 'var(--border-subtle)';
+                      if (mcqSubmitted && optIsRight) {
+                        bg = 'var(--success-bg)';
+                        border = 'var(--success-border)';
+                      } else if (mcqSubmitted && selected && !optIsRight) {
+                        bg = 'var(--error-bg)';
+                        border = 'var(--error-border)';
+                      } else if (selected) {
+                        bg = 'var(--accent-soft)';
+                        border = 'var(--accent-border)';
+                      }
+
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            setMcqAnswers((prev) => ({ ...prev, [q.id]: opt.id }))
+                          }
+                          className="w-full text-left px-3.5 py-2.5 rounded-xl border flex items-start gap-2.5 cursor-pointer transition-colors"
+                          style={{ backgroundColor: bg, borderColor: border }}
+                        >
+                          <span
+                            className="font-mono text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5"
+                            style={{
+                              backgroundColor: selected
+                                ? 'var(--accent-primary)'
+                                : 'var(--bg-subtle)',
+                              color: selected ? '#FFFFFF' : 'var(--text-secondary)',
+                            }}
+                          >
+                            {String.fromCharCode(65 + optIdx)}
+                          </span>
+                          <div className="flex-1 min-w-0 text-sm">
+                            <RichText content={opt.label} />
+                          </div>
+                          {mcqSubmitted && optIsRight && (
+                            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--success-text)' }} />
+                          )}
+                          {mcqSubmitted && selected && !optIsRight && (
+                            <XCircle className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--error-text)' }} />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {mcqSubmitted && (
+                    <div
+                      className="p-3 rounded-xl text-xs sm:text-sm border"
+                      style={{
+                        backgroundColor: isCorrect ? 'var(--success-bg)' : 'var(--info-bg)',
+                        borderColor: isCorrect ? 'var(--success-border)' : 'var(--info-border)',
+                        color: isCorrect ? 'var(--success-text)' : 'var(--info-text)',
+                      }}
+                    >
+                      <RichText
+                        content={
+                          q.options.find((o) => o.id === q.correctOptionId)?.explanation ?? ''
+                        }
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </ReadingGlassPanel>
+      )}
 
       {/* PART II: LATEX WRITTEN EXAM SHEET + STEP-BY-STEP SOLUTIONS */}
       <ReadingGlassPanel className="p-5 sm:p-6 space-y-5">
@@ -345,7 +347,9 @@ export const ExamArenaPage: React.FC<ExamArenaPageProps> = ({ course, onGoLearn 
           <div className="flex items-center gap-2">
             <FileText className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
             <h2 className="text-base sm:text-lg font-bold">
-              Phần II. Tự luận Tổng hợp Chuẩn Đề In LaTeX ({writtenTotal.toFixed(1)} điểm)
+              {activePaper.mcqQuestions.length > 0
+                ? `Phần II. Tự luận Tổng hợp Chuẩn Đề In LaTeX (${writtenTotal.toFixed(1)} điểm)`
+                : `Đề thi Tự luận Chuẩn Đề In (${writtenTotal.toFixed(1)} điểm)`}
             </h2>
           </div>
 
@@ -473,7 +477,7 @@ export const ExamArenaPage: React.FC<ExamArenaPageProps> = ({ course, onGoLearn 
                           </div>
                           <RichText content={sp.solutionMarkdownLatex} />
                           <div className="text-xs pt-1 border-t" style={{ borderColor: 'var(--success-border)', color: 'var(--success-text)' }}>
-                            <strong>Biểu điểm chấm:</strong> {sp.gradingNotes}
+                            <RichText content={`**Biểu điểm chấm:** ${sp.gradingNotes}`} />
                           </div>
                         </div>
                       )}
@@ -496,7 +500,9 @@ export const ExamArenaPage: React.FC<ExamArenaPageProps> = ({ course, onGoLearn 
               {(mcqTotal + writtenTotal).toFixed(2)} điểm
             </div>
             <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-              Nộp bài sẽ chấm toàn bộ Phần I Trắc nghiệm, cộng 1 điểm Study Streak hôm nay và lưu kết quả vào Dashboard.
+              {mcqTotal > 0
+                ? 'Nộp bài sẽ chấm toàn bộ Phần I Trắc nghiệm, cộng 1 điểm Study Streak hôm nay và lưu kết quả vào Dashboard.'
+                : 'Nộp bài sẽ lưu điểm tự chấm phần tự luận vào Dashboard và cộng 1 điểm Study Streak hôm nay.'}
             </p>
           </div>
         </div>

@@ -15,6 +15,27 @@ import { evaluateSqlQuery } from '../domain/sql/sqlEngine';
 import { RichText } from '../components/common/RichText';
 import { ALL_COURSES } from '../courses/registry';
 import { MAT1052_COURSE } from '../courses/mat1052-probability';
+import { INT2210_COURSE } from '../courses/int2210-dsa';
+import { INT2210_EXAMS } from '../courses/int2210-dsa/exams';
+import {
+  DSA_AVL_2024,
+  DSA_BFS_2024,
+  DSA_BST_DELETE_2023,
+  DSA_BST_TRAVERSAL_2022,
+  DSA_FUEL_2024_STYLE,
+  DSA_HASH_2023,
+  DSA_HASH_2024,
+  DSA_HEAP_DELETE_2024,
+  DSA_HEAP_INSERT_2024,
+  DSA_LINEAR_MERGE_2024,
+  DSA_LINEAR_QUEUE_2024,
+} from '../courses/int2210-dsa/presets';
+import { runLinear } from '../domain/dsa/linearComplexityEngine';
+import { runSortHeap } from '../domain/dsa/sortingHeapEngine';
+import { runTreeHash } from '../domain/dsa/treeHashEngine';
+import { fuelForReturnRoutes, pathTo, runGraph } from '../domain/dsa/graphEngine';
+import { gradeTrace } from '../domain/dsa/traceChallenge';
+import { GraphState, SortHeapState, TreeHashState } from '../domain/dsa/types';
 
 function hasBalancedMathDelimiters(text: string): boolean {
   // Catch unescaped TS control escapes like \bar -> \x08, \text -> \t, \frac -> \x0c
@@ -331,6 +352,249 @@ describe('MAT1052 Course & Multi-Course Integrity Audit (6 Modules · 27 Lessons
         for (const sp of wp.subparts) {
           expect(hasBalancedMathDelimiters(sp.prompt)).toBe(true);
           expect(hasBalancedMathDelimiters(sp.solutionMarkdownLatex)).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('authors INT2210 analysis and linear lessons with verified presets', () => {
+    expect(INT2210_COURSE.id).toBe('int2210');
+    expect(INT2210_COURSE.modules.slice(0, 2).map((m) => m.lessons.map((l) => l.orderLabel))).toEqual([
+      ['1.1', '1.2', '1.3'],
+      ['2.1', '2.2', '2.3'],
+    ]);
+
+    const queueRun = runLinear(DSA_LINEAR_QUEUE_2024.input);
+    const lastQueueResult = queueRun[queueRun.length - 1]?.state;
+    expect(lastQueueResult).toMatchObject({ queue: [1], returned: 2 });
+
+    const mergeRun = runLinear(DSA_LINEAR_MERGE_2024.input);
+    expect(mergeRun[mergeRun.length - 1]?.state).toMatchObject({
+      arrayAccesses: 18,
+      comparisons: 1,
+    });
+
+    const firstPracticeStep = INT2210_COURSE.modules[0].lessons[0].steps.find(
+      (s) => s.challenge?.type === 'stats-numeric',
+    );
+    expect(firstPracticeStep?.workbench?.kind).toBe('dsa-linear');
+    expect(firstPracticeStep?.workbench?.revealAfterPrediction).toBe(true);
+    const mergeCountTarget =
+      firstPracticeStep?.challenge?.type === 'stats-numeric'
+        ? firstPracticeStep.challenge.targetValue
+        : -1;
+    expect(mergeCountTarget).toBe(18);
+  });
+
+  it('authors four additional modules and replayable exam presets', () => {
+    expect(INT2210_COURSE.modules.map((m) => m.lessons.length).slice(0, 6)).toEqual([
+      3, 3, 4, 3, 4, 3,
+    ]);
+
+    const heapIns = runSortHeap(DSA_HEAP_INSERT_2024.input).at(-1)?.state as Extract<
+      SortHeapState,
+      { mode: 'heap' }
+    >;
+    const heapDel = runSortHeap(DSA_HEAP_DELETE_2024.input).at(-1)?.state as Extract<
+      SortHeapState,
+      { mode: 'heap' }
+    >;
+    expect(heapIns.heap).toEqual([null, 10, 8, 9, 2, 4, 3, 7]);
+    expect(heapDel).toMatchObject({ heap: [null, 8, 4, 7, 2, 3], removed: 9 });
+
+    const bst2022 = runTreeHash(DSA_BST_TRAVERSAL_2022.input).at(-1)?.state as Extract<
+      TreeHashState,
+      { mode: 'bst' | 'avl' | 'llrb' }
+    >;
+    expect(bst2022.preorder).toEqual(['C', 'B', 'A', 'F', 'D', 'E', 'G', 'H']);
+
+    const lastBstDelete = runTreeHash(DSA_BST_DELETE_2023.input).at(-1)?.state as Extract<
+      TreeHashState,
+      { mode: 'bst' | 'avl' | 'llrb' }
+    >;
+    expect(lastBstDelete.root?.key).toBe('P');
+
+    const lastAvl = runTreeHash(DSA_AVL_2024.input).at(-1)?.state as Extract<
+      TreeHashState,
+      { mode: 'bst' | 'avl' | 'llrb' }
+    >;
+    expect(lastAvl.inorder).toEqual([10, 20, 30, 40, 50, 70, 80, 90, 100]);
+
+    const hash2023 = runTreeHash(DSA_HASH_2023.input).at(-1)?.state as Extract<
+      TreeHashState,
+      { mode: 'hash' }
+    >;
+    const hash2024 = runTreeHash(DSA_HASH_2024.input).at(-1)?.state as Extract<
+      TreeHashState,
+      { mode: 'hash' }
+    >;
+    expect(hash2023.slots.filter((key) => key !== null)).toHaveLength(11);
+    expect(hash2024.slots.filter((key) => key !== null)).toHaveLength(11);
+
+    const module5PredictionSteps = INT2210_COURSE.modules[4].lessons
+      .flatMap((l) => l.steps)
+      .filter((s) => s.predictionPrompt && s.workbench?.revealAfterPrediction);
+    expect(module5PredictionSteps.some((s) => s.workbench?.kind === 'dsa-tree-hash')).toBe(true);
+  });
+
+  it('completes the INT2210 curriculum and derives valid graph challenge answers', () => {
+    expect(INT2210_COURSE.modules.map((m) => m.lessons.length)).toEqual([3, 3, 4, 3, 4, 3, 4]);
+    expect(INT2210_COURSE.labs.map((lab) => lab.engineKind)).toEqual([
+      'dsa-linear',
+      'dsa-sort-heap',
+      'dsa-tree-hash',
+      'dsa-graph',
+    ]);
+    expect(INT2210_COURSE.referenceTabs?.map((tab) => tab.id)).toEqual(['big-o']);
+
+    const lastBfs = runGraph(DSA_BFS_2024.input).at(-1)?.state as GraphState;
+    const bfsChallengeStep = INT2210_COURSE.modules[6].lessons[0].steps.find(
+      (s) => s.challenge?.type === 'dsa-trace' && s.challenge.grading.kind === 'shortest-path',
+    );
+    const bfsChallenge = bfsChallengeStep?.challenge;
+    if (!bfsChallenge || bfsChallenge.type !== 'dsa-trace') {
+      throw new Error('Missing shortest-path BFS challenge in module 7');
+    }
+    expect(bfsChallenge.grading).toMatchObject({
+      source: '0',
+      target: '4',
+      minimumHops: lastBfs.distTo['4'],
+    });
+    expect(['0 3 4', '0 5 4'].map((answer) => gradeTrace(bfsChallenge, answer).correct)).toEqual([
+      true,
+      true,
+    ]);
+
+    const lastDijkstra = runGraph(DSA_FUEL_2024_STYLE.input).at(-1)?.state as GraphState;
+    expect(fuelForReturnRoutes(['X', 'Y', 'Z'].map((id) => pathTo(lastDijkstra, id)!))).toEqual({
+      X: 3,
+      Y: 1,
+      Z: 1,
+    });
+  });
+
+  it('validates INT2210 written-only papers and subpart rubrics', () => {
+    expect(
+      INT2210_EXAMS.map((p) => [
+        p.code,
+        p.durationMinutes,
+        p.mcqQuestions.length,
+        p.writtenProblems.length,
+      ]),
+    ).toEqual([
+      ['INT2210-DE01', 95, 0, 7],
+      ['INT2210-DE02', 90, 0, 8],
+    ]);
+    expect(
+      INT2210_EXAMS.map((p) => p.writtenProblems.reduce((n, q) => n + q.totalPoints, 0)),
+    ).toEqual([10, 10]);
+    expect(INT2210_EXAMS[0].writtenProblems.map((q) => q.totalPoints)).toEqual([
+      1.25, 1.25, 1.25, 1.5, 1.5, 1.25, 2,
+    ]);
+    expect(INT2210_EXAMS[1].writtenProblems.map((q) => q.totalPoints)).toEqual([
+      1, 1, 1, 1.5, 1.5, 1, 1.25, 1.75,
+    ]);
+
+    expect(INT2210_COURSE.exams).toHaveLength(2);
+    expect(INT2210_EXAMS[0].writtenProblems[0].subparts.some((s) => s.points === 0.25)).toBe(true);
+
+    for (const paper of INT2210_EXAMS) {
+      for (const q of paper.writtenProblems) {
+        expect(hasBalancedMathDelimiters(q.contextMarkdownLatex)).toBe(true);
+        expect(q.subparts.reduce((n, s) => n + s.points, 0)).toBeCloseTo(q.totalPoints, 4);
+        expect(
+          q.subparts.every(
+            (s) =>
+              s.points > 0 &&
+              Number.isInteger(s.points * 4) &&
+              s.prompt.trim().length > 0 &&
+              s.solutionMarkdownLatex.trim().length > 0 &&
+              s.gradingNotes.trim().length > 0 &&
+              hasBalancedMathDelimiters(s.prompt) &&
+              hasBalancedMathDelimiters(s.solutionMarkdownLatex) &&
+              hasBalancedMathDelimiters(s.gradingNotes),
+          ),
+        ).toBe(true);
+      }
+    }
+  });
+
+  it('registers INT2210 without changing the existing course inventory', () => {
+    expect(ALL_COURSES.filter((c) => c.id === 'int2210')).toEqual([INT2210_COURSE]);
+    expect(ALL_COURSES.some((c) => c.id === 'int2210-preview')).toBe(false);
+
+    const activeCourseModuleAndLessonCounts = Object.fromEntries(
+      ALL_COURSES.filter((c) => c.status === 'active').map((c) => [
+        c.id,
+        [c.modules.length, c.modules.reduce((n, m) => n + m.lessons.length, 0)],
+      ]),
+    );
+    expect(activeCourseModuleAndLessonCounts).toEqual({
+      is2099: [7, 31],
+      mat1052: [6, 27],
+      int2210: [7, 24],
+    });
+
+    const allCurriculumIds = ALL_COURSES.flatMap((c) => [
+      c.id,
+      ...c.modules.flatMap((m) => [
+        m.id,
+        ...m.lessons.flatMap((l) => [l.id, ...l.steps.map((s) => s.id)]),
+      ]),
+    ]);
+    expect(new Set(allCurriculumIds).size).toBe(allCurriculumIds.length);
+
+    // Review items 1, 2, 6 curriculum integrity guards:
+    const de02Q1b = INT2210_EXAMS[1].writtenProblems[0].subparts[1];
+    expect(de02Q1b.prompt).toContain('[1, 2, 3, 4]');
+    expect(de02Q1b.solutionMarkdownLatex).toMatch(/22/);
+    expect(de02Q1b.solutionMarkdownLatex).not.toMatch(/Khoan/i);
+
+    const avlEvents = runTreeHash(DSA_AVL_2024.input)
+      .map((s) => (s.state.mode !== 'hash' ? s.state.event : null))
+      .filter((e): e is 'rotate-left' | 'rotate-right' => e === 'rotate-left' || e === 'rotate-right');
+    expect(avlEvents).toEqual(['rotate-left', 'rotate-right']);
+    const de02Q4b = INT2210_EXAMS[1].writtenProblems[3].subparts[1];
+    expect(de02Q4b.solutionMarkdownLatex).not.toMatch(/RL\/LL|tùy nhánh/i);
+
+    for (const mod of INT2210_COURSE.modules) {
+      for (const lesson of mod.lessons) {
+        expect(
+          lesson.steps.length,
+          `Lesson ${lesson.orderLabel} must have >= 2 micro-steps`,
+        ).toBeGreaterThanOrEqual(2);
+      }
+    }
+    for (const orderLabel of ['3.3', '5.4', '6.3', '7.2']) {
+      const targetLesson = INT2210_COURSE.modules
+        .flatMap((m) => m.lessons)
+        .find((l) => l.orderLabel === orderLabel);
+      expect(
+        targetLesson?.steps.some((s) => (s.workedExamples?.length ?? 0) > 0),
+        `Lesson ${orderLabel} must include a worked example`,
+      ).toBe(true);
+    }
+
+    for (const mod of INT2210_COURSE.modules) {
+      for (const lesson of mod.lessons) {
+        expect(hasBalancedMathDelimiters(lesson.title)).toBe(true);
+        expect(hasBalancedMathDelimiters(lesson.subtitle)).toBe(true);
+        for (const step of lesson.steps) {
+          expect(hasBalancedMathDelimiters(step.narrative), `Unbalanced $ in ${step.id}`).toBe(true);
+          for (const ex of step.workedExamples ?? []) {
+            expect(hasBalancedMathDelimiters(ex.problemStatement)).toBe(true);
+            expect(hasBalancedMathDelimiters(ex.conclusion)).toBe(true);
+            for (const st of ex.steps) {
+              expect(hasBalancedMathDelimiters(st.markdownLatex)).toBe(true);
+            }
+          }
+          if (step.challenge?.type === 'stats-numeric') {
+            expect(hasBalancedMathDelimiters(step.challenge.prompt)).toBe(true);
+            expect(hasBalancedMathDelimiters(step.challenge.solutionLatex)).toBe(true);
+          }
+          if (step.challenge?.type === 'dsa-trace') {
+            expect(hasBalancedMathDelimiters(step.challenge.prompt)).toBe(true);
+          }
         }
       }
     }

@@ -15,10 +15,25 @@ import { NormalizationWorkbench } from './NormalizationWorkbench';
 import { RelationTableView } from './RelationTableView';
 import { SQLWorkbench } from './SQLWorkbench';
 import { SchemaMapperWorkbench } from './SchemaMapperWorkbench';
+import { DsaTraceChallenger } from './DsaTraceChallenger';
+import { DsaWorkbenchPanel } from './DsaWorkbenchPanel';
+import { NumericStepChallenger } from './NumericStepChallenger';
+import { DsaWorkbenchKind } from '../../domain/dsa/types';
+
+function isDsaWorkbenchKind(kind: unknown): kind is DsaWorkbenchKind {
+  return (
+    kind === 'dsa-linear' ||
+    kind === 'dsa-sort-heap' ||
+    kind === 'dsa-tree-hash' ||
+    kind === 'dsa-graph'
+  );
+}
 
 export interface WorkbenchHostProps {
   step: MicroStepSpec;
   savedAnswer?: string;
+  isCompleted?: boolean;
+  predictionPicked?: boolean;
   onSaveAnswer: (val: string) => void;
   onSolved: () => void;
 }
@@ -26,6 +41,8 @@ export interface WorkbenchHostProps {
 export const WorkbenchHost: React.FC<WorkbenchHostProps> = ({
   step,
   savedAnswer,
+  isCompleted = false,
+  predictionPicked = true,
   onSaveAnswer,
   onSolved,
 }) => {
@@ -36,6 +53,65 @@ export const WorkbenchHost: React.FC<WorkbenchHostProps> = ({
   const previewDb = UET_DATASETS[previewDatasetId] ?? UET_DATASETS.CONGTY_PHG;
   const previewRelNames = Object.keys(previewDb.relations);
   const [selectedPreviewRel, setSelectedPreviewRel] = useState<string>(previewRelNames[0] ?? '');
+
+  if (wb?.revealAfterPrediction && step.predictionPrompt && !predictionPicked) {
+    return (
+      <div
+        className="rounded-2xl p-6 border text-center space-y-2"
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-subtle)',
+        }}
+      >
+        <div className="text-sm font-bold" style={{ color: 'var(--accent-primary)' }}>
+          Predict-Then-Reveal · Mở khóa Bàn thực hành
+        </div>
+        <p className="text-xs sm:text-sm" style={{ color: 'var(--text-secondary)' }}>
+          Chọn dự đoán ở bài giảng để mở bàn thực hành.
+        </p>
+      </div>
+    );
+  }
+
+  const numericChallenge = ch?.type === 'stats-numeric' ? ch : undefined;
+  const numericSolved = Boolean(
+    numericChallenge &&
+      savedAnswer &&
+      !Number.isNaN(Number(savedAnswer)) &&
+      Math.abs(Number(savedAnswer) - numericChallenge.targetValue) <= numericChallenge.tolerance,
+  );
+  const traceChallenge = ch?.type === 'dsa-trace' ? ch : undefined;
+
+  if (wb && isDsaWorkbenchKind(wb.kind)) {
+    return (
+      <div className="space-y-4">
+        <DsaWorkbenchPanel
+          kind={wb.kind}
+          title={wb.title}
+          caption={wb.caption}
+          preset={wb.dsaPreset}
+        />
+        {numericChallenge && (
+          <NumericStepChallenger
+            challenge={numericChallenge}
+            savedAnswer={savedAnswer}
+            isCompleted={numericSolved}
+            onSaveAnswer={onSaveAnswer}
+            onSolved={onSolved}
+          />
+        )}
+        {traceChallenge && (
+          <DsaTraceChallenger
+            challenge={traceChallenge}
+            savedAnswer={savedAnswer}
+            isCompleted={isCompleted}
+            onSaveAnswer={onSaveAnswer}
+            onSolved={onSolved}
+          />
+        )}
+      </div>
+    );
+  }
 
   // 1. Challenge-driven dispatch takes priority when challenge is a workbench challenge
   if (ch?.type === 'anomaly-sim') {
@@ -196,14 +272,6 @@ export const WorkbenchHost: React.FC<WorkbenchHostProps> = ({
     );
   }
 
-  const numericChallenge = ch?.type === 'stats-numeric' ? ch : undefined;
-  const numericSolved = Boolean(
-    numericChallenge &&
-      savedAnswer &&
-      !Number.isNaN(Number(savedAnswer)) &&
-      Math.abs(Number(savedAnswer) - numericChallenge.targetValue) <= numericChallenge.tolerance,
-  );
-
   if (wb?.kind === 'stats-descriptive') {
     return (
       <DescriptiveStatsWorkbench
@@ -255,7 +323,18 @@ export const WorkbenchHost: React.FC<WorkbenchHostProps> = ({
     );
   }
 
-  if (wb?.kind === 'stats-inference' || numericChallenge) {
+  if (ch?.type === 'dsa-trace') {
+    return (
+      <DsaTraceChallenger
+        challenge={ch}
+        savedAnswer={savedAnswer}
+        onSaveAnswer={onSaveAnswer}
+        onSolved={onSolved}
+      />
+    );
+  }
+
+  if (wb?.kind === 'stats-inference') {
     return (
       <InferenceCIWorkbench
         title={wb?.title}
@@ -270,7 +349,53 @@ export const WorkbenchHost: React.FC<WorkbenchHostProps> = ({
     );
   }
 
-  // Default: Multi-table Dataset Explorer
+  if (numericChallenge) {
+    return (
+      <NumericStepChallenger
+        challenge={numericChallenge}
+        savedAnswer={savedAnswer}
+        isCompleted={numericSolved}
+        onSaveAnswer={onSaveAnswer}
+        onSolved={onSolved}
+      />
+    );
+  }
+
+  if (traceChallenge) {
+    return (
+      <DsaTraceChallenger
+        challenge={traceChallenge}
+        savedAnswer={savedAnswer}
+        isCompleted={isCompleted}
+        onSaveAnswer={onSaveAnswer}
+        onSolved={onSolved}
+      />
+    );
+  }
+
+  if (!wb?.datasetId && wb?.kind !== 'dataset-preview') {
+    return (
+      <div
+        className="rounded-2xl p-5 border space-y-2.5"
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-subtle)',
+        }}
+      >
+        <div className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--accent-primary)' }}>
+          {step.phaseLabel}
+        </div>
+        <h3 className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
+          {wb?.title ?? step.title}
+        </h3>
+        <p className="text-xs sm:text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+          {wb?.caption ?? 'Theo dõi phân tích từng bước và ví dụ mẫu ở cột bài giảng, sau đó kiểm tra nhanh kiến thức để mở khóa bước kế tiếp.'}
+        </p>
+      </div>
+    );
+  }
+
+  // Multi-table Dataset Explorer (when explicitly attached via datasetId / dataset-preview)
   const activeTab = previewDb.relations[selectedPreviewRel]
     ? selectedPreviewRel
     : previewRelNames[0];

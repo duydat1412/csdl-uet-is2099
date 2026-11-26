@@ -2,16 +2,17 @@ import React, { useEffect, useState } from 'react';
 import { BookOpen, GitFork, Layers, Sigma, Table2, TableProperties, X } from 'lucide-react';
 import { findCourseById } from '../../courses/registry';
 import { useHub } from '../../platform/store/hubStore';
+import { CourseManifest } from '../../platform/types';
 import { MathFormula } from '../common/MathFormula';
 import { RichText } from '../common/RichText';
 
 export interface ReferenceDrawerProps {
   open: boolean;
   onClose: () => void;
+  course?: CourseManifest;
 }
 
 type RefTab = 'algebra' | 'norm-sql' | 'er' | 'mapping';
-type CourseRefTab = 'formulas' | 'tables';
 
 const UET_CRITICAL_TABLE_MARKDOWN = [
   '| Độ tin cậy | Hai đuôi $\\alpha$ | Một đuôi $\\alpha/2$ | $Z_{\\text{crit}}$ | $t_{df=5}$ | $t_{df=10}$ | $t_{df=20}$ | $t_{df=30}$ |',
@@ -35,13 +36,24 @@ const UET_NORMAL_PHI_MARKDOWN = [
   '| $0.00$ | $0.5000$ | $2.576$ | $0.9950$ |',
 ].join('\n');
 
-export const ReferenceDrawer: React.FC<ReferenceDrawerProps> = ({ open, onClose }) => {
+export const ReferenceDrawer: React.FC<ReferenceDrawerProps> = ({ open, onClose, course }) => {
   const { state: hubState } = useHub();
-  const activeCourse = findCourseById(hubState.activeCourseId);
+  const activeCourse = course ?? findCourseById(hubState.activeCourseId);
   const isIs2099 = activeCourse.id === 'is2099';
 
   const [tab, setTab] = useState<RefTab>('algebra');
-  const [courseTab, setCourseTab] = useState<CourseRefTab>('formulas');
+  const [courseTab, setCourseTab] = useState<string>('formulas');
+
+  const extraTabs = activeCourse.referenceTabs ?? [];
+  const hasValidTab =
+    courseTab === 'formulas' ||
+    (courseTab === 'tables' && activeCourse.id === 'mat1052') ||
+    extraTabs.some((t) => t.id === courseTab);
+  const effectiveCourseTab = hasValidTab ? courseTab : 'formulas';
+
+  useEffect(() => {
+    setCourseTab('formulas');
+  }, [activeCourse.id]);
 
   useEffect(() => {
     if (!open) return;
@@ -113,12 +125,17 @@ export const ReferenceDrawer: React.FC<ReferenceDrawerProps> = ({ open, onClose 
               style={{ borderColor: 'var(--border-subtle)' }}
             >
               {[
-                { id: 'formulas' as const, label: 'Công thức cốt lõi (LaTeX)', Icon: Sigma },
+                {
+                  id: 'formulas',
+                  label: activeCourse.formulaTabLabel ?? 'Công thức cốt lõi (LaTeX)',
+                  Icon: Sigma,
+                },
                 ...(activeCourse.id === 'mat1052'
-                  ? [{ id: 'tables' as const, label: 'Bảng tra Z & Student-t (UET)', Icon: TableProperties }]
+                  ? [{ id: 'tables', label: 'Bảng tra Z & Student-t (UET)', Icon: TableProperties }]
                   : []),
+                ...extraTabs.map((t) => ({ id: t.id, label: t.label, Icon: Layers })),
               ].map(({ id, label, Icon }) => {
-                const active = courseTab === id;
+                const active = effectiveCourseTab === id;
                 return (
                   <button
                     key={id}
@@ -138,7 +155,7 @@ export const ReferenceDrawer: React.FC<ReferenceDrawerProps> = ({ open, onClose 
             </div>
 
             <div className="p-5 space-y-4 text-sm leading-relaxed">
-              {courseTab === 'formulas' &&
+              {effectiveCourseTab === 'formulas' &&
                 (activeCourse.formulaSections.length > 0 ? (
                   activeCourse.formulaSections.map((sec) => (
                     <section
@@ -155,7 +172,9 @@ export const ReferenceDrawer: React.FC<ReferenceDrawerProps> = ({ open, onClose 
                       >
                         {sec.title}
                       </h3>
-                      <RichText content={sec.markdownLatex} />
+                      <div className="overflow-x-auto">
+                        <RichText content={sec.markdownLatex} />
+                      </div>
                     </section>
                   ))
                 ) : (
@@ -164,7 +183,32 @@ export const ReferenceDrawer: React.FC<ReferenceDrawerProps> = ({ open, onClose 
                   </p>
                 ))}
 
-              {courseTab === 'tables' && activeCourse.id === 'mat1052' && (
+              {effectiveCourseTab !== 'formulas' &&
+                effectiveCourseTab !== 'tables' &&
+                extraTabs
+                  .find((t) => t.id === effectiveCourseTab)
+                  ?.sections.map((sec) => (
+                    <section
+                      key={sec.id}
+                      className="rounded-lg p-3.5 border space-y-2"
+                      style={{
+                        backgroundColor: 'var(--bg-subtle)',
+                        borderColor: 'var(--border-subtle)',
+                      }}
+                    >
+                      <h3
+                        className="text-xs font-bold tracking-wide"
+                        style={{ color: 'var(--accent-primary)' }}
+                      >
+                        {sec.title}
+                      </h3>
+                      <div className="overflow-x-auto">
+                        <RichText content={sec.markdownLatex} />
+                      </div>
+                    </section>
+                  ))}
+
+              {effectiveCourseTab === 'tables' && activeCourse.id === 'mat1052' && (
                 <div className="space-y-4">
                   <section
                     className="rounded-lg p-3.5 border space-y-2"

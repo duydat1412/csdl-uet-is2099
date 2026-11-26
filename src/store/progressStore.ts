@@ -138,6 +138,8 @@ export const ProgressProvider: React.FC<ProgressProviderProps> = ({
   children,
 }) => {
   const [state, setState] = useState<ProgressState>(() => loadState(defaultLessonId));
+  const completedStepIdsRef = React.useRef<Record<string, boolean>>(state.completedStepIds);
+  completedStepIdsRef.current = state.completedStepIds;
 
   useEffect(() => {
     applyThemeToDocument(state.theme);
@@ -187,6 +189,8 @@ export const ProgressProvider: React.FC<ProgressProviderProps> = ({
       totalSteps: number,
       advanceFocus = false,
     ) => {
+      const alreadyCompleted = Boolean(completedStepIdsRef.current[stepId]);
+      completedStepIdsRef.current = { ...completedStepIdsRef.current, [stepId]: true };
       setState((prev) => {
         const prevUnlocked = prev.unlockedStepIndexByLesson[lessonId] ?? 0;
         const nextUnlocked = Math.min(
@@ -222,7 +226,9 @@ export const ProgressProvider: React.FC<ProgressProviderProps> = ({
             : prev.completedLessonIds,
         };
       });
-      onStepCompleted?.();
+      if (!alreadyCompleted) {
+        onStepCompleted?.();
+      }
     },
     [onStepCompleted],
   );

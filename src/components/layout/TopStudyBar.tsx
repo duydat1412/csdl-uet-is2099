@@ -165,7 +165,7 @@ export const TopStudyBar: React.FC<TopStudyBarProps> = ({
         {switcherOpen && (
           <div
             role="dialog"
-            aria-label="Danh sách bài học Nhập môn Cơ sở dữ liệu"
+            aria-label={`Danh sách bài học ${courseLabel}`}
             className="absolute left-0 top-11 w-[calc(100vw-1.5rem)] sm:w-[540px] max-h-[80vh] overflow-y-auto rounded-xl p-4 z-50"
             style={{
               backgroundColor: 'var(--bg-elevated)',
