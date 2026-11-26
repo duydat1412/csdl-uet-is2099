@@ -1,17 +1,24 @@
 # STUDYHUB
 
-Multi-course UET interactive learning platform (`Platform Core + Course Manifests`).
+Multi-course UET interactive learning platform (`Platform Core + Course Manifests`). Keep shared platform code in `src/platform/` and `src/components/` course-agnostic; add or activate courses exclusively through manifests in [registry.ts](src/courses/registry.ts).
 
-## Conventions & Gotchas
+## Project Handoff State
 
-- **PowerShell & verification**: Run `npx vitest run` (non-interactive; `npm test` enters watch mode) and `npm run typecheck` before wrapping up edits. Chain shell commands with `;` rather than `&&` in Windows PowerShell 5.1.
-- **LaTeX math**: Keep `$` and `$$` delimiters balanced across every string (`RichText` + KaTeX `strict: 'ignore'`). Escape literal dollar signs outside math (`\$`).
-- **Styling & feedback**: Use `lucide-react` icons and tokens in [design-system.css](src/styles/design-system.css) — apply warm amber `--coach-*` for formative hints and reserve `--error-*` for graded exams and runtime errors. Maintain desktop 2-pane split vs `<1024px` mobile tabs cleanly.
-- **Course isolation**: Keep shared platform code in `src/platform/` and `src/components/` course-agnostic, with globally unique `lesson.id` and `step.id` across `ALL_COURSES`.
-- **Stage hygiene**: Stage explicit code and doc paths; raw lecture PDFs and archives live in `materials/` and stay excluded via `.gitignore` and `.vercelignore`.
+- **Shipped (`Beta v1.4`)**: `IS2099` Cơ sở dữ liệu (`7` modules · `31` lessons, [is2099-database](src/courses/is2099-database/index.ts)) and `MAT1052` Xác suất Thống kê (`6` modules · `27` lessons + ADHD Focus Core, [mat1052-probability](src/courses/mat1052-probability/index.ts)).
+- **Next Up — Circle 1 (`INT2210 / CS1058` DSA)**: Design spec locked at [DSA spec](docs/superpowers/specs/2026-11-26-int2210-dsa-design.md). Run `/writing-plans` -> build `4` DSA engines/workbenches + `7` modules (`24` lessons) + `2` **100% Written** finals -> ship `Beta v1.5`.
+- **Queued — Circle 2 (`EPN1096` Vật lí đại cương 2)**: Raw slides (Ch. 1–17) & scanned exercise PDFs sit in `materials/Vật lí đại cương 2/`. Run `/brainstorming` (dedicated spec for 100% Written TL physics solver + workbenches) after DSA ships.
+
+## Conventions & Hard-Won Gotchas
+
+- **Verification & shell**: Run `npm run typecheck; npx vitest run; npm run build` (`npx vitest run` avoids interactive watch mode). Chain Windows PowerShell 5.1 commands with `;` instead of `&&` and avoid unescaped `$` inside double-quoted inline scripts (`@' ... '@` is safe).
+- **LaTeX & JSX strings**: Keep `$` / `$$` balanced (`RichText` + KaTeX `strict: 'ignore'`); escape literal currency (`\$`). In TS string literals, double-escape commands starting with `\b`, `\t`, `\f`, `\n`, `\r`, `\v` (`\\bar`, `\\text`, `\\frac`, `\\neq`, `\\right`); in JSX pass strings as expressions (`content={'...'}`). [curriculumIntegrity.test.ts](src/curriculum/curriculumIntegrity.test.ts) rejects unescaped ASCII control characters.
+- **Markdown & HTML**: Label numbered sections without trailing `.` (e.g. `Bảng 1 ·`) because isolated `2. ...` Markdown lines reset HTML `<ol>` counters to `1.`. Render `<RichText>` inside `<div>` rather than `<p>` to prevent invalid `<p><p>` nesting.
+- **UI tokens & feedback**: Use `lucide-react` icons and [design-system.css](src/styles/design-system.css) variables. Apply warm amber `--coach-*` for formative lesson hints and reserve `--error-*` for graded Exam Arena answers. Keep desktop 2-pane split and `<1024px` mobile tabs free of horizontal overflow.
+- **Release & stage hygiene**: When bumping versions, update both `APP_VERSION` in [version.ts](src/platform/version.ts) and `<title>` in [index.html](index.html). Stage explicit code/doc paths only; keep `materials/` (including scanned `dsa2024.pdf` & `VLĐC2/File bài tập/*.pdf` — render via `fitz` to read) excluded via `.gitignore` and `.vercelignore`.
 
 ## Context Pointers
 
-- **Course scaffolding or activation** (`_course-template` / `registry`): Read [course template](src/courses/_course-template/index.ts) and register manifests in [course registry](src/courses/registry.ts).
-- **Curriculum or math edits**: Run [curriculum integrity tests](src/curriculum/curriculumIntegrity.test.ts) (`IS2099` expects `7` modules · `31` lessons).
-- **MAT1052 & ADHD Focus Core**: Read the [design spec](docs/superpowers/specs/2026-11-25-mat1052-adhd-probability-design.md) and [implementation plan](docs/superpowers/plans/2026-11-25-mat1052-adhd-probability-plan.md).
+- **Course scaffolding or types**: Inspect [course template](src/courses/_course-template/index.ts), [domain types](src/domain/types.ts), [platform types](src/platform/types.ts), and [WorkbenchHost](src/components/workbench/WorkbenchHost.tsx).
+- **ADHD Focus Core & ReferenceDrawer**: `focusMode` (`Alt+F`), Sprint timer, Predict-Then-Reveal, and course-aware Z/t tables live in [hubStore.ts](src/platform/store/hubStore.ts), [MicroStepStream.tsx](src/components/story/MicroStepStream.tsx), and [ReferenceDrawer.tsx](src/components/layout/ReferenceDrawer.tsx).
+- **100% Written Exam support**: Guard `mcqQuestions.length === 0` in [ExamArenaPage.tsx](src/platform/pages/ExamArenaPage.tsx) before shipping `INT2210` or `EPN1096`.
+- **Previous shipped cycle (`MAT1052`)**: Reference [MAT1052 spec](docs/superpowers/specs/2026-11-25-mat1052-adhd-probability-design.md) and [MAT1052 plan](docs/superpowers/plans/2026-11-25-mat1052-adhd-probability-plan.md).
