@@ -18,7 +18,8 @@ Multi-course UET interactive learning platform (`Platform Core + Course Manifest
 
 ## Context Pointers
 
-- **Course scaffolding or types**: Inspect [course template](src/courses/_course-template/index.ts), [domain types](src/domain/types.ts), [platform types](src/platform/types.ts), and [WorkbenchHost](src/components/workbench/WorkbenchHost.tsx).
+- **Locating files or mapping modules**: Read [dir-tree.md](dir-tree.md) first before scanning directories or searching paths from scratch; update [dir-tree.md](dir-tree.md) whenever adding, moving, or deleting files.
+- **Course scaffolding or activation**: Inspect [course template](src/courses/_course-template/index.ts), [domain types](src/domain/types.ts), [platform types](src/platform/types.ts), and [WorkbenchHost](src/components/workbench/WorkbenchHost.tsx).
 - **ADHD Focus Core & ReferenceDrawer**: `focusMode` (`Alt+F`), Sprint timer, Predict-Then-Reveal, and course-aware Z/t tables live in [hubStore.ts](src/platform/store/hubStore.ts), [MicroStepStream.tsx](src/components/story/MicroStepStream.tsx), and [ReferenceDrawer.tsx](src/components/layout/ReferenceDrawer.tsx).
 - **100% Written Exam support**: Guard `mcqQuestions.length === 0` in [ExamArenaPage.tsx](src/platform/pages/ExamArenaPage.tsx) before shipping `INT2210` or `EPN1096`.
 - **Previous shipped cycle (`MAT1052`)**: Reference [MAT1052 spec](docs/superpowers/specs/2026-11-25-mat1052-adhd-probability-design.md) and [MAT1052 plan](docs/superpowers/plans/2026-11-25-mat1052-adhd-probability-plan.md).
