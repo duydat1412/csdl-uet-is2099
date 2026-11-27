@@ -1,6 +1,6 @@
-export const APP_VERSION = 'Beta v1.5';
-export const APP_CODENAME = 'INT2210 · Cấu trúc Dữ liệu & Giải thuật';
-export const APP_RELEASE_DATE = '2026-11-26';
+export const APP_VERSION = 'Beta v1.6';
+export const APP_CODENAME = 'EPN1096 · Vật lí đại cương 2';
+export const APP_RELEASE_DATE = '2026-11-28';
 export const APP_REPOSITORY_URL = 'https://github.com/duydat1412/csdl-uet-is2099';
 
 export interface ChangelogEntry {
@@ -12,6 +12,18 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: 'Beta v1.6',
+    date: '2026-11-28',
+    tag: 'beta',
+    headline: 'Ra mắt EPN1096 · Vật lí đại cương 2',
+    highlights: [
+      'Học theo 6 chặng với 24 bài từ Điện tĩnh, Mạch điện và Từ trường đến Sóng điện từ, Quang học và Vật lí hiện đại.',
+      'Thực hành với 4 lab tương tác và tra Sổ tay công thức, đổi đơn vị và điều kiện áp dụng.',
+      'Luyện 2 đề tự luận 90 phút, tự chấm theo từng ý và lưu kết quả vào Dashboard.',
+      'Cải thiện bố cục đề thi trên điện thoại, sửa lỗi nhập số âm và ngăn lưu trùng lượt thi.',
+    ],
+  },
   {
     version: 'Beta v1.5',
     date: '2026-11-26',

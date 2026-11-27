@@ -4,8 +4,8 @@ Multi-course UET interactive learning platform (`Platform Core + Course Manifest
 
 ## Project Handoff State
 
-- **Shipped (`Beta v1.5`)**: `IS2099` Cơ sở dữ liệu (`7` modules · `31` lessons, [is2099-database](src/courses/is2099-database/index.ts)), `MAT1052` Xác suất Thống kê (`6` modules · `27` lessons + ADHD Focus Core, [mat1052-probability](src/courses/mat1052-probability/index.ts)), and `INT2210 / CS1058` Cấu trúc Dữ liệu & Giải thuật (`7` modules · `24` lessons · `4` DSA labs · `2` **100% Written** finals, [int2210-dsa](src/courses/int2210-dsa/index.ts)).
-- **Next Up — Circle 2 (`EPN1096` Vật lí đại cương 2)**: Raw slides (Ch. 1–17) & scanned exercise PDFs sit in `materials/Vật lí đại cương 2/`. Run `/brainstorming` (dedicated spec for 100% Written TL physics solver + workbenches).
+- **Active in Beta v1.6.** `IS2099` Cơ sở dữ liệu (`7` modules · `31` lessons), `MAT1052` Xác suất Thống kê (`6` modules · `27` lessons + ADHD Focus Core), `INT2210 / CS1058` Cấu trúc Dữ liệu & Giải thuật (`7` modules · `24` lessons · `4` labs · `2` written finals), and `EPN1096` Vật lí đại cương 2 (`6` modules · `24` lessons · `4` labs · `2` written mock papers). [Course registry](src/courses/registry.ts)
+- **EPN1096 content or QA.** Read the [VLĐC2 spec](docs/superpowers/specs/2026-11-26-epn1096-physics2-design.md), [implementation plan](docs/superpowers/plans/2026-11-26-epn1096-physics2-plan.md), and [fix report](docs/superpowers/reports/2026-11-27-epn1096-fixbug-report.md). Slides (Ch. 1–17) and exercise scans are in `materials/Vật lí đại cương 2/`.
 
 ## Conventions & Hard-Won Gotchas
 
@@ -19,6 +19,7 @@ Multi-course UET interactive learning platform (`Platform Core + Course Manifest
 
 - **Locating files or mapping modules**: Read [dir-tree.md](dir-tree.md) first before scanning directories or searching paths from scratch; update [dir-tree.md](dir-tree.md) whenever adding, moving, or deleting files.
 - **Course scaffolding or activation**: Inspect [course template](src/courses/_course-template/index.ts), [domain types](src/domain/types.ts), [platform types](src/platform/types.ts), and [WorkbenchHost](src/components/workbench/WorkbenchHost.tsx).
+- **Lesson, example, or written rubric authoring and review**: Read [studyhub-lesson-design](.agents/skills/studyhub-lesson-design/SKILL.md) before designing or editing course content.
 - **ADHD Focus Core & ReferenceDrawer**: `focusMode` (`Alt+F`), Sprint timer, Predict-Then-Reveal, and course-aware Z/t tables live in [hubStore.ts](src/platform/store/hubStore.ts), [MicroStepStream.tsx](src/components/story/MicroStepStream.tsx), and [ReferenceDrawer.tsx](src/components/layout/ReferenceDrawer.tsx).
-- **100% Written Exam support**: Guard `mcqQuestions.length === 0` in [ExamArenaPage.tsx](src/platform/pages/ExamArenaPage.tsx) before shipping `INT2210` or `EPN1096`.
+- **100% Written Exam support**: Reuse the `mcqQuestions.length === 0` path in [ExamArenaPage.tsx](src/platform/pages/ExamArenaPage.tsx). Test self-grading, submission and Dashboard history through the real app.
 - **Previous shipped cycle (`MAT1052`)**: Reference [MAT1052 spec](docs/superpowers/specs/2026-11-25-mat1052-adhd-probability-design.md) and [MAT1052 plan](docs/superpowers/plans/2026-11-25-mat1052-adhd-probability-plan.md).

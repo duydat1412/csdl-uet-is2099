@@ -409,6 +409,7 @@ export const TopStudyBar: React.FC<TopStudyBarProps> = ({
         <button
           type="button"
           onClick={toggleFocusMode}
+          aria-label="Tập trung"
           aria-pressed={hubState.focusMode}
           title="Focus Tunnel Mode (Alt+F): ẩn thanh nổi và thu gọn các bước đã xong"
           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer"
@@ -425,6 +426,8 @@ export const TopStudyBar: React.FC<TopStudyBarProps> = ({
         <button
           type="button"
           onClick={onOpenReference}
+          aria-label="Sổ tay Ký hiệu"
+          title="Mở Sổ tay Ký hiệu & Công thức"
           className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer"
           style={{
             backgroundColor: 'var(--bg-subtle)',

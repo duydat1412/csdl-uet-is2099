@@ -1,4 +1,5 @@
 import type { DsaPreset, DsaWorkbenchKind } from '../domain/dsa/types';
+import type { PhysicsKind, PhysicsPreset } from '../domain/physics/types';
 import { ModuleSpec } from '../domain/types';
 
 export type HubRouteId = 'home' | 'dashboard' | 'learn' | 'labs' | 'exams';
@@ -18,10 +19,12 @@ export interface LabToolDescriptor {
     | 'stats-bayes'
     | 'stats-distribution'
     | 'stats-inference'
-    | DsaWorkbenchKind;
+    | DsaWorkbenchKind
+    | PhysicsKind;
   defaultDatasetId?: string;
   defaultDiagramId?: string;
   dsaPreset?: DsaPreset;
+  physicsPreset?: PhysicsPreset;
 }
 
 export interface ExamMcqQuestion {

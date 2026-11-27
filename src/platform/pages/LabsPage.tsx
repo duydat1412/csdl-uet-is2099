@@ -8,6 +8,10 @@ import { DistributionSimulatorWorkbench } from '../../components/workbench/Distr
 import { DsaWorkbenchPanel } from '../../components/workbench/DsaWorkbenchPanel';
 import { InferenceCIWorkbench } from '../../components/workbench/InferenceCIWorkbench';
 import { NormalizationWorkbench } from '../../components/workbench/NormalizationWorkbench';
+import {
+  isPhysicsWorkbenchKind,
+  PhysicsWorkbenchPanel,
+} from '../../components/workbench/PhysicsWorkbenchPanel';
 import { DsaWorkbenchKind } from '../../domain/dsa/types';
 
 function isDsaEngineKind(kind: string): kind is DsaWorkbenchKind {
@@ -156,6 +160,14 @@ export const LabsPage: React.FC<LabsPageProps> = ({ course, onGoLearn }) => {
             title={activeLab.title}
             caption={activeLab.subtitle}
             preset={activeLab.dsaPreset}
+          />
+        )}
+        {isPhysicsWorkbenchKind(activeLab.engineKind) && (
+          <PhysicsWorkbenchPanel
+            kind={activeLab.engineKind}
+            title={activeLab.title}
+            caption={activeLab.subtitle}
+            preset={activeLab.physicsPreset}
           />
         )}
       </div>

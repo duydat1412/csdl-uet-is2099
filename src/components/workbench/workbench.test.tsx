@@ -402,4 +402,322 @@ describe('Interactive Workbenches (Anomaly, ER/EER Canvas, Algebra Playground)',
     fireEvent.click(btn);
     expect(onSolved).toHaveBeenCalledTimes(1);
   });
+
+  it('routes PhysicsWorkbenchPanel through WorkbenchHost with preset validation and updates across steps', () => {
+    const onSaveAnswer = vi.fn();
+    const onSolved = vi.fn();
+    const { rerender } = render(
+      <WorkbenchHost
+        step={{
+          id: 'phys-step-1',
+          phaseLabel: 'Thực hành',
+          title: 'Điện trường đối xứng',
+          narrative: 'Kiểm tra V tại gốc.',
+          workbench: {
+            kind: 'physics-electrostatics',
+            title: 'Lab Điện tĩnh',
+            physicsPreset: {
+              kind: 'physics-electrostatics',
+              input: {
+                model: 'point-charges',
+                xM: 0,
+                yM: 0,
+                charges: [
+                  { xM: -1, yM: 0, chargeC: 1e-9 },
+                  { xM: 1, yM: 0, chargeC: 1e-9 },
+                ],
+              },
+            },
+          },
+          challenge: {
+            type: 'stats-numeric',
+            prompt: 'Nhập $V$ (V):',
+            targetValue: 17.98,
+            tolerance: 0.00495,
+            unitLabel: 'V',
+            solutionLatex: 'V = 17.98\\,\\text{V}',
+            solutionSummary: 'Điện thế cộng vô hướng.',
+            hints: ['Cộng hai điện thế dương.'],
+          },
+        }}
+        onSaveAnswer={onSaveAnswer}
+        onSolved={onSolved}
+      />,
+    );
+
+    expect(screen.getByText(/17\.98/)).toBeVisible();
+    fireEvent.change(screen.getByLabelText(/Nhập đáp số bài tập/i), { target: { value: '17.98' } });
+    fireEvent.click(screen.getByRole('button', { name: /Kiểm tra đáp số/i }));
+    expect(onSolved).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <WorkbenchHost
+        step={{
+          id: 'phys-step-2',
+          phaseLabel: 'Khám phá',
+          title: 'Tụ điện môi',
+          narrative: 'Giữ Q.',
+          workbench: {
+            kind: 'physics-electrostatics',
+            title: 'Lab Tụ điện',
+            physicsPreset: {
+              kind: 'physics-electrostatics',
+              input: {
+                model: 'dielectric',
+                c0F: 2e-6,
+                initialV: 10,
+                kappa: 3,
+                held: 'charge',
+              },
+            },
+          },
+        }}
+        onSaveAnswer={onSaveAnswer}
+        onSolved={onSolved}
+      />,
+    );
+    expect(screen.getByText(/20\.0+.*µC|20.*µC/)).toBeVisible();
+
+    // Absent preset in Learn falls back to standalone challenge / neutral card
+    rerender(
+      <WorkbenchHost
+        step={{
+          id: 'phys-step-no-preset',
+          phaseLabel: 'Thực hành',
+          title: 'Bài tập độc lập',
+          narrative: 'Không có preset physics.',
+          workbench: {
+            kind: 'physics-electrostatics',
+            title: 'Lab thiếu preset',
+          },
+          challenge: {
+            type: 'stats-numeric',
+            prompt: 'Tính độc lập:',
+            targetValue: 5,
+            tolerance: 0.01,
+            solutionLatex: '5',
+            solutionSummary: 'Đáp án 5.',
+            hints: ['Thử tính lại.'],
+          },
+        }}
+        onSaveAnswer={onSaveAnswer}
+        onSolved={onSolved}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: /Điện tích điểm/i })).toBeNull();
+    expect(screen.getByLabelText(/Nhập đáp số bài tập/i)).toBeVisible();
+  });
+
+  it('mounts circuits workbench with signed polarities and RLC phase/RMS labels', () => {
+    render(
+      <WorkbenchHost
+        step={{
+          id: 'phys-circuits-step',
+          phaseLabel: 'Thực hành',
+          title: 'RLC cộng hưởng',
+          narrative: 'Kiểm tra công suất.',
+          workbench: {
+            kind: 'physics-circuits',
+            title: 'Lab Mạch DC/AC',
+            physicsPreset: {
+              kind: 'physics-circuits',
+              input: {
+                model: 'series-rlc',
+                resistanceOhm: 10,
+                inductanceH: 0.1,
+                capacitanceF: 0.001,
+                frequencyHz: 100 / (2 * Math.PI),
+                rmsV: 20,
+              },
+            },
+          },
+        }}
+        onSaveAnswer={() => {}}
+        onSolved={() => {}}
+      />,
+    );
+
+    expect(screen.getAllByText(/40\.0+.*W|40 W/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Độ lệch pha/i).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('mounts electromagnetism workbench and preserves force/EMF sign conventions', () => {
+    render(
+      <WorkbenchHost
+        step={{
+          id: 'phys-em-step',
+          phaseLabel: 'Thực hành',
+          title: 'Từ trường và Faraday',
+          narrative: 'Kiểm tra dấu suất điện động.',
+          workbench: {
+            kind: 'physics-electromagnetism',
+            title: 'Lab Điện từ',
+            physicsPreset: {
+              kind: 'physics-electromagnetism',
+              input: {
+                model: 'faraday',
+                turns: 10,
+                initialFluxWb: 0.02,
+                finalFluxWb: 0.05,
+                durationS: 0.1,
+              },
+            },
+          },
+        }}
+        onSaveAnswer={() => {}}
+        onSolved={() => {}}
+      />,
+    );
+
+    expect(screen.getAllByText(/-3\.0+.*V|-3 V/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/pháp tuyến dương/i).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('mounts optics workbench across Snell, thin-film, slit and photoelectric regimes', () => {
+    render(
+      <WorkbenchHost
+        step={{
+          id: 'phys-optics-step',
+          phaseLabel: 'Thực hành',
+          title: 'Nhiễu xạ một khe',
+          narrative: 'Kiểm tra vị trí vân tối.',
+          workbench: {
+            kind: 'physics-optics',
+            title: 'Lab Quang học',
+            physicsPreset: {
+              kind: 'physics-optics',
+              input: {
+                model: 'single-slit',
+                wavelengthM: 400e-9,
+                widthM: 0.2e-3,
+                distanceM: 2,
+                order: 1,
+              },
+            },
+          },
+        }}
+        onSaveAnswer={() => {}}
+        onSolved={() => {}}
+      />,
+    );
+
+    expect(screen.getAllByText(/4\.0000+.*mm|4\.00.*mm/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Fraunhofer/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/\$L \\gg a\$/)).toBeNull();
+  });
+
+  it('preserves signed/empty typing in circuits workbench and distinguishes exact RLC resonance from detuned frequency', () => {
+    const { rerender } = render(
+      <WorkbenchHost
+        step={{
+          id: 'reg-circuits-signed',
+          phaseLabel: 'Thực hành',
+          title: 'Hai vòng',
+          narrative: 'Test nhập dấu âm.',
+          workbench: {
+            kind: 'physics-circuits',
+            title: 'Mạch điện DC/AC & Quá độ',
+            physicsPreset: {
+              kind: 'physics-circuits',
+              input: {
+                model: 'two-mesh',
+                leftOhm: 4,
+                rightOhm: 4,
+                sharedOhm: 2,
+                leftV: 10,
+                rightV: 2,
+              },
+            },
+          },
+        }}
+        onSaveAnswer={() => {}}
+        onSolved={() => {}}
+      />,
+    );
+
+    const eRightInput = screen.getByLabelText(/E_phải \(V\)/i) as HTMLInputElement;
+    fireEvent.change(eRightInput, { target: { value: '' } });
+    expect(eRightInput.value).toBe('');
+    fireEvent.change(eRightInput, { target: { value: '-' } });
+    expect(eRightInput.value).toBe('-');
+    fireEvent.change(eRightInput, { target: { value: '-4' } });
+    expect(eRightInput.value).toBe('-4');
+    expect(screen.getAllByText(/1\.625 A/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/-0\.125 A/).length).toBeGreaterThanOrEqual(1);
+
+    rerender(
+      <WorkbenchHost
+        step={{
+          id: 'reg-circuits-rlc',
+          phaseLabel: 'Thực hành',
+          title: 'RLC',
+          narrative: 'Test tần số cộng hưởng vs thập phân.',
+          workbench: {
+            kind: 'physics-circuits',
+            title: 'Mạch điện DC/AC & Quá độ',
+            physicsPreset: {
+              kind: 'physics-circuits',
+              input: {
+                model: 'series-rlc',
+                resistanceOhm: 0,
+                inductanceH: 0.1,
+                capacitanceF: 0.001,
+                frequencyHz: 100 / (2 * Math.PI),
+                rmsV: 20,
+              },
+            },
+          },
+        }}
+        onSaveAnswer={() => {}}
+        onSolved={() => {}}
+      />,
+    );
+
+    const freqInput = screen.getByLabelText(/f \(Hz\)/i) as HTMLInputElement;
+    const presetDisplayed = freqInput.value;
+    expect(screen.getAllByText(/singular/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/cộng hưởng chính xác/i).length).toBeGreaterThanOrEqual(1);
+
+    fireEvent.change(freqInput, { target: { value: '15.91550' } });
+    expect(freqInput.value).toBe('15.91550');
+    expect(freqInput.value).not.toBe(presetDisplayed);
+    expect(screen.getAllByText(/15\.9155 Hz/i).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('hides Young coordinate for unavailable order m=1000 and renders KaTeX assumptions without raw $', () => {
+    render(
+      <WorkbenchHost
+        step={{
+          id: 'reg-optics-young',
+          phaseLabel: 'Thực hành',
+          title: 'Khe Young',
+          narrative: 'Test Young.',
+          workbench: {
+            kind: 'physics-optics',
+            title: 'Lab Quang học',
+            physicsPreset: {
+              kind: 'physics-optics',
+              input: {
+                model: 'young',
+                wavelengthM: 600e-9,
+                distanceM: 2,
+                separationM: 0.5e-3,
+                order: 2,
+              },
+            },
+          },
+        }}
+        onSaveAnswer={() => {}}
+        onSolved={() => {}}
+      />,
+    );
+
+    expect(screen.queryByText(/\$i = \\lambda L \/ d\$/)).toBeNull();
+    expect(screen.getAllByText(/4\.8000 mm/).length).toBeGreaterThanOrEqual(1);
+
+    const orderInput = screen.getByLabelText(/Bậc sáng m/i) as HTMLInputElement;
+    fireEvent.change(orderInput, { target: { value: '1000' } });
+    expect(screen.queryByText(/2400\.0000 mm/)).toBeNull();
+    expect(screen.getAllByText(/Không tồn tại/i).length).toBeGreaterThanOrEqual(1);
+  });
 });

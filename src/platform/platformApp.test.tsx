@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import React, { useState } from 'react';
 import App from '../App';
 import { APP_VERSION } from './version';
@@ -578,5 +578,158 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     fireEvent.change(numInput, { target: { value: '18' } });
     fireEvent.click(screen.getByRole('button', { name: /Kiểm tra đáp số/i }));
     expect(readActivityTotal()).toBe(2);
+  });
+
+  it('launches VLDC2 and writes a single completion plus a written-only attempt', () => {
+    const readActivityTotal = () => {
+      const st = JSON.parse(window.localStorage.getItem(HUB_STORAGE_KEY) || '{}') as HubState;
+      return Object.values(st.dailyActivityByDate ?? {}).reduce((a, b) => a + b, 0);
+    };
+
+    const launchView = render(<App />);
+    const epnHeading = screen.getByRole('heading', { name: /Vật lí đại cương 2/i });
+    const epnCard = epnHeading.closest('div.rounded-2xl');
+    expect(epnCard).not.toBeNull();
+    fireEvent.click(
+      within(epnCard as HTMLElement).getByRole('button', { name: /Tham gia học phần/i }),
+    );
+
+    expect(screen.getByText(/UET · EPN1096/i)).toBeVisible();
+
+    // Reference button preserves accessible name on all viewports including mobile (<640px)
+    const refBtn = screen.getByRole('button', { name: /Sổ tay Ký hiệu/i });
+    expect(refBtn).toHaveAttribute('aria-label', 'Sổ tay Ký hiệu');
+
+    // Reference drawer tab "Đổi đơn vị & Chọn công thức"
+    fireEvent.click(refBtn);
+    const unitsTab = screen.getByRole('button', { name: /Đổi đơn vị & Chọn công thức/i });
+    expect(unitsTab).toBeVisible();
+    fireEvent.click(unitsTab);
+    expect(screen.getAllByText(/Quy ước dấu/i).length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(screen.getByRole('button', { name: /Đóng sổ tay/i }));
+
+    // All 4 physics labs
+    fireEvent.click(screen.getAllByRole('button', { name: /Phòng Lab/i })[0]);
+    for (const label of [
+      'Điện tĩnh (Coulomb · Gauss · Tụ)',
+      'Mạch điện DC/AC & Quá độ',
+      'Từ trường, Cảm ứng & Sóng EM',
+      'Quang học & Hiệu ứng Quang điện',
+    ]) {
+      const btn = screen.getByRole('button', { name: label });
+      expect(btn).toBeVisible();
+      fireEvent.click(btn);
+    }
+
+    // Written-only DE01 attempt with Q1 +0.25 self-grading
+    fireEvent.click(screen.getAllByRole('button', { name: /Luyện đề/i })[0]);
+    expect(screen.getByText(/EPN1096-DE01/i)).toBeVisible();
+    expect(screen.queryByText(/Phần I\. Trắc nghiệm/)).toBeNull();
+
+    const q1Heading = screen.getByText(/Câu 1 · Chồng chất trường/i);
+    const q1Section = q1Heading.closest('section');
+    expect(q1Section).not.toBeNull();
+    const q1SubpartButtons = within(q1Section as HTMLElement).getAllByRole('button', {
+      name: /Tự chấm \+0\.25đ/i,
+    });
+    const q1FirstPrompt = within(q1Section as HTMLElement)
+      .getByText(/Ý a ·/i)
+      .closest('div.min-w-0');
+    expect(q1FirstPrompt?.className).toMatch(/w-full/);
+
+    fireEvent.click(within(q1Section as HTMLElement).getAllByRole('button', { name: /Xem lời giải LaTeX/i })[0]);
+    fireEvent.click(q1SubpartButtons[0]);
+    const saveExamBtn = screen.getByRole('button', { name: /Nộp bài & Lưu kết quả/i });
+    fireEvent.click(saveExamBtn);
+
+    // Double-clicking the saved button must NOT insert a duplicate attempt or second activity point
+    const savedBtn = screen.getByRole('button', { name: /Đã lưu điểm vào Dashboard/i });
+    expect(savedBtn).toBeDisabled();
+    fireEvent.click(savedBtn);
+
+    const storedAfterExam = JSON.parse(
+      window.localStorage.getItem(HUB_STORAGE_KEY) || '{}',
+    ) as HubState;
+    expect(storedAfterExam.examAttempts).toHaveLength(1);
+    expect(storedAfterExam.examAttempts[0]).toMatchObject({
+      courseId: 'epn1096',
+      paperId: 'EPN1096-DE01',
+      mcqScore: 0,
+      mcqTotal: 0,
+      writtenTotal: 10,
+      selfWrittenPoints: 0.25,
+    });
+    expect(
+      Object.values(storedAfterExam.dailyActivityByDate ?? {}).reduce((a, b) => a + b, 0),
+    ).toBe(1);
+
+    // Starting a new attempt resets saved state and allows recording a second distinct attempt
+    fireEvent.click(screen.getByRole('button', { name: /Bắt đầu lượt thi mới/i }));
+    expect(screen.getByText(/Tổng điểm hiện tại: 0\.00 \/ 10\.00 điểm/i)).toBeVisible();
+    const freshSubmitBtn = screen.getByRole('button', { name: /Nộp bài & Lưu kết quả/i });
+    expect(freshSubmitBtn).toBeEnabled();
+    fireEvent.click(
+      within(q1Section as HTMLElement).getAllByRole('button', { name: /Tự chấm \+0\.25đ/i })[0],
+    );
+    fireEvent.click(freshSubmitBtn);
+    const storedAfterSecond = JSON.parse(
+      window.localStorage.getItem(HUB_STORAGE_KEY) || '{}',
+    ) as HubState;
+    expect(storedAfterSecond.examAttempts).toHaveLength(2);
+
+    fireEvent.click(screen.getAllByRole('button', { name: /^Dashboard$/i })[0]);
+    const writtenHistoryBadges = screen.getAllByText(/TL: 0\.25\/10đ/);
+    expect(writtenHistoryBadges).toHaveLength(2);
+    expect(writtenHistoryBadges[0]).toBeVisible();
+    expect(screen.queryByText(/TN: 0\/0/)).toBeNull();
+    launchView.unmount();
+
+    // Verify [0, 1, 1, 1] activity deduplication via NumericStepChallenger on unlocked EPN1096 step in real App
+    window.localStorage.clear();
+    window.localStorage.setItem(
+      HUB_STORAGE_KEY,
+      JSON.stringify({
+        activeRoute: 'learn',
+        activeCourseId: 'epn1096',
+        focusMode: false,
+        streak: { currentStreak: 0, longestStreak: 0, lastStudyDate: null },
+        dailyActivityByDate: {},
+        dailyGoalTarget: 5,
+        examAttempts: [],
+      }),
+    );
+    window.localStorage.setItem(
+      PROGRESS_STORAGE_KEY,
+      JSON.stringify({
+        currentLessonId: 'epn-l1-1',
+        activeStepIndexByLesson: { 'epn-l1-1': 2 },
+        unlockedStepIndexByLesson: { 'epn-l1-1': 2 },
+        completedStepIds: {},
+        completedLessonIds: {},
+        savedAnswers: {},
+        theme: 'light',
+        freeNavigationMode: false,
+      }),
+    );
+
+    const view1 = render(<App />);
+    const counts: number[] = [readActivityTotal()];
+
+    const numInput = screen.getByLabelText(/Nhập đáp số bài tập/i);
+    const submitBtn = screen.getByRole('button', { name: /Kiểm tra đáp số/i });
+    fireEvent.change(numInput, { target: { value: '17.98' } });
+    fireEvent.click(submitBtn);
+    counts.push(readActivityTotal());
+
+    fireEvent.click(submitBtn);
+    counts.push(readActivityTotal());
+
+    view1.unmount();
+    const view2 = render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Kiểm tra đáp số/i }));
+    counts.push(readActivityTotal());
+    view2.unmount();
+
+    expect(counts).toEqual([0, 1, 1, 1]);
   });
 });

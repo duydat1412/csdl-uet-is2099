@@ -18,6 +18,7 @@ import { SchemaMapperWorkbench } from './SchemaMapperWorkbench';
 import { DsaTraceChallenger } from './DsaTraceChallenger';
 import { DsaWorkbenchPanel } from './DsaWorkbenchPanel';
 import { NumericStepChallenger } from './NumericStepChallenger';
+import { isPhysicsWorkbenchKind, PhysicsWorkbenchPanel } from './PhysicsWorkbenchPanel';
 import { DsaWorkbenchKind } from '../../domain/dsa/types';
 
 function isDsaWorkbenchKind(kind: unknown): kind is DsaWorkbenchKind {
@@ -105,6 +106,33 @@ export const WorkbenchHost: React.FC<WorkbenchHostProps> = ({
             challenge={traceChallenge}
             savedAnswer={savedAnswer}
             isCompleted={isCompleted}
+            onSaveAnswer={onSaveAnswer}
+            onSolved={onSolved}
+          />
+        )}
+      </div>
+    );
+  }
+
+  if (
+    wb &&
+    isPhysicsWorkbenchKind(wb.kind) &&
+    wb.physicsPreset &&
+    wb.physicsPreset.kind === wb.kind
+  ) {
+    return (
+      <div className="space-y-4">
+        <PhysicsWorkbenchPanel
+          kind={wb.kind}
+          title={wb.title}
+          caption={wb.caption}
+          preset={wb.physicsPreset}
+        />
+        {numericChallenge && (
+          <NumericStepChallenger
+            challenge={numericChallenge}
+            savedAnswer={savedAnswer}
+            isCompleted={numericSolved}
             onSaveAnswer={onSaveAnswer}
             onSolved={onSolved}
           />

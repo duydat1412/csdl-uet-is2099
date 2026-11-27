@@ -44,13 +44,8 @@ export const ExamArenaPage: React.FC<ExamArenaPageProps> = ({ course, onGoLearn 
   const [earnedSubpartIds, setEarnedSubpartIds] = useState<Record<string, boolean>>({});
   const [savedNotice, setSavedNotice] = useState<boolean>(false);
 
-  useEffect(() => {
-    setSelectedPaperId(papers[0]?.id ?? '');
-  }, [course.id, papers]);
-
-  useEffect(() => {
-    if (!activePaper) return;
-    setSecondsLeft(activePaper.durationMinutes * 60);
+  const resetExamSession = (paper: ExamPaperSpec) => {
+    setSecondsLeft(paper.durationMinutes * 60);
     setTimerRunning(false);
     setMcqAnswers({});
     setMcqSubmitted(false);
@@ -58,7 +53,16 @@ export const ExamArenaPage: React.FC<ExamArenaPageProps> = ({ course, onGoLearn 
     setWrittenDrafts({});
     setEarnedSubpartIds({});
     setSavedNotice(false);
-  }, [activePaper?.id]);
+  };
+
+  useEffect(() => {
+    setSelectedPaperId(papers[0]?.id ?? '');
+  }, [course.id, papers]);
+
+  useEffect(() => {
+    if (!activePaper) return;
+    resetExamSession(activePaper);
+  }, [activePaper?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!timerRunning || secondsLeft <= 0) return;
@@ -111,6 +115,7 @@ export const ExamArenaPage: React.FC<ExamArenaPageProps> = ({ course, onGoLearn 
   );
 
   const handleSaveExamResult = () => {
+    if (savedNotice) return;
     setMcqSubmitted(true);
     setTimerRunning(false);
     recordExamAttempt({
@@ -400,15 +405,15 @@ export const ExamArenaPage: React.FC<ExamArenaPageProps> = ({ course, onGoLearn 
                       className="rounded-xl p-3.5 border space-y-3"
                       style={{ borderColor: 'var(--border-subtle)' }}
                     >
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="text-sm font-semibold flex-1 min-w-0">
+                      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5">
+                        <div className="text-sm font-semibold w-full sm:flex-1 min-w-0">
                           <span className="font-mono font-bold mr-1.5" style={{ color: 'var(--accent-primary)' }}>
                             {sp.label} ({sp.points}đ):
                           </span>
                           <RichText content={sp.prompt} />
                         </div>
 
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex flex-wrap items-center gap-1.5 sm:shrink-0">
                           <button
                             type="button"
                             onClick={() =>
@@ -507,15 +512,34 @@ export const ExamArenaPage: React.FC<ExamArenaPageProps> = ({ course, onGoLearn 
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={handleSaveExamResult}
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold cursor-pointer shrink-0"
-          style={{ backgroundColor: 'var(--accent-primary)', color: '#FFFFFF' }}
-        >
-          <Sparkles className="w-4 h-4" />
-          <span>{savedNotice ? 'Đã lưu điểm vào Dashboard' : 'Nộp bài & Lưu kết quả'}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            disabled={savedNotice}
+            onClick={handleSaveExamResult}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-65 disabled:cursor-default shrink-0"
+            style={{ backgroundColor: 'var(--accent-primary)', color: '#FFFFFF' }}
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>{savedNotice ? 'Đã lưu điểm vào Dashboard' : 'Nộp bài & Lưu kết quả'}</span>
+          </button>
+
+          {savedNotice && (
+            <button
+              type="button"
+              onClick={() => resetExamSession(activePaper)}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold border cursor-pointer shrink-0"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-strong)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>Bắt đầu lượt thi mới</span>
+            </button>
+          )}
+        </div>
       </IosGlassSurface>
     </div>
   );

@@ -13,7 +13,7 @@ import { evaluateAlgebraProgram } from '../domain/algebra/evaluator';
 import { analyzeNormalForms, computeAttributeClosure } from '../domain/fd/fdEngine';
 import { evaluateSqlQuery } from '../domain/sql/sqlEngine';
 import { RichText } from '../components/common/RichText';
-import { ALL_COURSES } from '../courses/registry';
+import { ALL_COURSES, findCourseById } from '../courses/registry';
 import { MAT1052_COURSE } from '../courses/mat1052-probability';
 import { INT2210_COURSE } from '../courses/int2210-dsa';
 import { INT2210_EXAMS } from '../courses/int2210-dsa/exams';
@@ -36,6 +36,18 @@ import { runTreeHash } from '../domain/dsa/treeHashEngine';
 import { fuelForReturnRoutes, pathTo, runGraph } from '../domain/dsa/graphEngine';
 import { gradeTrace } from '../domain/dsa/traceChallenge';
 import { GraphState, SortHeapState, TreeHashState } from '../domain/dsa/types';
+import { solveElectrostatics } from '../domain/physics/electrostatics';
+import { EPN1096_COURSE } from '../courses/epn1096-physics2';
+import {
+  EPN_DIFFRACTION,
+  EPN_FIELD_SYMMETRY,
+  EPN_YOUNG,
+} from '../courses/epn1096-physics2/presets';
+import { EPN1096_FORMULAS, EPN1096_REFERENCE_TABS } from '../courses/epn1096-physics2/references';
+import { EPN1096_EXAMS } from '../courses/epn1096-physics2/exams';
+import { solveCircuits } from '../domain/physics/circuits';
+import { solveElectromagnetism } from '../domain/physics/electromagnetism';
+import { solveOptics } from '../domain/physics/optics';
 
 function hasBalancedMathDelimiters(text: string): boolean {
   // Catch unescaped TS control escapes like \bar -> \x08, \text -> \t, \frac -> \x0c
@@ -519,8 +531,10 @@ describe('MAT1052 Course & Multi-Course Integrity Audit (6 Modules · 27 Lessons
     }
   });
 
-  it('registers INT2210 without changing the existing course inventory', () => {
+  it('registers INT2210 and EPN1096 while preserving prior course inventory', () => {
     expect(ALL_COURSES.filter((c) => c.id === 'int2210')).toEqual([INT2210_COURSE]);
+    expect(ALL_COURSES.filter((c) => c.id === 'epn1096')).toEqual([EPN1096_COURSE]);
+    expect(findCourseById('epn1096')).toBe(EPN1096_COURSE);
     expect(ALL_COURSES.some((c) => c.id === 'int2210-preview')).toBe(false);
 
     const activeCourseModuleAndLessonCounts = Object.fromEntries(
@@ -533,6 +547,7 @@ describe('MAT1052 Course & Multi-Course Integrity Audit (6 Modules · 27 Lessons
       is2099: [7, 31],
       mat1052: [6, 27],
       int2210: [7, 24],
+      epn1096: [6, 24],
     });
 
     const allCurriculumIds = ALL_COURSES.flatMap((c) => [
@@ -598,5 +613,291 @@ describe('MAT1052 Course & Multi-Course Integrity Audit (6 Modules · 27 Lessons
         }
       }
     }
+  });
+
+  it('authors eight source-backed electrostatics and DC lessons', () => {
+    expect(EPN1096_COURSE.id).toBe('epn1096');
+    expect(EPN1096_COURSE.code).toBe('UET · EPN1096');
+    expect(EPN1096_COURSE.title).toBe('Vật lí đại cương 2');
+    expect(EPN1096_COURSE.modules.slice(0, 2).map((m) => m.lessons.length)).toEqual([4, 4]);
+
+    const firstEight = EPN1096_COURSE.modules.slice(0, 2).flatMap((m) => m.lessons);
+    for (const lesson of firstEight) {
+      expect(new Set(lesson.steps.map((s) => s.phaseLabel)).size).toBeGreaterThanOrEqual(3);
+      expect(lesson.steps.some((s) => (s.workedExamples?.length ?? 0) >= 1)).toBe(true);
+      for (const step of lesson.steps) {
+        if (step.workbench && step.workbench.kind.startsWith('physics-')) {
+          expect(step.workbench.physicsPreset?.kind).toBe(step.workbench.kind);
+        }
+        if (step.challenge?.type === 'stats-numeric') {
+          expect(step.challenge.solutionLatex).not.toContain('$');
+        }
+      }
+    }
+
+    const symStep = firstEight[0].steps.find((s) => s.challenge?.type === 'stats-numeric');
+    expect(symStep?.challenge?.type).toBe('stats-numeric');
+    if (symStep?.challenge?.type === 'stats-numeric') {
+      const ch = symStep.challenge;
+      expect(ch.targetValue).toBe(17.98);
+      expect(ch.tolerance).toBe(0.00495);
+      expect(ch.unitLabel).toBe('V');
+      const solved = solveElectrostatics(EPN_FIELD_SYMMETRY.input);
+      expect(solved.status).toBe('ok');
+      if (solved.status === 'ok' && solved.result.model === 'point-charges') {
+        expect(Math.abs(solved.result.potentialV - ch.targetValue)).toBeLessThanOrEqual(ch.tolerance);
+      }
+      expect(Math.abs(17.98 - ch.targetValue)).toBeLessThanOrEqual(ch.tolerance);
+      expect(Math.abs(17.9751 - ch.targetValue)).toBeLessThanOrEqual(ch.tolerance);
+      expect(Math.abs(17.97 - ch.targetValue)).toBeGreaterThan(ch.tolerance);
+      expect(Math.abs(17.99 - ch.targetValue)).toBeGreaterThan(ch.tolerance);
+      const trap18 = ch.commonMistakeHints?.find((h) => h.wrongValue === 18);
+      const trap0 = ch.commonMistakeHints?.find((h) => h.wrongValue === 0);
+      expect(trap18?.coachMessage.length ?? 0).toBeGreaterThan(10);
+      expect(trap0?.coachMessage.length ?? 0).toBeGreaterThan(10);
+    }
+  });
+
+  it('authors magnetism and AC lessons with signed answers', () => {
+    expect(EPN1096_COURSE.modules.slice(0, 4).map((m) => m.lessons.length)).toEqual([4, 4, 4, 4]);
+
+    const mod3Lessons = EPN1096_COURSE.modules[2].lessons;
+    const mod4Lessons = EPN1096_COURSE.modules[3].lessons;
+
+    // 3.3 must have predictionPrompt, preset, and revealAfterPrediction on the same step
+    const lesson33 = mod3Lessons.find((l) => l.orderLabel === '3.3');
+    expect(lesson33).toBeDefined();
+    const predictStep = lesson33?.steps.find(
+      (s) =>
+        Boolean(s.predictionPrompt) &&
+        s.workbench?.kind === 'physics-electromagnetism' &&
+        Boolean(s.workbench?.physicsPreset) &&
+        Boolean(s.workbench?.revealAfterPrediction),
+    );
+    expect(predictStep).toBeDefined();
+
+    const faradayPractice = lesson33?.steps.find((s) => s.challenge?.type === 'stats-numeric');
+    expect(faradayPractice?.challenge?.type).toBe('stats-numeric');
+    if (faradayPractice?.challenge?.type === 'stats-numeric') {
+      expect(faradayPractice.challenge.targetValue).toBe(-3);
+      expect(faradayPractice.challenge.unitLabel).toBe('V');
+      expect(
+        faradayPractice.challenge.commonMistakeHints?.some((h) => h.wrongValue === 3),
+      ).toBe(true);
+    }
+
+    const rlcLesson = mod4Lessons.find((l) => l.orderLabel === '4.2');
+    const rlcPractice = rlcLesson?.steps.find((s) => s.challenge?.type === 'stats-numeric');
+    expect(rlcPractice?.challenge?.type).toBe('stats-numeric');
+    if (rlcPractice?.challenge?.type === 'stats-numeric') {
+      expect(rlcPractice.challenge.targetValue).toBe(40);
+      expect(rlcPractice.challenge.unitLabel).toBe('W');
+    }
+  });
+
+  it('checks all 24 lessons and the diffraction input units', () => {
+    expect(EPN_YOUNG.kind).toBe('physics-optics');
+    expect(EPN_DIFFRACTION.kind).toBe('physics-optics');
+    expect(EPN1096_FORMULAS.length).toBeGreaterThanOrEqual(4);
+    expect(
+      EPN1096_REFERENCE_TABS.some(
+        (t) => t.id === 'units-and-formulas' && t.label === 'Đổi đơn vị & Chọn công thức',
+      ),
+    ).toBe(true);
+
+    expect(EPN1096_COURSE.labs.map((l) => l.engineKind)).toEqual([
+      'physics-electrostatics',
+      'physics-circuits',
+      'physics-electromagnetism',
+      'physics-optics',
+    ]);
+
+    expect(EPN1096_COURSE.modules).toHaveLength(6);
+    const allLessons = EPN1096_COURSE.modules.flatMap((m) => m.lessons);
+    expect(allLessons).toHaveLength(24);
+    expect(new Set(allLessons.map((l) => l.id)).size).toBe(24);
+
+    const allSteps = allLessons.flatMap((l) => l.steps);
+    expect(allSteps.length).toBeGreaterThanOrEqual(72);
+    expect(new Set(allSteps.map((s) => s.id)).size).toBe(allSteps.length);
+
+    for (const lesson of allLessons) {
+      expect(lesson.steps.length).toBeGreaterThanOrEqual(3);
+      expect(new Set(lesson.steps.map((s) => s.phaseLabel)).size).toBeGreaterThanOrEqual(3);
+      expect(lesson.steps.some((s) => (s.workedExamples?.length ?? 0) >= 1)).toBe(true);
+      expect(hasBalancedMathDelimiters(lesson.title)).toBe(true);
+      expect(hasBalancedMathDelimiters(lesson.subtitle)).toBe(true);
+
+      for (const step of lesson.steps) {
+        expect(hasBalancedMathDelimiters(step.narrative)).toBe(true);
+        if (step.workbench && step.workbench.kind.startsWith('physics-')) {
+          expect(step.workbench.physicsPreset?.kind).toBe(step.workbench.kind);
+        }
+        if (step.challenge?.type === 'stats-numeric') {
+          expect(hasBalancedMathDelimiters(step.challenge.prompt)).toBe(true);
+          expect(step.challenge.solutionLatex).not.toContain('$');
+          expect(hasBalancedMathDelimiters(step.challenge.solutionSummary)).toBe(true);
+        }
+        for (const ex of step.workedExamples ?? []) {
+          expect(hasBalancedMathDelimiters(ex.problemStatement)).toBe(true);
+          expect(hasBalancedMathDelimiters(ex.conclusion)).toBe(true);
+          for (const st of ex.steps) {
+            expect(hasBalancedMathDelimiters(st.markdownLatex)).toBe(true);
+          }
+        }
+      }
+    }
+
+    const lesson54 = allLessons.find((l) => l.orderLabel === '5.4');
+    expect(
+      lesson54?.steps.some(
+        (s) =>
+          s.workbench?.kind === 'physics-optics' &&
+          s.workbench.physicsPreset?.kind === 'physics-optics' &&
+          s.workbench.physicsPreset.input.model === 'single-slit',
+      ),
+    ).toBe(true);
+    const diffPractice = lesson54?.steps.find((s) => s.challenge?.type === 'stats-numeric');
+    expect(diffPractice?.challenge?.type).toBe('stats-numeric');
+    if (diffPractice?.challenge?.type === 'stats-numeric') {
+      expect(diffPractice.challenge.unitLabel).toBe('mm');
+      expect(Math.abs(4 - diffPractice.challenge.targetValue)).toBeLessThanOrEqual(
+        diffPractice.challenge.tolerance,
+      );
+      expect(Math.abs(3 - diffPractice.challenge.targetValue)).toBeGreaterThan(
+        diffPractice.challenge.tolerance,
+      );
+    }
+
+    for (const label of ['6.2', '6.3', '6.4']) {
+      const lesson = allLessons.find((l) => l.orderLabel === label);
+      expect(lesson).toBeDefined();
+      expect(lesson?.steps.every((s) => !s.workbench)).toBe(true);
+      expect(lesson?.steps.some((s) => s.challenge?.type === 'stats-numeric')).toBe(true);
+    }
+
+    for (const mod of EPN1096_COURSE.modules) {
+      expect(
+        mod.lessons.some((l) =>
+          l.steps.some(
+            (s) =>
+              Boolean(s.predictionPrompt) &&
+              Boolean(s.workbench?.revealAfterPrediction) &&
+              Boolean(s.workbench?.physicsPreset),
+          ),
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it('checks written papers and recomputes reference answers', () => {
+    expect(EPN1096_COURSE.exams).toHaveLength(2);
+    expect(
+      EPN1096_EXAMS.map((p) => [
+        p.id,
+        p.code,
+        p.durationMinutes,
+        p.mcqQuestions.length,
+        p.writtenProblems.length,
+      ]),
+    ).toEqual([
+      ['EPN1096-DE01', 'EPN1096-DE01', 90, 0, 6],
+      ['EPN1096-DE02', 'EPN1096-DE02', 90, 0, 6],
+    ]);
+
+    for (const paper of EPN1096_EXAMS) {
+      expect(`${paper.title} ${paper.semesterLabel} ${paper.description}`).toMatch(/Đề luyện/i);
+      expect(paper.writtenProblems.map((q) => q.totalPoints)).toEqual([
+        1.5, 1.75, 1.75, 1.5, 1.75, 1.75,
+      ]);
+      expect(paper.writtenProblems.reduce((n, q) => n + q.totalPoints, 0)).toBe(10);
+
+      for (const q of paper.writtenProblems) {
+        expect(hasBalancedMathDelimiters(q.contextMarkdownLatex)).toBe(true);
+        expect(q.subparts.reduce((n, s) => n + s.points, 0)).toBeCloseTo(q.totalPoints, 6);
+        for (const sp of q.subparts) {
+          expect(sp.points).toBeGreaterThan(0);
+          expect(Number.isInteger(sp.points * 4)).toBe(true);
+          expect(hasBalancedMathDelimiters(sp.prompt)).toBe(true);
+          expect(hasBalancedMathDelimiters(sp.solutionMarkdownLatex)).toBe(true);
+          expect(hasBalancedMathDelimiters(sp.gradingNotes)).toBe(true);
+          expect(sp.gradingNotes).not.toMatch(/0\.125đ/);
+
+          const subPointMentions = [...sp.gradingNotes.matchAll(/\+(\d+(?:\.\d+)?)đ/g)].map((m) =>
+            Number(m[1]),
+          );
+          if (subPointMentions.length > 1) {
+            expect(
+              subPointMentions.every((pt) => pt === sp.points),
+              `${sp.id} gradingNotes mentions partial points [${subPointMentions.join(', ')}] not directly selectable for subpart (${sp.points}đ)`,
+            ).toBe(true);
+          }
+        }
+      }
+    }
+
+    const de02Q3b = EPN1096_EXAMS[1].writtenProblems[2].subparts.find((sp) =>
+      sp.id.startsWith('EPN1096-DE02-q3-b'),
+    );
+    expect(de02Q3b?.solutionMarkdownLatex).toMatch(/\|m\\lambda\/d\||\|y_2\|\/L/);
+
+    expect(
+      EPN1096_EXAMS[0].writtenProblems[0].subparts.some((sp) => sp.points === 0.25),
+    ).toBe(true);
+
+    // Independently verify pinned fixtures against DE01/DE02 answers
+    const rc = solveCircuits({
+      model: 'rc',
+      resistanceOhm: 1000,
+      capacitanceF: 1e-3,
+      sourceV: 10,
+      initialV: 0,
+      timeS: 1,
+    });
+    expect(rc.status).toBe('ok');
+    const de01Q4Sol = EPN1096_EXAMS[0].writtenProblems[3].subparts
+      .map((s) => s.solutionMarkdownLatex)
+      .join(' ');
+    expect(de01Q4Sol).toMatch(/6\.32/);
+
+    const faraday = solveElectromagnetism({
+      model: 'faraday',
+      turns: 10,
+      initialFluxWb: 0.02,
+      finalFluxWb: 0.05,
+      durationS: 0.1,
+    });
+    expect(faraday.status).toBe('ok');
+    const de01Q6Sol = EPN1096_EXAMS[0].writtenProblems[5].subparts
+      .map((s) => s.solutionMarkdownLatex)
+      .join(' ');
+    expect(de01Q6Sol).toMatch(/-3/);
+
+    const rlc = solveCircuits({
+      model: 'series-rlc',
+      resistanceOhm: 10,
+      inductanceH: 0.1,
+      capacitanceF: 0.001,
+      frequencyHz: 100 / (2 * Math.PI),
+      rmsV: 20,
+    });
+    expect(rlc.status).toBe('ok');
+    const de02Q1Sol = EPN1096_EXAMS[1].writtenProblems[0].subparts
+      .map((s) => s.solutionMarkdownLatex)
+      .join(' ');
+    expect(de02Q1Sol).toMatch(/40/);
+
+    const slit = solveOptics({
+      model: 'single-slit',
+      wavelengthM: 400e-9,
+      widthM: 0.2e-3,
+      distanceM: 2,
+      order: 1,
+    });
+    expect(slit.status).toBe('ok');
+    const de02Q4Sol = EPN1096_EXAMS[1].writtenProblems[3].subparts
+      .map((s) => s.solutionMarkdownLatex)
+      .join(' ');
+    expect(de02Q4Sol).toMatch(/4\.00|4\\,/);
   });
 });

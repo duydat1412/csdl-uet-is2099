@@ -1,4 +1,5 @@
 import type { DsaPreset, DsaWorkbenchKind } from './dsa/types';
+import type { PhysicsKind, PhysicsPreset } from './physics/types';
 
 export type CellValue = string | number | null;
 
@@ -324,7 +325,8 @@ export interface WorkbenchPanelConfig {
     | 'stats-bayes'
     | 'stats-distribution'
     | 'stats-inference'
-    | DsaWorkbenchKind;
+    | DsaWorkbenchKind
+    | PhysicsKind;
   datasetId?: string;
   diagramId?: string;
   title: string;
@@ -338,6 +340,7 @@ export interface WorkbenchPanelConfig {
   };
   statsPreset?: Record<string, unknown>;
   dsaPreset?: DsaPreset;
+  physicsPreset?: PhysicsPreset;
   revealAfterPrediction?: boolean;
 }
 
