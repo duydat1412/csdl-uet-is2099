@@ -15,8 +15,9 @@ import {
 } from 'lucide-react';
 import { RichText } from '../../components/common/RichText';
 import { useHub } from '../store/hubStore';
-import { CourseManifest, ExamPaperSpec } from '../types';
+import { CourseManifest, ExamPaperSpec, hasEssayExam } from '../types';
 import { IosGlassSurface, ReadingGlassPanel } from '../ui/GlassPrimitives';
+import { EssayExamArena } from './EssayExamArena';
 
 export interface ExamArenaPageProps {
   course: CourseManifest;
@@ -24,6 +25,13 @@ export interface ExamArenaPageProps {
 }
 
 export const ExamArenaPage: React.FC<ExamArenaPageProps> = ({ course, onGoLearn }) => {
+  if (hasEssayExam(course) && course.essayStudy) {
+    return <EssayExamArena courseId={course.id} study={course.essayStudy} />;
+  }
+  return <StaticPaperExamArena course={course} onGoLearn={onGoLearn} />;
+};
+
+const StaticPaperExamArena: React.FC<ExamArenaPageProps> = ({ course, onGoLearn }) => {
   const { recordExamAttempt } = useHub();
   const papers: ExamPaperSpec[] = course.exams;
 

@@ -6,6 +6,10 @@ export interface SplitStudyWorkspaceProps {
   workbenchPane: React.ReactNode;
   hasActiveChallenge?: boolean;
   storyScrollRef?: React.RefObject<HTMLDivElement | null>;
+  storyTabLabel?: string;
+  workbenchTabLabel?: string;
+  activeMobileTab?: 'story' | 'workbench';
+  onMobileTabChange?: (tab: 'story' | 'workbench') => void;
 }
 
 export const SplitStudyWorkspace: React.FC<SplitStudyWorkspaceProps> = ({
@@ -13,8 +17,21 @@ export const SplitStudyWorkspace: React.FC<SplitStudyWorkspaceProps> = ({
   workbenchPane,
   hasActiveChallenge = false,
   storyScrollRef,
+  storyTabLabel = 'Bài giảng dẫn dắt',
+  workbenchTabLabel = 'Bàn thực hành',
+  activeMobileTab,
+  onMobileTabChange,
 }) => {
-  const [mobileTab, setMobileTab] = useState<'story' | 'workbench'>('story');
+  const [internalMobileTab, setInternalMobileTab] = useState<'story' | 'workbench'>('story');
+  const mobileTab = activeMobileTab ?? internalMobileTab;
+
+  const setMobileTab = (next: 'story' | 'workbench') => {
+    if (onMobileTabChange) {
+      onMobileTabChange(next);
+    } else {
+      setInternalMobileTab(next);
+    }
+  };
 
   return (
     <div className="relative z-10 w-full h-[calc(100vh-9.6rem)] md:h-[calc(100vh-9.0rem)] lg:h-[calc(100vh-6.9rem)] flex flex-col lg:flex-row overflow-hidden">
@@ -31,12 +48,12 @@ export const SplitStudyWorkspace: React.FC<SplitStudyWorkspaceProps> = ({
           onClick={() => setMobileTab('story')}
           className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer"
           style={{
-            borderColor: mobileTab === 'story' ? 'var(--accent-primary)' : 'transparent',
+            borderBottomColor: mobileTab === 'story' ? 'var(--accent-primary)' : 'transparent',
             color: mobileTab === 'story' ? 'var(--accent-primary)' : 'var(--text-secondary)',
           }}
         >
           <BookOpenText className="w-3.5 h-3.5" />
-          <span>Bài giảng dẫn dắt</span>
+          <span>{storyTabLabel}</span>
         </button>
 
         <button
@@ -44,12 +61,12 @@ export const SplitStudyWorkspace: React.FC<SplitStudyWorkspaceProps> = ({
           onClick={() => setMobileTab('workbench')}
           className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer"
           style={{
-            borderColor: mobileTab === 'workbench' ? 'var(--accent-primary)' : 'transparent',
+            borderBottomColor: mobileTab === 'workbench' ? 'var(--accent-primary)' : 'transparent',
             color: mobileTab === 'workbench' ? 'var(--accent-primary)' : 'var(--text-secondary)',
           }}
         >
           <FlaskConical className="w-3.5 h-3.5" />
-          <span>Bàn thực hành</span>
+          <span>{workbenchTabLabel}</span>
           {hasActiveChallenge && (
             <span
               className="w-2 h-2 rounded-full"

@@ -3,6 +3,7 @@ import { ReferenceDrawer } from '../../components/layout/ReferenceDrawer';
 import { SplitStudyWorkspace } from '../../components/layout/SplitStudyWorkspace';
 import { TopStudyBar } from '../../components/layout/TopStudyBar';
 import { MicroStepStream } from '../../components/story/MicroStepStream';
+import { EssayRecallWorkspace } from '../../components/workbench/EssayRecallWorkspace';
 import { WorkbenchHost } from '../../components/workbench/WorkbenchHost';
 import { LessonSpec, ModuleSpec } from '../../domain/types';
 import { useProgress } from '../../store/progressStore';
@@ -105,6 +106,9 @@ export const LearnPage: React.FC<LearnPageProps> = ({
   const hasWorkbenchChallenge = Boolean(
     activeStep.challenge && activeStep.challenge.type !== 'quiz',
   );
+  const matchedEssayQuestion = course.essayStudy?.questions.find(
+    (q) => q.id === currentLesson.id,
+  );
 
   const drawerVisible = referenceOpen || externalReferenceOpen;
 
@@ -122,45 +126,62 @@ export const LearnPage: React.FC<LearnPageProps> = ({
         onJumpToStep={handleJumpToStep}
       />
 
-      <SplitStudyWorkspace
-        hasActiveChallenge={hasWorkbenchChallenge}
-        storyScrollRef={storyScrollRef}
-        storyPane={
-          <MicroStepStream
-            module={currentModule}
-            lesson={currentLesson}
-            nextLesson={nextLesson}
-            stepRefs={stepRefs}
-            predictionChoiceByStep={predictionChoiceByStep}
-            onPredictionPick={(stepId, option) =>
-              setPredictionChoiceByStep((prev) => ({ ...prev, [stepId]: option }))
+      {matchedEssayQuestion ? (
+        <EssayRecallWorkspace
+          question={matchedEssayQuestion}
+          isCompleted={isStepCompleted(activeStep.id)}
+          onComplete={() => {
+            if (!isStepCompleted(activeStep.id)) {
+              completeStep(
+                currentLesson.id,
+                activeStep.id,
+                safeStepIdx,
+                currentLesson.steps.length,
+              );
             }
-          />
-        }
-        workbenchPane={
-          <WorkbenchHost
-            key={`${currentLesson.id}-${activeStep.id}`}
-            step={activeStep}
-            savedAnswer={getSavedAnswer(activeStep.id)}
-            isCompleted={isStepCompleted(activeStep.id)}
-            predictionPicked={
-              Boolean(predictionChoiceByStep[activeStep.id]) ||
-              isStepCompleted(activeStep.id)
-            }
-            onSaveAnswer={(val) => saveAnswer(activeStep.id, val)}
-            onSolved={() => {
-              if (!isStepCompleted(activeStep.id)) {
-                completeStep(
-                  currentLesson.id,
-                  activeStep.id,
-                  safeStepIdx,
-                  currentLesson.steps.length,
-                );
+          }}
+        />
+      ) : (
+        <SplitStudyWorkspace
+          hasActiveChallenge={hasWorkbenchChallenge}
+          storyScrollRef={storyScrollRef}
+          storyPane={
+            <MicroStepStream
+              module={currentModule}
+              lesson={currentLesson}
+              nextLesson={nextLesson}
+              stepRefs={stepRefs}
+              predictionChoiceByStep={predictionChoiceByStep}
+              onPredictionPick={(stepId, option) =>
+                setPredictionChoiceByStep((prev) => ({ ...prev, [stepId]: option }))
               }
-            }}
-          />
-        }
-      />
+            />
+          }
+          workbenchPane={
+            <WorkbenchHost
+              key={`${currentLesson.id}-${activeStep.id}`}
+              step={activeStep}
+              savedAnswer={getSavedAnswer(activeStep.id)}
+              isCompleted={isStepCompleted(activeStep.id)}
+              predictionPicked={
+                Boolean(predictionChoiceByStep[activeStep.id]) ||
+                isStepCompleted(activeStep.id)
+              }
+              onSaveAnswer={(val) => saveAnswer(activeStep.id, val)}
+              onSolved={() => {
+                if (!isStepCompleted(activeStep.id)) {
+                  completeStep(
+                    currentLesson.id,
+                    activeStep.id,
+                    safeStepIdx,
+                    currentLesson.steps.length,
+                  );
+                }
+              }}
+            />
+          }
+        />
+      )}
 
       <ReferenceDrawer
         open={drawerVisible}

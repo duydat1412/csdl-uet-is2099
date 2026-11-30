@@ -731,5 +731,106 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     view2.unmount();
 
     expect(counts).toEqual([0, 1, 1, 1]);
+  }, 15_000);
+
+  it('launches PHI1002 CNXHKH from Home, tracks 0 -> 1 -> 1 -> 1 completion in Learn, keeps Labs streak-free, and records 2/9 exam history', async () => {
+    window.localStorage.clear();
+
+    const readActivityTotal = () => {
+      const hub = JSON.parse(window.localStorage.getItem(HUB_STORAGE_KEY) || '{}') as HubState;
+      return Object.values(hub.dailyActivityByDate ?? {}).reduce((a, b) => a + b, 0);
+    };
+
+    const app1 = render(<App />);
+    expect(readActivityTotal()).toBe(0);
+
+    // Launch CNXHKH from Home catalog card
+    const cnxhkhCardTitle = screen.getByRole('heading', { name: /Chủ nghĩa xã hội khoa học/i });
+    const cardContainer = cnxhkhCardTitle.closest('div')?.parentElement;
+    expect(cardContainer).not.toBeNull();
+    expect(cardContainer?.textContent).toContain('Đề bốc từ 9 câu');
+    fireEvent.click(
+      within(cardContainer as HTMLElement).getByRole('button', { name: /Tham gia học phần/i }),
+    );
+
+    // Learn phase: Reading -> Writing -> Groq mock grade -> Complete
+    fireEvent.click(screen.getAllByRole('button', { name: /Đã đọc, bắt đầu viết/i })[0]);
+    const editor = screen.getByLabelText(/Bài viết tự luận của bạn/i);
+    fireEvent.change(editor, {
+      target: {
+        value:
+          'Giai cấp công nhân có sứ mệnh lịch sử xóa bỏ chế độ bóc lột và xây dựng xã hội XHCN dưới sự lãnh đạo của Đảng.',
+      },
+    });
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          grade: {
+            questionId: 'cnxhkh-q01',
+            rubricVersion: 'phi1002-q01-v1',
+            source: 'groq',
+            totalUnits: 1000,
+            criteria: [
+              { criterionId: 'q1-c1-tong-quat-kinh-te', level: 'met', feedback: 'Đủ ý.', evidence: null },
+              { criterionId: 'q1-c2-chinh-tri-van-hoa', level: 'met', feedback: 'Đủ ý.', evidence: null },
+              { criterionId: 'q1-c3-dieu-kien-khach-quan', level: 'met', feedback: 'Đủ ý.', evidence: null },
+              { criterionId: 'q1-c4-nhan-to-chu-quan', level: 'met', feedback: 'Đủ ý.', evidence: null },
+              { criterionId: 'q1-c5-dien-dat', level: 'met', feedback: 'Tốt.', evidence: null },
+            ],
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Chấm bằng Groq/i }));
+    const completeBtn = await screen.findByRole('button', { name: /Hoàn thành bài/i });
+    expect(completeBtn).toBeEnabled();
+    fireEvent.click(completeBtn);
+    expect(readActivityTotal()).toBe(1);
+
+    // Re-click / reload preserves 0 -> 1 -> 1 -> 1
+    fireEvent.click(screen.getByRole('button', { name: /Đã hoàn thành bài/i }));
+    expect(readActivityTotal()).toBe(1);
+    app1.unmount();
+
+    const app2 = render(<App />);
+    expect(screen.getByRole('button', { name: /Đã hoàn thành bài/i })).toBeDisabled();
+    expect(readActivityTotal()).toBe(1);
+
+    // Switch to Labs -> pick Câu 5 -> verify activity does NOT increase
+    fireEvent.click(screen.getAllByRole('button', { name: /Phòng Lab/i })[0]);
+    fireEvent.click(screen.getByRole('button', { name: /^Câu 5$/i }));
+    expect(screen.getByText(/Bản đồ trí nhớ hình ảnh/i)).toBeInTheDocument();
+    expect(readActivityTotal()).toBe(1);
+
+    // Switch to Exams -> start 2/9 attempt -> write Q1 -> submit -> self-grade -> save -> check Dashboard
+    fireEvent.click(screen.getAllByRole('button', { name: /Luyện đề/i })[0]);
+    fireEvent.click(screen.getByRole('button', { name: /Bắt đầu làm đề/i }));
+    const examTextareas = screen.getAllByRole('textbox') as HTMLTextAreaElement[];
+    fireEvent.change(examTextareas[0], { target: { value: 'Bài làm tự luận thi thử Câu 1.' } });
+    fireEvent.click(screen.getByRole('button', { name: /Nộp bài/i }));
+
+    fireEvent.click(screen.getByRole('button', { name: /Tự chấm theo barem/i }));
+    const firstMetBtn = screen.getAllByRole('button', { name: /^Đạt đủ/i })[0];
+    fireEvent.click(firstMetBtn);
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận điểm tự chấm/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Lưu kết quả/i }));
+
+    fireEvent.click(screen.getAllByRole('button', { name: /^Dashboard$/i })[0]);
+    expect(screen.getByText(/cnxhkh-random/i)).toBeInTheDocument();
+    const finalHub = JSON.parse(window.localStorage.getItem(HUB_STORAGE_KEY) || '{}') as HubState;
+    expect(finalHub.examAttempts).toHaveLength(1);
+    expect(finalHub.examAttempts[0]).toMatchObject({
+      courseId: 'cnxhkh',
+      paperId: 'cnxhkh-random',
+      mode: 'exam',
+      gradeSource: 'self',
+    });
+
+    fetchSpy.mockRestore();
+    app2.unmount();
   });
 });

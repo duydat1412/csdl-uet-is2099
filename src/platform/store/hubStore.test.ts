@@ -77,4 +77,100 @@ describe('HubStore — Multi-Course Shell, Study Streak & 56-Day Activity Log', 
     expect(result.current.state.activeRoute).toBe('home');
     expect(result.current.state.activeCourseId).toBe('is2099');
   });
+
+  it('records essay exam attempt idempotently per attemptId, keeps legacy records, and creates new record for new attemptId', () => {
+    window.localStorage.setItem(
+      HUB_STORAGE_KEY,
+      JSON.stringify({
+        activeRoute: 'dashboard',
+        activeCourseId: 'is2099',
+        examAttempts: [
+          {
+            id: 'legacy-1',
+            courseId: 'is2099',
+            paperId: 'is2099-final-01',
+            mcqScore: 4,
+            mcqTotal: 5,
+            selfWrittenPoints: 4,
+            writtenTotal: 5,
+            completedAt: '2026-11-20T00:00:00.000Z',
+          },
+        ],
+      }),
+    );
+
+    const { result, unmount } = renderHook(() => useHub(), { wrapper });
+    expect(result.current.state.examAttempts).toHaveLength(1);
+
+    act(() => {
+      result.current.recordEssayExamAttempt({
+        id: 'essay-att-1',
+        courseId: 'cnxhkh',
+        paperId: 'cnxhkh-random',
+        mcqScore: 0,
+        mcqTotal: 0,
+        selfWrittenPoints: 7,
+        writtenTotal: 10,
+        questionIds: ['cnxhkh-q05', 'cnxhkh-q07'],
+        mode: 'exam',
+        gradeSource: 'mixed',
+        totalUnits: 1400,
+      });
+      // Duplicate call with same attemptId
+      result.current.recordEssayExamAttempt({
+        id: 'essay-att-1',
+        courseId: 'cnxhkh',
+        paperId: 'cnxhkh-random',
+        mcqScore: 0,
+        mcqTotal: 0,
+        selfWrittenPoints: 7,
+        writtenTotal: 10,
+        questionIds: ['cnxhkh-q05', 'cnxhkh-q07'],
+        mode: 'exam',
+        gradeSource: 'mixed',
+        totalUnits: 1400,
+      });
+    });
+
+    expect(result.current.state.examAttempts).toHaveLength(2);
+    const activityValues = Object.values(result.current.state.dailyActivityByDate);
+    expect(activityValues.reduce((a, b) => a + b, 0)).toBe(1);
+
+    unmount();
+
+    const { result: reloaded } = renderHook(() => useHub(), { wrapper });
+    act(() => {
+      reloaded.current.recordEssayExamAttempt({
+        id: 'essay-att-1',
+        courseId: 'cnxhkh',
+        paperId: 'cnxhkh-random',
+        mcqScore: 0,
+        mcqTotal: 0,
+        selfWrittenPoints: 7,
+        writtenTotal: 10,
+        questionIds: ['cnxhkh-q05', 'cnxhkh-q07'],
+        mode: 'exam',
+        gradeSource: 'mixed',
+        totalUnits: 1400,
+      });
+    });
+    expect(reloaded.current.state.examAttempts).toHaveLength(2);
+
+    act(() => {
+      reloaded.current.recordEssayExamAttempt({
+        id: 'essay-att-2',
+        courseId: 'cnxhkh',
+        paperId: 'cnxhkh-random',
+        mcqScore: 0,
+        mcqTotal: 0,
+        selfWrittenPoints: 8,
+        writtenTotal: 10,
+        questionIds: ['cnxhkh-q01', 'cnxhkh-q09'],
+        mode: 'guided',
+        gradeSource: 'groq',
+        totalUnits: 1600,
+      });
+    });
+    expect(reloaded.current.state.examAttempts).toHaveLength(3);
+  });
 });

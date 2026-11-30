@@ -10,13 +10,14 @@ import {
   RotateCcw,
   Target,
 } from 'lucide-react';
+import { formatEssayExamScore } from '../../domain/essay/examAttempt';
 import { useProgress } from '../../store/progressStore';
 import {
   buildHeatmapDays,
   getLocalIsoDate,
   useHub,
 } from '../store/hubStore';
-import { CourseManifest } from '../types';
+import { CourseManifest, hasEssayExam } from '../types';
 import { IosGlassSurface, ReadingGlassPanel } from '../ui/GlassPrimitives';
 
 export interface DashboardPageProps {
@@ -125,7 +126,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               <span>Vào học ngay bước tiếp theo</span>
               <ArrowRight className="w-4 h-4" />
             </button>
-            {activeCourse.exams.length > 0 && (
+            {(activeCourse.exams.length > 0 || hasEssayExam(activeCourse)) && (
               <button
                 type="button"
                 onClick={() => navigate('exams')}
@@ -137,7 +138,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 }}
               >
                 <ClipboardCheck className="w-3.5 h-3.5" />
-                <span>Thi thử 90p</span>
+                <span>
+                  {hasEssayExam(activeCourse)
+                    ? `Luyện đề ${activeCourse.essayStudy!.exam.durationMinutes}p`
+                    : 'Thi thử 90p'}
+                </span>
               </button>
             )}
           </div>
@@ -451,6 +456,19 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               {hubState.examAttempts.slice(0, 6).map((attempt) => {
                 const totalEarned = attempt.mcqScore + attempt.selfWrittenPoints;
                 const totalMax = attempt.mcqTotal + attempt.writtenTotal;
+                const isEssayHistory = typeof attempt.totalUnits === 'number' || Boolean(attempt.mode);
+                const formattedWritten =
+                  typeof attempt.totalUnits === 'number'
+                    ? formatEssayExamScore(attempt.totalUnits)
+                    : attempt.selfWrittenPoints;
+                const sourceTag =
+                  attempt.gradeSource === 'groq'
+                    ? 'Groq'
+                    : attempt.gradeSource === 'mixed'
+                      ? 'Kết hợp'
+                      : attempt.gradeSource === 'self'
+                        ? 'Tự chấm'
+                        : null;
                 return (
                   <div
                     key={attempt.id}
@@ -460,10 +478,46 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                       borderColor: 'var(--border-subtle)',
                     }}
                   >
-                    <div>
-                      <div className="font-bold flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5" style={{ color: 'var(--success-text)' }} />
+                    <div className="min-w-0">
+                      <div className="font-bold flex flex-wrap items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--success-text)' }} />
                         <span>{attempt.paperId}</span>
+                        {attempt.mode === 'guided' && (
+                          <span
+                            className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full border"
+                            style={{
+                              backgroundColor: 'var(--coach-bg)',
+                              borderColor: 'var(--coach-border)',
+                              color: 'var(--coach-text)',
+                            }}
+                          >
+                            Luyện có gợi ý
+                          </span>
+                        )}
+                        {attempt.mode === 'exam' && (
+                          <span
+                            className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full border"
+                            style={{
+                              backgroundColor: 'var(--accent-soft)',
+                              borderColor: 'var(--accent-border)',
+                              color: 'var(--accent-primary)',
+                            }}
+                          >
+                            Thi thử
+                          </span>
+                        )}
+                        {sourceTag && (
+                          <span
+                            className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full border"
+                            style={{
+                              backgroundColor: 'var(--bg-subtle)',
+                              borderColor: 'var(--border-subtle)',
+                              color: 'var(--text-secondary)',
+                            }}
+                          >
+                            {sourceTag}
+                          </span>
+                        )}
                       </div>
                       <div style={{ color: 'var(--text-muted)' }}>
                         {attempt.mcqTotal > 0 ? (
@@ -473,19 +527,24 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                           </>
                         ) : (
                           <>
-                            TL: {attempt.selfWrittenPoints}/{attempt.writtenTotal}đ
+                            TL: {formattedWritten}/{attempt.writtenTotal}đ
+                            {attempt.questionIds && attempt.questionIds.length > 0
+                              ? ` · ${attempt.questionIds.map((id) => id.replace(/^.*-q0?/, 'C')).join('+')}`
+                              : ''}
                           </>
                         )}
                       </div>
                     </div>
                     <span
-                      className="font-mono font-bold px-2.5 py-1 rounded-lg"
+                      className="font-mono font-bold px-2.5 py-1 rounded-lg shrink-0"
                       style={{
                         backgroundColor: 'var(--accent-soft)',
                         color: 'var(--accent-primary)',
                       }}
                     >
-                      {totalEarned.toFixed(1)} / {totalMax.toFixed(1)}
+                      {isEssayHistory && typeof attempt.totalUnits === 'number'
+                        ? `${formatEssayExamScore(attempt.totalUnits)} / ${totalMax.toFixed(1)}`
+                        : `${totalEarned.toFixed(1)} / ${totalMax.toFixed(1)}`}
                     </span>
                   </div>
                 );

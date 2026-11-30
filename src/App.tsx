@@ -6,7 +6,7 @@ import { HomePage } from './platform/pages/HomePage';
 import { LabsPage } from './platform/pages/LabsPage';
 import { LearnPage } from './platform/pages/LearnPage';
 import { HubProvider, useHub } from './platform/store/hubStore';
-import { HubRouteId } from './platform/types';
+import { hasEssayExam, HubRouteId } from './platform/types';
 import { ChangelogModal } from './platform/ui/ChangelogModal';
 import { CommandPalette, CommandPaletteAction } from './platform/ui/CommandPalette';
 import { FloatingGlassDock } from './platform/ui/FloatingGlassDock';
@@ -156,6 +156,17 @@ const StudyHubShellInner: React.FC = () => {
         category: 'Đề thi',
         title: `${exam.code}: ${exam.title}`,
         subtitle: exam.semesterLabel,
+        onSelect: () => navigate('exams'),
+      });
+    }
+
+    if (hasEssayExam(activeCourse) && activeCourse.essayStudy) {
+      const es = activeCourse.essayStudy;
+      list.push({
+        id: `exam-${es.exam.id}`,
+        category: 'Đề thi',
+        title: `${activeCourse.code}: Đề bốc ${es.exam.questionCount}/${es.questions.length} câu`,
+        subtitle: `${es.exam.durationMinutes} phút · ${es.exam.totalPoints} điểm luyện tập`,
         onSelect: () => navigate('exams'),
       });
     }

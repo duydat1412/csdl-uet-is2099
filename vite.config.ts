@@ -1,9 +1,103 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { Readable } from 'node:stream';
 import { defineConfig } from 'vitest/config';
+import { loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { createGradeEssayHandler, MAX_REQUEST_BODY_BYTES } from './server/essay/gradeEssay';
+import { assessWithGroq } from './server/essay/groq';
+import { findCnxhkhQuestionById } from './src/courses/cnxhkh/questions';
+
+function nodeToWebRequest(req: IncomingMessage): Request {
+  const protocol = 'http';
+  const host = req.headers.host ?? 'localhost';
+  const url = `${protocol}://${host}${req.url ?? '/api/grade-essay'}`;
+  const method = req.method ?? 'GET';
+  const headers = new Headers();
+  for (const [key, value] of Object.entries(req.headers)) {
+    if (Array.isArray(value)) {
+      headers.set(key, value.join(', '));
+    } else if (typeof value === 'string') {
+      headers.set(key, value);
+    }
+  }
+
+  if (method === 'GET' || method === 'HEAD') {
+    return new Request(url, { method, headers });
+  }
+
+  const webBody = Readable.toWeb(req) as unknown as BodyInit;
+  return new Request(url, {
+    method,
+    headers,
+    body: webBody,
+    duplex: 'half',
+  } as RequestInit);
+}
+
+async function sendWebResponse(webRes: Response, nodeRes: ServerResponse): Promise<void> {
+  nodeRes.statusCode = webRes.status;
+  webRes.headers.forEach((value, key) => {
+    nodeRes.setHeader(key, value);
+  });
+  const buf = Buffer.from(await webRes.arrayBuffer());
+  nodeRes.end(buf);
+}
+
+function createLocalEssayApiPlugin(): Plugin {
+  return {
+    name: 'studyhub-local-grade-essay-api',
+    configureServer(server) {
+      const serverEnv = loadEnv(server.config.mode, process.cwd(), '');
+      const groqKey = (serverEnv.GROQ_API_KEY ?? process.env.GROQ_API_KEY ?? '').trim();
+      const groqModel = (serverEnv.GROQ_MODEL_ID ?? process.env.GROQ_MODEL_ID ?? '').trim();
+      const flag = (serverEnv.GROQ_GRADING_ENABLED ?? process.env.GROQ_GRADING_ENABLED ?? '')
+        .trim()
+        .toLowerCase();
+      const enabled = flag === 'true' && groqKey.length > 0;
+
+      const handler = createGradeEssayHandler({
+        enabled,
+        getQuestion: findCnxhkhQuestionById,
+        assess: ({ question, answer, signal }) =>
+          assessWithGroq({
+            question,
+            answer,
+            signal,
+            apiKey: groqKey,
+            modelId: groqModel || undefined,
+          }),
+      });
+
+      server.middlewares.use('/api/grade-essay', (req, res, next) => {
+        if (!req.url || (req.url !== '/' && !req.url.startsWith('/?'))) {
+          next();
+          return;
+        }
+        const contentLen = Number(req.headers['content-length'] ?? 0);
+        if (Number.isFinite(contentLen) && contentLen > MAX_REQUEST_BODY_BYTES) {
+          res.statusCode = 413;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(JSON.stringify({ ok: false, code: 'too_large' }));
+          return;
+        }
+        const webReq = nodeToWebRequest(req);
+        handler(webReq)
+          .then((webRes) => sendWebResponse(webRes, res))
+          .catch(() => {
+            if (!res.headersSent) {
+              res.statusCode = 500;
+              res.setHeader('Content-Type', 'application/json; charset=utf-8');
+              res.end(JSON.stringify({ ok: false, code: 'provider_error' }));
+            }
+          });
+      });
+    },
+  };
+}
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), createLocalEssayApiPlugin()],
   build: {
     rollupOptions: {
       output: {

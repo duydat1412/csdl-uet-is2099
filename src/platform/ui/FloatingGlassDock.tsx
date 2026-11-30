@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { ThemeMode, useProgress } from '../../store/progressStore';
 import { useHub } from '../store/hubStore';
-import { CourseManifest, HubRouteId } from '../types';
+import { CourseManifest, hasEssayExam, HubRouteId } from '../types';
 import { APP_VERSION } from '../version';
 
 export interface FloatingGlassDockProps {
@@ -179,7 +179,10 @@ export const FloatingGlassDock: React.FC<FloatingGlassDockProps> = ({
                           <span className="truncate">{c.shortTitle}</span>
                         </div>
                         <div className="text-[11px] truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                          {c.modules.length} chặng · {c.exams.length} đề thi mẫu
+                          {c.modules.length} chặng ·{' '}
+                          {hasEssayExam(c)
+                            ? `Đề bốc từ ${c.essayStudy!.questions.length} câu`
+                            : `${c.exams.length} đề thi mẫu`}
                         </div>
                       </div>
                       <span

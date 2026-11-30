@@ -1,4 +1,5 @@
 import type { DsaPreset, DsaWorkbenchKind } from '../domain/dsa/types';
+import type { EssayStudySpec } from '../domain/essay/types';
 import type { PhysicsKind, PhysicsPreset } from '../domain/physics/types';
 import { ModuleSpec } from '../domain/types';
 
@@ -19,6 +20,7 @@ export interface LabToolDescriptor {
     | 'stats-bayes'
     | 'stats-distribution'
     | 'stats-inference'
+    | 'essay-recall'
     | DsaWorkbenchKind
     | PhysicsKind;
   defaultDatasetId?: string;
@@ -93,4 +95,12 @@ export interface CourseManifest {
   formulaSections: FormulaSectionSpec[];
   formulaTabLabel?: string;
   referenceTabs?: ReferenceTabSpec[];
+  essayStudy?: EssayStudySpec;
+}
+
+export function hasEssayExam(course: CourseManifest): boolean {
+  return Boolean(
+    course.essayStudy &&
+      course.essayStudy.questions.length >= course.essayStudy.exam.questionCount,
+  );
 }

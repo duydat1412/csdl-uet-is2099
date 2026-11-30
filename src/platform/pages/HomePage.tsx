@@ -16,7 +16,7 @@ import {
 import { MathFormula } from '../../components/common/MathFormula';
 import { useProgress } from '../../store/progressStore';
 import { useHub } from '../store/hubStore';
-import { CourseManifest } from '../types';
+import { CourseManifest, hasEssayExam } from '../types';
 import { APP_REPOSITORY_URL, APP_VERSION } from '../version';
 import { ReadingGlassPanel } from '../ui/GlassPrimitives';
 
@@ -427,7 +427,11 @@ export const HomePage: React.FC<HomePageProps> = ({
                         <span>·</span>
                         <span>{course.labs.length} Phòng Lab</span>
                         <span>·</span>
-                        <span>{course.exams.length} Đề mẫu</span>
+                        <span>
+                          {hasEssayExam(course)
+                            ? `Đề bốc từ ${course.essayStudy!.questions.length} câu`
+                            : `${course.exams.length} Đề mẫu`}
+                        </span>
                       </div>
                     )}
                   </div>

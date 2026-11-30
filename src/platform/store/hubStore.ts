@@ -6,6 +6,7 @@ import React, {
   useMemo,
   useState,
 } from 'react';
+import type { EssayExamMode } from '../../domain/essay/types';
 import { HubRouteId } from '../types';
 
 export interface StudyStreakState {
@@ -23,6 +24,10 @@ export interface ExamAttemptRecord {
   selfWrittenPoints: number;
   writtenTotal: number;
   completedAt: string;
+  questionIds?: string[];
+  mode?: EssayExamMode;
+  gradeSource?: 'groq' | 'self' | 'mixed';
+  totalUnits?: number;
 }
 
 export interface HubState {
@@ -177,6 +182,20 @@ function loadHubState(defaultCourseId: string): HubState {
   }
 }
 
+export interface EssayExamAttemptEntryInput {
+  id: string;
+  courseId: string;
+  paperId: string;
+  mcqScore: number;
+  mcqTotal: number;
+  selfWrittenPoints: number;
+  writtenTotal: number;
+  questionIds: string[];
+  mode: EssayExamMode;
+  gradeSource: 'groq' | 'self' | 'mixed';
+  totalUnits: number;
+}
+
 export interface HubContextValue {
   state: HubState;
   navigate: (route: HubRouteId) => void;
@@ -186,6 +205,7 @@ export interface HubContextValue {
   recordStudyActivity: (dateOverride?: string) => void;
   setDailyGoalTarget: (target: number) => void;
   recordExamAttempt: (attempt: Omit<ExamAttemptRecord, 'id' | 'completedAt'>) => void;
+  recordEssayExamAttempt: (entry: EssayExamAttemptEntryInput) => void;
   resetHubStats: () => void;
 }
 
@@ -276,6 +296,28 @@ export const HubProvider: React.FC<HubProviderProps> = ({ defaultCourseId, child
     [],
   );
 
+  const recordEssayExamAttempt = useCallback((input: EssayExamAttemptEntryInput) => {
+    const todayIso = getLocalIsoDate();
+    const entry: ExamAttemptRecord = {
+      ...input,
+      completedAt: new Date().toISOString(),
+    };
+    setState((prev) => {
+      if (prev.examAttempts.some((existing) => existing.id === entry.id)) {
+        return prev;
+      }
+      return {
+        ...prev,
+        streak: computeNextStreak(prev.streak, todayIso),
+        dailyActivityByDate: {
+          ...prev.dailyActivityByDate,
+          [todayIso]: (prev.dailyActivityByDate[todayIso] ?? 0) + 1,
+        },
+        examAttempts: [entry, ...prev.examAttempts].slice(0, 20),
+      };
+    });
+  }, []);
+
   const resetHubStats = useCallback(() => {
     setState(buildDefaultHubState(defaultCourseId));
   }, [defaultCourseId]);
@@ -290,6 +332,7 @@ export const HubProvider: React.FC<HubProviderProps> = ({ defaultCourseId, child
       recordStudyActivity,
       setDailyGoalTarget,
       recordExamAttempt,
+      recordEssayExamAttempt,
       resetHubStats,
     }),
     [
@@ -301,6 +344,7 @@ export const HubProvider: React.FC<HubProviderProps> = ({ defaultCourseId, child
       recordStudyActivity,
       setDailyGoalTarget,
       recordExamAttempt,
+      recordEssayExamAttempt,
       resetHubStats,
     ],
   );

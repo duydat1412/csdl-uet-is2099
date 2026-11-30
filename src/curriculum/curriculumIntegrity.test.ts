@@ -38,6 +38,7 @@ import { gradeTrace } from '../domain/dsa/traceChallenge';
 import { GraphState, SortHeapState, TreeHashState } from '../domain/dsa/types';
 import { solveElectrostatics } from '../domain/physics/electrostatics';
 import { EPN1096_COURSE } from '../courses/epn1096-physics2';
+import { CNXHKH_COURSE } from '../courses/cnxhkh';
 import {
   EPN_DIFFRACTION,
   EPN_FIELD_SYMMETRY,
@@ -531,10 +532,13 @@ describe('MAT1052 Course & Multi-Course Integrity Audit (6 Modules · 27 Lessons
     }
   });
 
-  it('registers INT2210 and EPN1096 while preserving prior course inventory', () => {
+  it('registers INT2210, EPN1096, and CNXHKH while preserving prior course inventory', () => {
     expect(ALL_COURSES.filter((c) => c.id === 'int2210')).toEqual([INT2210_COURSE]);
     expect(ALL_COURSES.filter((c) => c.id === 'epn1096')).toEqual([EPN1096_COURSE]);
     expect(findCourseById('epn1096')).toBe(EPN1096_COURSE);
+    expect(ALL_COURSES.filter((c) => c.id === 'cnxhkh')).toEqual([CNXHKH_COURSE]);
+    expect(findCourseById('cnxhkh')).toBe(CNXHKH_COURSE);
+    expect(ALL_COURSES.indexOf(CNXHKH_COURSE)).toBe(ALL_COURSES.indexOf(EPN1096_COURSE) + 1);
     expect(ALL_COURSES.some((c) => c.id === 'int2210-preview')).toBe(false);
 
     const activeCourseModuleAndLessonCounts = Object.fromEntries(
@@ -548,6 +552,7 @@ describe('MAT1052 Course & Multi-Course Integrity Audit (6 Modules · 27 Lessons
       mat1052: [6, 27],
       int2210: [7, 24],
       epn1096: [6, 24],
+      cnxhkh: [6, 9],
     });
 
     const allCurriculumIds = ALL_COURSES.flatMap((c) => [

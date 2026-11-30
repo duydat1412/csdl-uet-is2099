@@ -1,0 +1,253 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CNXHKH_COURSE } from '../../courses/cnxhkh';
+import { EXAM_DURATION_MS } from '../../domain/essay/examAttempt';
+import type { EssayQuestion } from '../../domain/essay/types';
+import { HUB_STORAGE_KEY, HubProvider } from '../store/hubStore';
+import { EssayExamArena } from './EssayExamArena';
+
+const STUDY = CNXHKH_COURSE.essayStudy!;
+
+function renderArena() {
+  return render(
+    <HubProvider defaultCourseId={CNXHKH_COURSE.id}>
+      <EssayExamArena courseId={CNXHKH_COURSE.id} study={STUDY} />
+    </HubProvider>,
+  );
+}
+
+function makeGroqOk(question: EssayQuestion, unitsPerCriterion = true) {
+  const totalUnits = unitsPerCriterion
+    ? question.criteria.reduce((s, c) => s + c.metUnits, 0)
+    : 0;
+  return new Response(
+    JSON.stringify({
+      ok: true,
+      grade: {
+        questionId: question.id,
+        rubricVersion: question.rubricVersion,
+        source: 'groq',
+        totalUnits,
+        criteria: question.criteria.map((c) => ({
+          criterionId: c.id,
+          level: 'met',
+          feedback: 'Đạt.',
+          evidence: null,
+        })),
+      },
+    }),
+    { status: 200, headers: { 'Content-Type': 'application/json' } },
+  );
+}
+
+describe('EssayExamArena', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('hides keywords and grading in Thi thử mode, persists drafts/pair on reload, and locks on timeout', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-30T10:00:00Z'));
+
+    const { unmount } = renderArena();
+
+    fireEvent.click(screen.getByRole('button', { name: /Bắt đầu làm đề/i }));
+
+    // In exam mode before submit: no keywords list, no rubric, no Chấm bằng Groq
+    expect(screen.queryByRole('button', { name: /Chấm bằng Groq/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Barem luyện tập STUDYHUB/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Từ khóa gợi ý/i)).not.toBeInTheDocument();
+
+    const textareas = screen.getAllByRole('textbox') as HTMLTextAreaElement[];
+    expect(textareas).toHaveLength(2);
+    const drawnHeadingsBefore = screen.getAllByTestId('exam-question-heading').map((h) => h.textContent);
+
+    fireEvent.change(textareas[0], { target: { value: 'Nháp câu 1 được giữ qua reload.' } });
+
+    // Reload -> same pair & draft preserved
+    unmount();
+    renderArena();
+    const restoredHeadings = screen.getAllByTestId('exam-question-heading').map((h) => h.textContent);
+    expect(restoredHeadings).toEqual(drawnHeadingsBefore);
+    expect((screen.getAllByRole('textbox')[0] as HTMLTextAreaElement).value).toBe(
+      'Nháp câu 1 được giữ qua reload.',
+    );
+
+    // Advance past 60m deadline -> auto-closes and locks editor
+    act(() => {
+      vi.advanceTimersByTime(EXAM_DURATION_MS + 1000);
+    });
+
+    const lockedTextareas = screen.getAllByRole('textbox') as HTMLTextAreaElement[];
+    expect(lockedTextareas[0]).toBeDisabled();
+    expect(lockedTextareas[1]).toBeDisabled();
+
+    // Attempted edit on locked draft cannot alter text
+    fireEvent.change(lockedTextareas[0], { target: { value: 'Sửa muộn sau hết giờ' } });
+    expect(lockedTextareas[0].value).toBe('Nháp câu 1 được giữ qua reload.');
+  });
+
+  it('requires confirmation before discarding an active writing attempt when redrawing or switching mode, and supports guided mode', () => {
+    renderArena();
+
+    fireEvent.click(screen.getByRole('button', { name: /Bắt đầu làm đề/i }));
+    const textareas = screen.getAllByRole('textbox') as HTMLTextAreaElement[];
+    fireEvent.change(textareas[0], { target: { value: 'Bài đang làm dở' } });
+
+    // Clicking Bốc đề mới asks for confirmation instead of immediately wiping
+    fireEvent.click(screen.getByRole('button', { name: /Bốc đề mới/i }));
+    expect(screen.getByText(/Xác nhận bỏ lượt hiện tại/i)).toBeInTheDocument();
+    expect((screen.getAllByRole('textbox')[0] as HTMLTextAreaElement).value).toBe('Bài đang làm dở');
+
+    // Switch to guided mode after confirming discard
+    fireEvent.click(screen.getByRole('button', { name: /Hủy/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Luyện đề có gợi ý/i }));
+    expect(screen.getByText(/Xác nhận bỏ lượt hiện tại/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận/i }));
+
+    expect(screen.getAllByText(/Từ khóa gợi ý/i)).toHaveLength(2);
+  });
+
+  it('supports combined Groq + self grading (800 + 600 => 7.00/10 Kết hợp), keeps Q1 on Q2 429, prevents duplicate save, and skips save when both blank', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+
+    const { unmount } = renderArena();
+    fireEvent.click(screen.getByRole('button', { name: /Bắt đầu làm đề/i }));
+
+    // Submit with both blank -> finished state, 0 API calls, NO save button
+    fireEvent.click(screen.getByRole('button', { name: /Nộp bài/i }));
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /Lưu kết quả/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/cả hai bài trắng/i)).toBeInTheDocument();
+
+    // Start fresh attempt with deterministic pair (cnxhkh-q01 & cnxhkh-q06)
+    const rngSpy = vi.spyOn(Math, 'random');
+    rngSpy.mockReturnValueOnce(0.01).mockReturnValueOnce(5 / 8 - 0.01);
+    fireEvent.click(screen.getByRole('button', { name: /Bắt đầu lượt mới/i }));
+    rngSpy.mockRestore();
+
+    const textareas = screen.getAllByRole('textbox') as HTMLTextAreaElement[];
+    fireEvent.change(textareas[0], { target: { value: 'Trả lời câu A đủ ý cơ bản.' } });
+    fireEvent.change(textareas[1], { target: { value: 'Trả lời câu B viết ngắn.' } });
+    fireEvent.click(screen.getByRole('button', { name: /Nộp bài/i }));
+
+    const cards = screen.getAllByTestId('exam-question-card');
+    const qIds = cards.map((c) => c.getAttribute('data-question-id')!);
+    expect(qIds).toEqual(['cnxhkh-q01', 'cnxhkh-q06']);
+    const q1 = STUDY.questions.find((q) => q.id === qIds[0])!;
+
+    // Q1 graded by Groq (totalUnits 800), Q2 hits 429
+    const q1Groq800 = new Response(
+      JSON.stringify({
+        ok: true,
+        grade: {
+          questionId: q1.id,
+          rubricVersion: q1.rubricVersion,
+          source: 'groq',
+          totalUnits: 800,
+          criteria: q1.criteria.map((c, idx) => ({
+            criterionId: c.id,
+            level: idx === 0 && c.metUnits >= 200 ? 'missing' : 'met',
+            feedback: 'Nhận xét Q1.',
+            evidence: null,
+          })),
+        },
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+
+    fetchSpy
+      .mockResolvedValueOnce(q1Groq800)
+      .mockResolvedValueOnce(new Response('Too many requests', { status: 429 }));
+
+    fireEvent.click(screen.getByRole('button', { name: /Chấm toàn bài bằng Groq/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/giới hạn lượt chấm \(429\)/i)).toBeInTheDocument();
+      const q2CardReady = screen.getAllByTestId('exam-question-card')[1];
+      const readyBtns = Array.from(q2CardReady.querySelectorAll('button')).filter((b) =>
+        /^Đạt đủ/i.test(b.textContent ?? ''),
+      );
+      expect(readyBtns).toHaveLength(5);
+    });
+
+    // Draft of Q2 and Groq result of Q1 remain intact
+    expect((screen.getAllByRole('textbox')[1] as HTMLTextAreaElement).value).toBe(
+      'Trả lời câu B viết ngắn.',
+    );
+    expect(cards[0].textContent).toContain('Nguồn: Groq');
+
+    // On cnxhkh-q06, criteria indices 2 (250) + 3 (250) + 4 (100) sum to 600 units
+    // Combined with Q1=800 -> 1400/200 = 7.00/10
+    const q2Card = screen.getAllByTestId('exam-question-card')[1];
+    const metChoiceButtons = Array.from(q2Card.querySelectorAll('button')).filter((b) =>
+      /^Đạt đủ/i.test(b.textContent ?? ''),
+    );
+    expect(metChoiceButtons).toHaveLength(5);
+    fireEvent.click(metChoiceButtons[2]);
+    fireEvent.click(metChoiceButtons[3]);
+    fireEvent.click(metChoiceButtons[4]);
+
+    const confirmSelfBtn = Array.from(q2Card.querySelectorAll('button')).find((b) =>
+      /Xác nhận điểm tự chấm/i.test(b.textContent ?? ''),
+    )!;
+    fireEvent.click(confirmSelfBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Tổng điểm luyện tập: 7\.00\/10/)).toBeInTheDocument();
+      expect(screen.getByText(/Nguồn tổng hợp: Kết hợp/i)).toBeInTheDocument();
+    });
+
+    // Save twice + reload -> only 1 entry in localStorage
+    const saveBtn = screen.getByRole('button', { name: /Lưu kết quả/i });
+    fireEvent.click(saveBtn);
+    fireEvent.click(saveBtn);
+
+    unmount();
+    renderArena();
+
+    const storedHub = JSON.parse(window.localStorage.getItem(HUB_STORAGE_KEY) || '{}') as {
+      examAttempts?: Array<{ mode: string; gradeSource: string; totalUnits: number }>;
+    };
+    expect(storedHub.examAttempts).toHaveLength(1);
+    expect(storedHub.examAttempts?.[0].mode).toBe('exam');
+    expect(storedHub.examAttempts?.[0].gradeSource).toBe('mixed');
+    expect(storedHub.examAttempts?.[0].totalUnits).toBe(1400);
+    expect(screen.getByText(/Tổng điểm luyện tập: 7\.00\/10/)).toBeInTheDocument();
+    expect(screen.queryAllByRole('button', { name: /Chấm .*Groq|Tự chấm theo barem/i })).toHaveLength(0);
+  });
+
+  it('stops the old grading batch before sending another draft when a new attempt starts', async () => {
+    let finishFirst!: (response: Response) => void;
+    const firstResponse = new Promise<Response>((resolve) => {
+      finishFirst = resolve;
+    });
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+      .mockReturnValueOnce(firstResponse)
+      .mockImplementation(async () => new Response('Unexpected second request', { status: 429 }));
+
+    renderArena();
+    fireEvent.click(screen.getByRole('button', { name: /Bắt đầu làm đề/i }));
+    const draftInputs = screen.getAllByRole('textbox');
+    fireEvent.change(draftInputs[0], { target: { value: 'Bản nháp câu đầu.' } });
+    fireEvent.change(draftInputs[1], { target: { value: 'Bản nháp câu sau chưa gửi.' } });
+    fireEvent.click(screen.getByRole('button', { name: /Nộp bài/i }));
+    const firstId = screen.getAllByTestId('exam-question-card')[0].getAttribute('data-question-id');
+    const firstQuestion = STUDY.questions.find((question) => question.id === firstId)!;
+    fireEvent.click(screen.getByRole('button', { name: /Chấm toàn bài bằng Groq/i }));
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: /Bắt đầu lượt mới/i }));
+    await act(async () => {
+      finishFirst(makeGroqOk(firstQuestion));
+    });
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByRole('textbox')[0]).toHaveValue('');
+  });
+});

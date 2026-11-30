@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { FlaskConical } from 'lucide-react';
+import { Dices, FlaskConical } from 'lucide-react';
 import { AlgebraPlayground } from '../../components/workbench/AlgebraPlayground';
 import { AnomalyWorkbench } from '../../components/workbench/AnomalyWorkbench';
 import { BayesExplorerWorkbench } from '../../components/workbench/BayesExplorerWorkbench';
 import { DescriptiveStatsWorkbench } from '../../components/workbench/DescriptiveStatsWorkbench';
 import { DistributionSimulatorWorkbench } from '../../components/workbench/DistributionSimulatorWorkbench';
 import { DsaWorkbenchPanel } from '../../components/workbench/DsaWorkbenchPanel';
+import { EssayRecallWorkspace } from '../../components/workbench/EssayRecallWorkspace';
 import { InferenceCIWorkbench } from '../../components/workbench/InferenceCIWorkbench';
 import { NormalizationWorkbench } from '../../components/workbench/NormalizationWorkbench';
 import {
@@ -34,13 +35,31 @@ export interface LabsPageProps {
 
 export const LabsPage: React.FC<LabsPageProps> = ({ course, onGoLearn }) => {
   const [selectedLabId, setSelectedLabId] = useState<string>(course.labs[0]?.id ?? '');
+  const [selectedEssayQuestionId, setSelectedEssayQuestionId] = useState<string>(
+    course.essayStudy?.questions[0]?.id ?? '',
+  );
 
   useEffect(() => {
     setSelectedLabId(course.labs[0]?.id ?? '');
-  }, [course.id, course.labs]);
+    setSelectedEssayQuestionId(course.essayStudy?.questions[0]?.id ?? '');
+  }, [course.id, course.labs, course.essayStudy]);
 
   const activeLab =
     course.labs.find((l) => l.id === selectedLabId) ?? course.labs[0] ?? null;
+  const essayQuestions = course.essayStudy?.questions ?? [];
+  const activeEssayQuestion =
+    essayQuestions.find((q) => q.id === selectedEssayQuestionId) ?? essayQuestions[0] ?? null;
+
+  const handleDrawRandomLabQuestion = () => {
+    if (essayQuestions.length === 0) return;
+    if (essayQuestions.length === 1) {
+      setSelectedEssayQuestionId(essayQuestions[0].id);
+      return;
+    }
+    const pool = essayQuestions.filter((q) => q.id !== activeEssayQuestion?.id);
+    const chosen = pool[Math.floor(Math.random() * pool.length)] ?? essayQuestions[0];
+    setSelectedEssayQuestionId(chosen.id);
+  };
 
   if (!activeLab) {
     return (
@@ -169,6 +188,49 @@ export const LabsPage: React.FC<LabsPageProps> = ({ course, onGoLearn }) => {
             caption={activeLab.subtitle}
             preset={activeLab.physicsPreset}
           />
+        )}
+        {activeLab.engineKind === 'essay-recall' && activeEssayQuestion && (
+          <div className="space-y-4">
+            <ReadingGlassPanel className="p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--accent-primary)' }}>
+                  Chọn câu trong ngân hàng ({essayQuestions.length} câu · không cộng Study Streak)
+                </div>
+                <button
+                  type="button"
+                  onClick={handleDrawRandomLabQuestion}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer"
+                  style={{ backgroundColor: 'var(--accent-primary)', color: '#FFFFFF' }}
+                >
+                  <Dices className="w-3.5 h-3.5" />
+                  <span>Bốc nhanh 1 câu</span>
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {essayQuestions.map((q) => {
+                  const active = q.id === activeEssayQuestion.id;
+                  return (
+                    <button
+                      key={q.id}
+                      type="button"
+                      onClick={() => setSelectedEssayQuestionId(q.id)}
+                      className="px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer"
+                      style={{
+                        backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-surface)',
+                        borderColor: active ? 'var(--accent-border)' : 'var(--border-subtle)',
+                        color: active ? 'var(--accent-primary)' : 'var(--text-primary)',
+                      }}
+                    >
+                      Câu {q.sourceNumber}
+                    </button>
+                  );
+                })}
+              </div>
+            </ReadingGlassPanel>
+            <div className="rounded-2xl border overflow-hidden" style={{ borderColor: 'var(--border-subtle)' }}>
+              <EssayRecallWorkspace question={activeEssayQuestion} />
+            </div>
+          </div>
         )}
       </div>
     </div>
