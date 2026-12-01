@@ -1,4 +1,4 @@
-export const APP_VERSION = 'Beta v1.7';
+export const APP_VERSION = 'Beta v1.7.1';
 export const APP_CODENAME = 'PHI1002 · CNXHKH Đọc kép & Chấm từng phần';
 export const APP_RELEASE_DATE = '2026-12-01';
 export const APP_REPOSITORY_URL = 'https://github.com/duydat1412/csdl-uet-is2099';
@@ -12,6 +12,16 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: 'Beta v1.7.1',
+    date: '2026-12-01',
+    tag: 'beta',
+    headline: 'Logo và favicon mới cho STUDYHUB',
+    highlights: [
+      'Logo STUDYHUB dùng hình cuốn sách mở bằng kính xanh tím trên trang chủ và thanh điều hướng.',
+      'Favicon và thanh điều hướng ở kích thước nhỏ dùng biểu tượng cuốn sách.',
+    ],
+  },
   {
     version: 'Beta v1.7',
     date: '2026-12-01',

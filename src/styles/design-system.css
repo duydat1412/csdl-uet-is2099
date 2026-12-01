@@ -138,6 +138,40 @@ kbd,
   font-family: var(--font-mono);
 }
 
+.studyhub-brand {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 4px 7px;
+  border-radius: 999px;
+  user-select: none;
+}
+
+.studyhub-brand img {
+  display: block;
+  width: 120px;
+  height: auto;
+}
+
+:is(html.dark, html[data-theme="dark"]) .studyhub-brand {
+  background-color: #eee9fc;
+}
+
+@media (max-width: 1279px) {
+  .studyhub-brand--dock {
+    padding: 0;
+  }
+
+  .studyhub-brand--dock img {
+    width: 28px;
+    height: 28px;
+  }
+
+  :is(html.dark, html[data-theme="dark"]) .studyhub-brand--dock {
+    background-color: transparent;
+  }
+}
+
 /* iOS Translucent Frosted Surfaces */
 .ios-frosted-panel {
   background-color: var(--glass-bg);

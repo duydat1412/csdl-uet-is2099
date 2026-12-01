@@ -6,11 +6,12 @@
 - `AGENTS.md` — Onboarding state, non-obvious conventions, gotchas, and context pointers.
 - `dir-tree.md` — This file index.
 - `.agents/skills/studyhub-lesson-design/SKILL.md` — Repo skill for lesson design, source/answer verification and written rubrics.
-- `index.html` — HTML shell & page `<title>` version badge (`Beta v1.7`).
+- `index.html` — HTML shell, favicon link & page `<title>` version badge (`Beta v1.7.1`).
 - `package.json`, `tsconfig.json`, `vite.config.ts` — Scripts, TypeScript (`src/`, `server/`, `api/`), Vite/Vitest config & local `/api/grade-essay` dev middleware.
 - `components.json` — shadcn CLI paths and the Skiper UI and VengeanceUI registries.
 - `.gitignore`, `.vercelignore` — Keep `materials/` binaries out of git & Vercel builds.
 - `api/grade-essay.ts` — Vercel Serverless Node Function delegating to `server/essay/gradeEssay.ts`.
+- `public/branding/` — Optimized STUDYHUB wordmark (`studyhub-logo.webp`) and favicon (`studyhub-favicon.png`).
 - `server/essay/` — `gradeEssay.ts` (+ `.test.ts`), `groq.ts` (Groq Chat Completions Structured Outputs adapter).
 
 ## 2. Platform Core (`src/platform/`, `src/store/`, `src/styles/`)
@@ -18,7 +19,7 @@
 - `src/main.tsx`, `src/testSetup.ts`, `src/vite-env.d.ts`
 - `src/styles/design-system.css` — Light/Dark glass tokens, `--coach-*` (formative), `--error-*` (exam/runtime).
 - `src/platform/types.ts` — `HubRouteId`, `LabToolDescriptor`, `ExamPaperSpec`, `ReferenceTabSpec`, `CourseManifest`, `hasEssayExam`.
-- `src/platform/version.ts` — `APP_VERSION` (`Beta v1.7`) & `CHANGELOG_ENTRIES`.
+- `src/platform/version.ts` — `APP_VERSION` (`Beta v1.7.1`) & `CHANGELOG_ENTRIES`.
 - `src/platform/essay/` — `gradeEssayClient.ts`, `practiceDraft.ts`, `examAttemptStorage.ts`.
 - `src/platform/store/hubStore.ts` (+ `hubStore.test.ts`) — Multi-course active route, streak, 56d heatmap, `focusMode`, `recordEssayExamAttempt`.
 - `src/store/progressStore.ts` (+ `progressStore.test.ts`) — Lesson/step completion, answers, theme mode.
@@ -33,7 +34,7 @@
 - `src/platform/platformApp.test.tsx` — End-to-end shell, Focus Mode, ReferenceDrawer, Labs & Exam integration tests.
 
 ## 3. Shared UI Components (`src/components/`)
-- `src/components/common/` — `MathFormula.tsx` (+ `.test.tsx`), `RichText.tsx` (Markdown + KaTeX `strict: 'ignore'`).
+- `src/components/common/` — `MathFormula.tsx` (+ `.test.tsx`), `RichText.tsx` (Markdown + KaTeX `strict: 'ignore'`), `StudyHubBrand.tsx` (wordmark and responsive dock icon).
 - `src/components/ui/skiper-ui/skiper40.tsx` — Skiper UI CssLink variants for Vite. [Skiper UI source](https://skiper-ui.com/v1/skiper40)
 - `src/components/ui/vengeance-ui/` — `animated-button.tsx` uses STUDYHUB theme tokens and Motion. `LICENSE` preserves the upstream MIT notice. [VengeanceUI source](https://github.com/Ashutoshx7/VengeanceUI)
 - `src/lib/utils.ts` — `cn` merges conditional Tailwind classes for registry components.

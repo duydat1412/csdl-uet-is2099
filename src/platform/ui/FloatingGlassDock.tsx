@@ -6,7 +6,6 @@ import {
   ClipboardCheck,
   Flame,
   FlaskConical,
-  GraduationCap,
   Home,
   LayoutDashboard,
   Monitor,
@@ -14,6 +13,7 @@ import {
   Search,
   Sun,
 } from 'lucide-react';
+import { StudyHubBrand } from '../../components/common/StudyHubBrand';
 import { ThemeMode, useProgress } from '../../store/progressStore';
 import { useHub } from '../store/hubStore';
 import { CourseManifest, hasEssayExam, HubRouteId } from '../types';
@@ -86,19 +86,10 @@ export const FloatingGlassDock: React.FC<FloatingGlassDockProps> = ({
           <button
             type="button"
             onClick={() => navigate('home')}
+            aria-label="STUDYHUB – Trang chủ"
             className="inline-flex items-center gap-2 p-1 lg:px-2 lg:py-1 rounded-xl hover:bg-[var(--accent-soft)] transition-colors cursor-pointer shrink-0"
           >
-            <span
-              className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0"
-              style={{
-                background: 'linear-gradient(135deg, var(--accent-primary), #38BDF8)',
-                color: '#FFFFFF',
-                boxShadow: 'var(--shadow-sm)',
-              }}
-            >
-              <GraduationCap className="w-4 h-4" />
-            </span>
-            <span className="hidden xl:inline font-bold text-sm tracking-tight">STUDYHUB</span>
+            <StudyHubBrand compactInDock />
           </button>
 
           <button

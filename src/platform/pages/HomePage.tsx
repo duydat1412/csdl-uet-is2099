@@ -7,13 +7,13 @@ import {
   ChevronDown,
   Code2,
   ExternalLink,
-  GraduationCap,
   History,
   Moon,
   Search,
   Sun,
 } from 'lucide-react';
 import { MathFormula } from '../../components/common/MathFormula';
+import { StudyHubBrand } from '../../components/common/StudyHubBrand';
 import { useProgress } from '../../store/progressStore';
 import { useHub } from '../store/hubStore';
 import { CourseManifest, hasEssayExam } from '../types';
@@ -98,10 +98,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         {/* Flat Background-Blended Navigation Row (Unity-inspired editorial header) */}
         <header className="flex items-center justify-between gap-4 py-2">
           <div className="flex items-center gap-7 min-w-0">
-            <div className="inline-flex items-center gap-2 shrink-0 select-none">
-              <GraduationCap className="w-5 h-5" style={{ color: 'var(--text-primary)' }} />
-              <span className="font-bold text-sm tracking-tight">STUDYHUB</span>
-            </div>
+            <StudyHubBrand />
 
             <nav
               aria-label="Giới thiệu và danh mục trang chủ"
