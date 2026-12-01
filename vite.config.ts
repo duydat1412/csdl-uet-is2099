@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import { loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -59,9 +60,10 @@ function createLocalEssayApiPlugin(): Plugin {
       const handler = createGradeEssayHandler({
         enabled,
         getQuestion: findCnxhkhQuestionById,
-        assess: ({ question, answer, signal }) =>
+        assess: ({ question, blockId, answer, signal }) =>
           assessWithGroq({
             question,
+            blockId,
             answer,
             signal,
             apiKey: groqKey,
@@ -97,6 +99,9 @@ function createLocalEssayApiPlugin(): Plugin {
 }
 
 export default defineConfig({
+  resolve: {
+    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+  },
   plugins: [react(), tailwindcss(), createLocalEssayApiPlugin()],
   build: {
     rollupOptions: {

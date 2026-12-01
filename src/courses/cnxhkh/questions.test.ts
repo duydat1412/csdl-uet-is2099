@@ -1,9 +1,30 @@
+import katex from 'katex';
 import { describe, expect, it } from 'vitest';
-import { validateRubricCriteria } from '../../domain/essay/rubric';
+import { getCriteriaForBlock, validateRubricCriteria } from '../../domain/essay/rubric';
 import type { EssayTopicId } from '../../domain/essay/types';
 import { CNXHKH_GRADING_FIXTURES } from './gradingFixtures';
 import { CNXHKH_COURSE } from './index';
 import { CNXHKH_QUESTIONS } from './questions';
+
+function hasBalancedDelimiters(text: string): boolean {
+  if (/[\x00-\x08\x0b\x0c\x0e-\x1f\t]/.test(text)) return false;
+  const noEsc = text.replace(/\\\$/g, '');
+  const blocks = noEsc.match(/\$\$/g);
+  if (blocks && blocks.length % 2 !== 0) return false;
+  const inline = noEsc.replace(/\$\$[\s\S]*?\$\$/g, '').match(/\$/g);
+  return !inline || inline.length % 2 === 0;
+}
+
+function assertAllKatexValid(text: string): void {
+  const noEsc = text.replace(/\\\$/g, '');
+  for (const match of noEsc.matchAll(/\$\$([\s\S]+?)\$\$/g)) {
+    katex.renderToString(match[1], { displayMode: true, throwOnError: true, strict: 'ignore' });
+  }
+  const stripped = noEsc.replace(/\$\$[\s\S]*?\$\$/g, '');
+  for (const match of stripped.matchAll(/\$([^$\n]+?)\$/g)) {
+    katex.renderToString(match[1], { displayMode: false, throwOnError: true, strict: 'ignore' });
+  }
+}
 
 describe('CNXHKH full 9-question bank, fixtures, and manifest', () => {
   it('contains exact 9 questions in order 1..9 mapped to the 6 required topics [2,2,1,1,2,1]', () => {
@@ -58,6 +79,15 @@ describe('CNXHKH full 9-question bank, fixtures, and manifest', () => {
         for (const hl of b.highlights) {
           expect(b.reading).toContain(hl);
         }
+        expect(b.fullReading).toBeDefined();
+        expect((b.fullReading ?? '').trim().length).toBeGreaterThan(b.reading.length);
+        expect(hasBalancedDelimiters(b.fullReading ?? '')).toBe(true);
+        assertAllKatexValid(b.fullReading ?? '');
+
+        const blockCriteria = getCriteriaForBlock(q, b.id);
+        expect(blockCriteria.some((c) => c.kind === 'content')).toBe(true);
+        expect(blockCriteria.some((c) => c.kind === 'expression')).toBe(true);
+
         expect(b.keywords.length).toBeGreaterThanOrEqual(2);
         for (const kw of b.keywords) {
           expect(kw.length).toBeLessThanOrEqual(80);
@@ -67,18 +97,14 @@ describe('CNXHKH full 9-question bank, fixtures, and manifest', () => {
 
       const contentCriteria = q.criteria.filter((c) => c.kind === 'content');
       const expressionCriteria = q.criteria.filter((c) => c.kind === 'expression');
-      expect(contentCriteria.length).toBeGreaterThanOrEqual(2);
-      expect(expressionCriteria.length).toBeGreaterThanOrEqual(1);
+      expect(contentCriteria.length).toBeGreaterThanOrEqual(q.blocks.length);
+      expect(expressionCriteria.length).toBe(q.blocks.length);
 
       for (const c of q.criteria) {
         expect(allCriterionIds.has(c.id)).toBe(false);
         allCriterionIds.add(c.id);
-        if (c.kind === 'content') {
-          expect(c.blockIds.length).toBeGreaterThan(0);
-          for (const bid of c.blockIds) {
-            expect(localBlockIds.has(bid)).toBe(true);
-          }
-        }
+        expect(c.blockIds).toHaveLength(1);
+        expect(localBlockIds.has(c.blockIds[0])).toBe(true);
       }
     }
   });

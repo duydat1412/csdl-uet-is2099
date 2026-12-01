@@ -4,7 +4,7 @@ Multi-course UET interactive learning platform (`Platform Core + Course Manifest
 
 ## Project Handoff State
 
-- **Active in Beta v1.6.** `IS2099` Cơ sở dữ liệu (`7` modules · `31` lessons), `MAT1052` Xác suất Thống kê (`6` modules · `27` lessons + ADHD Focus Core), `INT2210 / CS1058` Cấu trúc Dữ liệu & Giải thuật (`7` modules · `24` lessons · `4` labs · `2` written finals), and `EPN1096` Vật lí đại cương 2 (`6` modules · `24` lessons · `4` labs · `2` written mock papers). [Course registry](src/courses/registry.ts)
+- **Active in Beta v1.7.** `IS2099` Cơ sở dữ liệu (`7` modules · `31` lessons), `MAT1052` Xác suất Thống kê (`6` modules · `27` lessons + ADHD Focus Core), `INT2210 / CS1058` Cấu trúc Dữ liệu & Giải thuật (`7` modules · `24` lessons · `4` labs · `2` written finals), `EPN1096` Vật lí đại cương 2 (`6` modules · `24` lessons · `4` labs · `2` written mock papers), and `PHI1002` Chủ nghĩa xã hội khoa học (`6` modules · `9` lessons · `1` recall lab · `2/9` random 60m essay arena with Groq/self grading & TipTap v3 rich editor). [Course registry](src/courses/registry.ts)
 - **EPN1096 content or QA.** Read the [VLĐC2 spec](docs/superpowers/specs/2026-11-26-epn1096-physics2-design.md), [implementation plan](docs/superpowers/plans/2026-11-26-epn1096-physics2-plan.md), and [fix report](docs/superpowers/reports/2026-11-27-epn1096-fixbug-report.md). Slides (Ch. 1–17) and exercise scans are in `materials/Vật lí đại cương 2/`.
 
 ## Conventions & Hard-Won Gotchas

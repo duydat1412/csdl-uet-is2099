@@ -16,6 +16,16 @@ function renderArena() {
   );
 }
 
+async function typeIntoTipTap(textbox: HTMLElement, text: string) {
+  await act(async () => {
+    const p = textbox.querySelector('p') ?? textbox;
+    p.textContent = text;
+    fireEvent.input(textbox);
+    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 20));
+  });
+}
+
 function makeGroqOk(question: EssayQuestion, unitsPerCriterion = true) {
   const totalUnits = unitsPerCriterion
     ? question.criteria.reduce((s, c) => s + c.metUnits, 0)
@@ -50,7 +60,7 @@ describe('EssayExamArena', () => {
     vi.restoreAllMocks();
   });
 
-  it('hides keywords and grading in Thi thử mode, persists drafts/pair on reload, and locks on timeout', () => {
+  it('hides keywords and grading in Thi thử mode, persists drafts/pair on reload, and locks on timeout', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-11-30T10:00:00Z'));
 
@@ -63,46 +73,49 @@ describe('EssayExamArena', () => {
     expect(screen.queryByText(/Barem luyện tập STUDYHUB/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Từ khóa gợi ý/i)).not.toBeInTheDocument();
 
-    const textareas = screen.getAllByRole('textbox') as HTMLTextAreaElement[];
-    expect(textareas).toHaveLength(2);
+    const textboxes = screen.getAllByRole('textbox');
+    expect(textboxes).toHaveLength(2);
     const drawnHeadingsBefore = screen.getAllByTestId('exam-question-heading').map((h) => h.textContent);
 
-    fireEvent.change(textareas[0], { target: { value: 'Nháp câu 1 được giữ qua reload.' } });
+    await act(async () => {
+      const p = textboxes[0].querySelector('p') ?? textboxes[0];
+      p.textContent = 'Nháp câu 1 được giữ qua reload.';
+      fireEvent.input(textboxes[0]);
+      await Promise.resolve();
+      await vi.advanceTimersByTimeAsync(25);
+    });
 
     // Reload -> same pair & draft preserved
     unmount();
     renderArena();
     const restoredHeadings = screen.getAllByTestId('exam-question-heading').map((h) => h.textContent);
     expect(restoredHeadings).toEqual(drawnHeadingsBefore);
-    expect((screen.getAllByRole('textbox')[0] as HTMLTextAreaElement).value).toBe(
+    expect(screen.getAllByRole('textbox')[0].textContent).toBe(
       'Nháp câu 1 được giữ qua reload.',
     );
 
     // Advance past 60m deadline -> auto-closes and locks editor
-    act(() => {
-      vi.advanceTimersByTime(EXAM_DURATION_MS + 1000);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(EXAM_DURATION_MS + 1000);
     });
 
-    const lockedTextareas = screen.getAllByRole('textbox') as HTMLTextAreaElement[];
-    expect(lockedTextareas[0]).toBeDisabled();
-    expect(lockedTextareas[1]).toBeDisabled();
-
-    // Attempted edit on locked draft cannot alter text
-    fireEvent.change(lockedTextareas[0], { target: { value: 'Sửa muộn sau hết giờ' } });
-    expect(lockedTextareas[0].value).toBe('Nháp câu 1 được giữ qua reload.');
+    const lockedTextboxes = screen.getAllByRole('textbox');
+    expect(lockedTextboxes[0]).toHaveAttribute('contenteditable', 'false');
+    expect(lockedTextboxes[1]).toHaveAttribute('contenteditable', 'false');
+    expect(lockedTextboxes[0].textContent).toBe('Nháp câu 1 được giữ qua reload.');
   });
 
-  it('requires confirmation before discarding an active writing attempt when redrawing or switching mode, and supports guided mode', () => {
+  it('requires confirmation before discarding an active writing attempt when redrawing or switching mode, and supports guided mode', async () => {
     renderArena();
 
     fireEvent.click(screen.getByRole('button', { name: /Bắt đầu làm đề/i }));
-    const textareas = screen.getAllByRole('textbox') as HTMLTextAreaElement[];
-    fireEvent.change(textareas[0], { target: { value: 'Bài đang làm dở' } });
+    const textboxes = screen.getAllByRole('textbox');
+    await typeIntoTipTap(textboxes[0], 'Bài đang làm dở');
 
     // Clicking Bốc đề mới asks for confirmation instead of immediately wiping
     fireEvent.click(screen.getByRole('button', { name: /Bốc đề mới/i }));
     expect(screen.getByText(/Xác nhận bỏ lượt hiện tại/i)).toBeInTheDocument();
-    expect((screen.getAllByRole('textbox')[0] as HTMLTextAreaElement).value).toBe('Bài đang làm dở');
+    expect(screen.getAllByRole('textbox')[0].textContent).toBe('Bài đang làm dở');
 
     // Switch to guided mode after confirming discard
     fireEvent.click(screen.getByRole('button', { name: /Hủy/i }));
@@ -131,9 +144,9 @@ describe('EssayExamArena', () => {
     fireEvent.click(screen.getByRole('button', { name: /Bắt đầu lượt mới/i }));
     rngSpy.mockRestore();
 
-    const textareas = screen.getAllByRole('textbox') as HTMLTextAreaElement[];
-    fireEvent.change(textareas[0], { target: { value: 'Trả lời câu A đủ ý cơ bản.' } });
-    fireEvent.change(textareas[1], { target: { value: 'Trả lời câu B viết ngắn.' } });
+    const textboxes = screen.getAllByRole('textbox');
+    await typeIntoTipTap(textboxes[0], 'Trả lời câu A đủ ý cơ bản.');
+    await typeIntoTipTap(textboxes[1], 'Trả lời câu B viết ngắn.');
     fireEvent.click(screen.getByRole('button', { name: /Nộp bài/i }));
 
     const cards = screen.getAllByTestId('exam-question-card');
@@ -173,25 +186,28 @@ describe('EssayExamArena', () => {
       const readyBtns = Array.from(q2CardReady.querySelectorAll('button')).filter((b) =>
         /^Đạt đủ/i.test(b.textContent ?? ''),
       );
-      expect(readyBtns).toHaveLength(5);
+      expect(readyBtns).toHaveLength(8);
     });
 
     // Draft of Q2 and Groq result of Q1 remain intact
-    expect((screen.getAllByRole('textbox')[1] as HTMLTextAreaElement).value).toBe(
+    expect(screen.getAllByRole('textbox')[1].textContent).toBe(
       'Trả lời câu B viết ngắn.',
     );
     expect(cards[0].textContent).toContain('Nguồn: Groq');
 
-    // On cnxhkh-q06, criteria indices 2 (250) + 3 (250) + 4 (100) sum to 600 units
+    // On cnxhkh-q06, criteria indices 2 (250) + 3 (250) + 4..7 (4 * 25 = 100) sum to 600 units
     // Combined with Q1=800 -> 1400/200 = 7.00/10
     const q2Card = screen.getAllByTestId('exam-question-card')[1];
     const metChoiceButtons = Array.from(q2Card.querySelectorAll('button')).filter((b) =>
       /^Đạt đủ/i.test(b.textContent ?? ''),
     );
-    expect(metChoiceButtons).toHaveLength(5);
+    expect(metChoiceButtons).toHaveLength(8);
     fireEvent.click(metChoiceButtons[2]);
     fireEvent.click(metChoiceButtons[3]);
     fireEvent.click(metChoiceButtons[4]);
+    fireEvent.click(metChoiceButtons[5]);
+    fireEvent.click(metChoiceButtons[6]);
+    fireEvent.click(metChoiceButtons[7]);
 
     const confirmSelfBtn = Array.from(q2Card.querySelectorAll('button')).find((b) =>
       /Xác nhận điểm tự chấm/i.test(b.textContent ?? ''),
@@ -234,8 +250,8 @@ describe('EssayExamArena', () => {
     renderArena();
     fireEvent.click(screen.getByRole('button', { name: /Bắt đầu làm đề/i }));
     const draftInputs = screen.getAllByRole('textbox');
-    fireEvent.change(draftInputs[0], { target: { value: 'Bản nháp câu đầu.' } });
-    fireEvent.change(draftInputs[1], { target: { value: 'Bản nháp câu sau chưa gửi.' } });
+    await typeIntoTipTap(draftInputs[0], 'Bản nháp câu đầu.');
+    await typeIntoTipTap(draftInputs[1], 'Bản nháp câu sau chưa gửi.');
     fireEvent.click(screen.getByRole('button', { name: /Nộp bài/i }));
     const firstId = screen.getAllByTestId('exam-question-card')[0].getAttribute('data-question-id');
     const firstQuestion = STUDY.questions.find((question) => question.id === firstId)!;
@@ -248,6 +264,6 @@ describe('EssayExamArena', () => {
     });
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
-    expect(screen.getAllByRole('textbox')[0]).toHaveValue('');
+    expect(screen.getAllByRole('textbox')[0].textContent?.trim() ?? '').toBe('');
   });
 });

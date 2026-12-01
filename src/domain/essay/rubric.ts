@@ -100,6 +100,70 @@ export function scoreRubric(
   return total;
 }
 
+export function getCriteriaForBlock(
+  question: EssayQuestion,
+  blockId: string,
+): RubricCriterion[] {
+  return question.criteria.filter((c) => c.blockIds.includes(blockId));
+}
+
+export function scoreBlockRubric(
+  criteria: readonly RubricCriterion[],
+  blockId: string,
+  assessments: readonly CriterionAssessment[],
+): { totalUnits: number; maxUnits: number } {
+  validateRubricCriteria(criteria);
+  const targetCriteria = criteria.filter((c) => c.blockIds.includes(blockId));
+  if (targetCriteria.length === 0) {
+    throw new Error(`No rubric criteria mapped to blockId: ${blockId}`);
+  }
+
+  const byCriterion = new Map<string, RubricCriterion>();
+  let maxUnits = 0;
+  for (const c of targetCriteria) {
+    byCriterion.set(c.id, c);
+    maxUnits += c.metUnits;
+  }
+
+  const seenAssessmentIds = new Set<string>();
+  let totalUnits = 0;
+
+  for (const assessment of assessments) {
+    if (!byCriterion.has(assessment.criterionId)) {
+      throw new Error(
+        `Unknown rubric criterion id for block ${blockId}: ${assessment.criterionId}`,
+      );
+    }
+    if (seenAssessmentIds.has(assessment.criterionId)) {
+      throw new Error(`Duplicate assessment for criterion id: ${assessment.criterionId}`);
+    }
+    if (!isValidRubricLevel(assessment.level)) {
+      throw new Error(
+        `Invalid rubric level for ${assessment.criterionId}: ${String(assessment.level)}`,
+      );
+    }
+    seenAssessmentIds.add(assessment.criterionId);
+
+    const criterion = byCriterion.get(assessment.criterionId)!;
+    if (assessment.level === 'met') {
+      totalUnits += criterion.metUnits;
+    } else if (assessment.level === 'partial') {
+      totalUnits += criterion.partialUnits;
+    }
+  }
+
+  if (seenAssessmentIds.size !== targetCriteria.length) {
+    const missing = targetCriteria
+      .map((c) => c.id)
+      .filter((id) => !seenAssessmentIds.has(id));
+    throw new Error(
+      `Missing rubric assessments for block ${blockId}: ${missing.join(', ')}`,
+    );
+  }
+
+  return { totalUnits, maxUnits };
+}
+
 export function buildBlankGrade(question: EssayQuestion): EssayGrade {
   const criteria: CriterionAssessment[] = question.criteria.map((c) => ({
     criterionId: c.id,
@@ -114,5 +178,25 @@ export function buildBlankGrade(question: EssayQuestion): EssayGrade {
     source: 'blank',
     criteria,
     totalUnits: 0,
+    maxUnits: ESSAY_RUBRIC_TOTAL_UNITS,
+  };
+}
+
+export function buildBlankBlockGrade(question: EssayQuestion, blockId: string): EssayGrade {
+  const targetCriteria = getCriteriaForBlock(question, blockId);
+  const maxUnits = targetCriteria.reduce((acc, c) => acc + c.metUnits, 0);
+  return {
+    questionId: question.id,
+    blockId,
+    rubricVersion: question.rubricVersion,
+    source: 'blank',
+    criteria: targetCriteria.map((c) => ({
+      criterionId: c.id,
+      level: 'missing',
+      feedback: 'Phần này còn trống nên chưa ghi nhận ý đạt.',
+      evidence: null,
+    })),
+    totalUnits: 0,
+    maxUnits,
   };
 }

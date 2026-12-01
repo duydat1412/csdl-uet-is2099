@@ -1,6 +1,6 @@
-export const APP_VERSION = 'Beta v1.6';
-export const APP_CODENAME = 'EPN1096 · Vật lí đại cương 2';
-export const APP_RELEASE_DATE = '2026-11-28';
+export const APP_VERSION = 'Beta v1.7';
+export const APP_CODENAME = 'PHI1002 · CNXHKH Đọc kép & Chấm từng phần';
+export const APP_RELEASE_DATE = '2026-12-01';
 export const APP_REPOSITORY_URL = 'https://github.com/duydat1412/csdl-uet-is2099';
 
 export interface ChangelogEntry {
@@ -12,6 +12,18 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: 'Beta v1.7',
+    date: '2026-12-01',
+    tag: 'beta',
+    headline: 'Nâng cấp PHI1002 (CNXHKH): Đọc kép Bản gốc LaTeX / Nhớ ảnh & Trình soạn thảo Viết–Chấm từng phần',
+    highlights: [
+      'Bổ sung 2 chế độ đọc linh hoạt cho cả 9 câu CNXHKH: Bản gốc đầy đủ (định dạng Markdown + LaTeX sắc nét) và Tóm tắt nhớ ảnh (highlight từ khóa + ghi chú Mnemonic).',
+      'Thay thế khung viết tách rời bằng nút Đã đọc xong · Mở box viết ngay dưới từng phần nhỏ: thu gọn đoạn vừa đọc thành từ khóa neo và mở trình soạn thảo phong phú TipTap v3 (font chữ, cỡ chữ, căn lề, danh sách) để giảm quá tải nhận thức ADHD.',
+      'Phân rã barem 1000 đơn vị về từng khối ý riêng lẻ (gồm cả ý nội dung và diễn đạt) để chấm Groq hoặc tự chấm ngay tại từng phần nhỏ, cộng dồn điểm toàn câu trước khi hoàn thành bài.',
+      'Đồng bộ trình soạn thảo Rich Text (TipTap v3) sang cả Phòng Luyện đề tự luận 2/9 (60 phút) cùng API Groq Structured Outputs.',
+    ],
+  },
   {
     version: 'Beta v1.6',
     date: '2026-11-28',

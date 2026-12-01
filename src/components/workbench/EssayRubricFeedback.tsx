@@ -1,15 +1,21 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, CheckCircle2, ClipboardCheck, Quote, Sparkles } from 'lucide-react';
-import { scoreRubric } from '../../domain/essay/rubric';
+import {
+  getCriteriaForBlock,
+  scoreBlockRubric,
+  scoreRubric,
+} from '../../domain/essay/rubric';
 import type {
   CriterionAssessment,
   EssayGrade,
   EssayQuestion,
+  RubricCriterion,
   RubricLevel,
 } from '../../domain/essay/types';
 
 export interface EssayRubricFeedbackProps {
   question: EssayQuestion;
+  blockId?: string;
   grade?: EssayGrade;
   isStale?: boolean;
   displayMaxPoints?: number;
@@ -48,11 +54,11 @@ const LEVEL_META: Record<
 };
 
 function buildInitialLevels(
-  question: EssayQuestion,
+  criteria: readonly RubricCriterion[],
   grade?: EssayGrade,
 ): Record<string, RubricLevel> {
   const levels: Record<string, RubricLevel> = {};
-  for (const c of question.criteria) {
+  for (const c of criteria) {
     const existing = grade?.criteria.find((a) => a.criterionId === c.id);
     levels[c.id] = existing?.level ?? 'missing';
   }
@@ -61,6 +67,7 @@ function buildInitialLevels(
 
 export const EssayRubricFeedback: React.FC<EssayRubricFeedbackProps> = ({
   question,
+  blockId,
   grade,
   isStale = false,
   displayMaxPoints = 10,
@@ -68,6 +75,18 @@ export const EssayRubricFeedback: React.FC<EssayRubricFeedbackProps> = ({
   onConfirmSelfGrade,
   onReviewBlock,
 }) => {
+  const targetCriteria = useMemo(
+    () => (blockId ? getCriteriaForBlock(question, blockId) : question.criteria),
+    [question, blockId],
+  );
+  const maxRubricUnits = useMemo(
+    () => (blockId ? targetCriteria.reduce((sum, c) => sum + c.metUnits, 0) : 1000),
+    [blockId, targetCriteria],
+  );
+  const effectiveDisplayMaxLabel = blockId
+    ? ((maxRubricUnits / 1000) * displayMaxPoints).toFixed(2)
+    : String(displayMaxPoints);
+
   const [selfMode, setSelfMode] = useState<boolean>(forceSelfMode);
   const prevForceSelfRef = useRef<boolean>(forceSelfMode);
   if (forceSelfMode && !prevForceSelfRef.current) {
@@ -80,14 +99,14 @@ export const EssayRubricFeedback: React.FC<EssayRubricFeedbackProps> = ({
   }
 
   const [selfLevels, setSelfLevels] = useState<Record<string, RubricLevel>>(() =>
-    buildInitialLevels(question, grade),
+    buildInitialLevels(targetCriteria, grade),
   );
 
   useEffect(() => {
-    setSelfLevels(buildInitialLevels(question, grade));
-  }, [question, grade]);
+    setSelfLevels(buildInitialLevels(targetCriteria, grade));
+  }, [targetCriteria, grade]);
 
-  const selfAssessments: CriterionAssessment[] = question.criteria.map((c) => {
+  const selfAssessments: CriterionAssessment[] = targetCriteria.map((c) => {
     const level = selfLevels[c.id] ?? 'missing';
     return {
       criterionId: c.id,
@@ -102,17 +121,21 @@ export const EssayRubricFeedback: React.FC<EssayRubricFeedbackProps> = ({
     };
   });
 
-  const selfTotalUnits = scoreRubric(question.criteria, selfAssessments);
+  const selfTotalUnits = blockId
+    ? scoreBlockRubric(question.criteria, blockId, selfAssessments).totalUnits
+    : scoreRubric(question.criteria, selfAssessments);
   const isEditingSelfGrade = Boolean(onConfirmSelfGrade && selfMode);
 
   const handleConfirmSelf = () => {
     if (!onConfirmSelfGrade) return;
     const confirmed: EssayGrade = {
       questionId: question.id,
+      ...(blockId ? { blockId } : {}),
       rubricVersion: question.rubricVersion,
       source: 'self',
       criteria: selfAssessments,
       totalUnits: selfTotalUnits,
+      ...(blockId ? { maxUnits: maxRubricUnits } : {}),
     };
     onConfirmSelfGrade(confirmed);
     setSelfMode(false);
@@ -157,12 +180,13 @@ export const EssayRubricFeedback: React.FC<EssayRubricFeedbackProps> = ({
           </div>
           {grade && (
             <div className="text-base font-bold tabular-nums">
-              Điểm quy đổi: {formatUnits(grade.totalUnits, displayMaxPoints)} / {displayMaxPoints}
+              {blockId ? 'Điểm phần này' : 'Điểm quy đổi'}:{' '}
+              {formatUnits(grade.totalUnits, displayMaxPoints)} / {effectiveDisplayMaxLabel}
               <span
                 className="ml-2 text-xs font-normal"
                 style={{ color: 'var(--text-muted)' }}
               >
-                ({grade.totalUnits}/1000 đơn vị barem)
+                ({grade.totalUnits}/{maxRubricUnits} đơn vị barem)
               </span>
             </div>
           )}
@@ -200,7 +224,7 @@ export const EssayRubricFeedback: React.FC<EssayRubricFeedbackProps> = ({
 
       {grade && !isEditingSelfGrade && (
         <div className="space-y-2.5">
-          {question.criteria.map((c, idx) => {
+          {targetCriteria.map((c, idx) => {
             const assessment = grade.criteria.find((a) => a.criterionId === c.id);
             const level: RubricLevel = assessment?.level ?? 'missing';
             const meta = LEVEL_META[level];
@@ -292,12 +316,12 @@ export const EssayRubricFeedback: React.FC<EssayRubricFeedbackProps> = ({
               <span>Đối chiếu từng tiêu chí barem (tự chấm)</span>
             </div>
             <div className="text-xs font-bold tabular-nums">
-              Tạm tính: {formatUnits(selfTotalUnits, displayMaxPoints)} / {displayMaxPoints}
+              Tạm tính: {formatUnits(selfTotalUnits, displayMaxPoints)} / {effectiveDisplayMaxLabel}
             </div>
           </div>
 
           <div className="space-y-3">
-            {question.criteria.map((c, idx) => {
+            {targetCriteria.map((c, idx) => {
               const current = selfLevels[c.id] ?? 'missing';
               const choices: Array<{ level: RubricLevel; label: string }> = [
                 { level: 'missing', label: 'Chưa đạt (0)' },

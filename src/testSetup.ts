@@ -45,3 +45,42 @@ if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'functio
     return originalGetComputedStyle(elt, pseudoElt);
   };
 }
+
+// JSDOM omits getClientRects / getBoundingClientRect on Text & Range nodes used by ProseMirror/TipTap.
+if (typeof window !== 'undefined') {
+  const emptyRect = (): DOMRect => ({
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    toJSON: () => ({}),
+  });
+  const emptyRectList = (): DOMRectList => {
+    const rect = emptyRect();
+    return Object.assign([rect], { item: (idx: number) => (idx === 0 ? rect : null) }) as unknown as DOMRectList;
+  };
+  if (typeof Range !== 'undefined') {
+    if (!Range.prototype.getClientRects) {
+      Range.prototype.getClientRects = emptyRectList;
+    }
+    if (!Range.prototype.getBoundingClientRect) {
+      Range.prototype.getBoundingClientRect = emptyRect;
+    }
+  }
+  if (typeof Text !== 'undefined') {
+    const textProto = Text.prototype as unknown as {
+      getClientRects?: () => DOMRectList;
+      getBoundingClientRect?: () => DOMRect;
+    };
+    if (!textProto.getClientRects) {
+      textProto.getClientRects = emptyRectList;
+    }
+    if (!textProto.getBoundingClientRect) {
+      textProto.getBoundingClientRect = emptyRect;
+    }
+  }
+}

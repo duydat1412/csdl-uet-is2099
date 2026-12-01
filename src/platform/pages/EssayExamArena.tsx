@@ -12,6 +12,10 @@ import {
 } from 'lucide-react';
 import { EssayRubricFeedback } from '../../components/workbench/EssayRubricFeedback';
 import {
+  extractPlainTextFromHtml,
+  RichEssayEditor,
+} from '../../components/workbench/RichEssayEditor';
+import {
   applyEssayEdit,
   closeEssayAttempt,
   computeEssayExamScore,
@@ -202,8 +206,9 @@ export const EssayExamArena: React.FC<EssayExamArenaProps> = ({ courseId, study 
   const gradeSingleQuestion = async (question: EssayQuestion, snapshotAttempt: EssayExamAttempt) => {
     const active = activeAttemptRef.current;
     if (active?.id !== snapshotAttempt.id || active.phase !== 'closed') return;
-    const draft = snapshotAttempt.drafts[question.id] ?? '';
-    if (draft.trim().length === 0 || abortControllersRef.current[question.id]) return;
+    const draftRaw = snapshotAttempt.drafts[question.id] ?? '';
+    const draftText = extractPlainTextFromHtml(draftRaw);
+    if (draftText.trim().length === 0 || abortControllersRef.current[question.id]) return;
 
     const controller = new AbortController();
     abortControllersRef.current[question.id] = controller;
@@ -215,7 +220,7 @@ export const EssayExamArena: React.FC<EssayExamArenaProps> = ({ courseId, study 
       {
         questionId: question.id,
         rubricVersion: question.rubricVersion,
-        answer: draft,
+        answer: draftText,
       },
       controller.signal,
     );
@@ -293,7 +298,7 @@ export const EssayExamArena: React.FC<EssayExamArenaProps> = ({ courseId, study 
   const effectiveGrades: Record<string, EssayGrade | undefined> = {};
   if (attempt && attempt.phase !== 'writing') {
     for (const q of drawnQuestions) {
-      const text = (attempt.drafts[q.id] ?? '').trim();
+      const text = extractPlainTextFromHtml(attempt.drafts[q.id] ?? '').trim();
       if (text.length === 0) {
         effectiveGrades[q.id] = buildBlankGrade(q);
       } else {
@@ -305,14 +310,16 @@ export const EssayExamArena: React.FC<EssayExamArenaProps> = ({ courseId, study 
   const bothBlank =
     Boolean(attempt && attempt.phase !== 'writing') &&
     drawnQuestions.length === study.exam.questionCount &&
-    drawnQuestions.every((q) => (attempt!.drafts[q.id] ?? '').trim().length === 0);
+    drawnQuestions.every(
+      (q) => extractPlainTextFromHtml(attempt!.drafts[q.id] ?? '').trim().length === 0,
+    );
 
   const allNonBlankHaveFreshGrade =
     Boolean(attempt && attempt.phase !== 'writing') &&
     !bothBlank &&
     drawnQuestions.length === study.exam.questionCount &&
     drawnQuestions.every((q) => {
-      const text = (attempt!.drafts[q.id] ?? '').trim();
+      const text = extractPlainTextFromHtml(attempt!.drafts[q.id] ?? '').trim();
       if (text.length === 0) return true;
       const g = effectiveGrades[q.id];
       return Boolean(g && g.source !== 'blank' && g.rubricVersion === q.rubricVersion);
@@ -518,7 +525,8 @@ export const EssayExamArena: React.FC<EssayExamArenaProps> = ({ courseId, study 
           {drawnQuestions.map((question, idx) => {
             const draftValue = attempt.drafts[question.id] ?? '';
             const isWriting = attempt.phase === 'writing';
-            const isBlankClosed = !isWriting && draftValue.trim().length === 0;
+            const isBlankClosed =
+              !isWriting && extractPlainTextFromHtml(draftValue).trim().length === 0;
             const currentGrade = effectiveGrades[question.id];
             const errMsg = errorByQuestion[question.id];
             const isBusy = Boolean(gradingQuestionIds[question.id]);
@@ -530,7 +538,7 @@ export const EssayExamArena: React.FC<EssayExamArenaProps> = ({ courseId, study 
 
             return (
               <div
-                key={question.id}
+                key={`${attempt.id}-${question.id}`}
                 data-testid="exam-question-card"
                 data-question-id={question.id}
               >
@@ -589,23 +597,21 @@ export const EssayExamArena: React.FC<EssayExamArenaProps> = ({ courseId, study 
                   </div>
                 )}
 
-                <textarea
-                  aria-label={`Bài làm Câu ${idx + 1} (Câu ${question.sourceNumber})`}
-                  rows={7}
+                <RichEssayEditor
+                  ariaLabel={`Bài làm Câu ${idx + 1} (Câu ${question.sourceNumber})`}
+                  valueHtml={draftValue}
                   disabled={!isWriting}
-                  value={draftValue}
-                  onChange={(e) => handleEditDraft(question.id, e.target.value)}
+                  minHeightClassName="min-h-[180px]"
+                  onChange={({ html }) => {
+                    if (isWriting) {
+                      handleEditDraft(question.id, html);
+                    }
+                  }}
                   placeholder={
                     isWriting
                       ? 'Viết câu trả lời tự luận của bạn tại đây...'
                       : 'Bài viết đã khóa sau khi nộp.'
                   }
-                  className="w-full rounded-xl p-3.5 text-sm leading-relaxed border resize-y disabled:opacity-80"
-                  style={{
-                    backgroundColor: 'var(--bg-canvas)',
-                    borderColor: 'var(--border-subtle)',
-                    color: 'var(--text-primary)',
-                  }}
                 />
 
                 {!isWriting && isBlankClosed && (

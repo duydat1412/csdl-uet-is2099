@@ -1,31 +1,48 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CNXHKH_QUESTIONS } from '../../courses/cnxhkh/questions';
+import { getCriteriaForBlock } from '../../domain/essay/rubric';
 import type { EssayQuestion } from '../../domain/essay/types';
 import { EssayRecallWorkspace } from './EssayRecallWorkspace';
 
 const Q5 = CNXHKH_QUESTIONS.find((q) => q.id === 'cnxhkh-q05')!;
+const Q7 = CNXHKH_QUESTIONS.find((q) => q.id === 'cnxhkh-q07')!; // Q7 has LaTeX $\frac{3}{4}$ in q7-b3
 const Q_ALT: EssayQuestion = {
   ...Q5,
   id: 'cnxhkh-q99',
   sourceNumber: 9,
   prompt: 'Câu hỏi kiểm thử đổi câu trong phiên luyện tập?',
-  rubricVersion: 'phi1002-q99-v1',
+  rubricVersion: 'phi1002-q99-v2',
 };
 
-function makeGroqSuccessResponse(question: EssayQuestion) {
+async function typeIntoTipTap(textbox: HTMLElement, text: string) {
+  await act(async () => {
+    const p = textbox.querySelector('p') ?? textbox;
+    p.textContent = text;
+    fireEvent.input(textbox);
+    // Allow ProseMirror DOMObserver microtask + onUpdate to flush
+    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 20));
+  });
+}
+
+function makeBlockGroqSuccessResponse(question: EssayQuestion, blockId: string) {
+  const blockCriteria = getCriteriaForBlock(question, blockId);
+  const maxUnits = blockCriteria.reduce((s, c) => s + c.metUnits, 0);
   return new Response(
     JSON.stringify({
       ok: true,
       grade: {
         questionId: question.id,
+        blockId,
         rubricVersion: question.rubricVersion,
         source: 'groq',
-        totalUnits: 1000,
-        criteria: question.criteria.map((c) => ({
+        totalUnits: maxUnits,
+        maxUnits,
+        criteria: blockCriteria.map((c) => ({
           criterionId: c.id,
           level: 'met',
-          feedback: 'Đạt yêu cầu.',
+          feedback: 'Đạt yêu cầu phần này.',
           evidence: null,
         })),
       },
@@ -34,7 +51,7 @@ function makeGroqSuccessResponse(question: EssayQuestion) {
   );
 }
 
-describe('EssayRecallWorkspace', () => {
+describe('EssayRecallWorkspace v1.7 dual-view & per-block recall', () => {
   beforeEach(() => {
     window.localStorage.clear();
   });
@@ -44,139 +61,135 @@ describe('EssayRecallWorkspace', () => {
     vi.restoreAllMocks();
   });
 
-  it('keeps identical block order across reading, schematic, and keyword list; hides reading and focuses editor after clicking ready', () => {
-    render(<EssayRecallWorkspace question={Q5} />);
+  it('toggles between Full LaTeX reading mode and Summary highlight mode while preserving block order', () => {
+    render(<EssayRecallWorkspace question={Q7} />);
 
-    // Reading order matches schematic order
+    // Order matches schematic nodes
     const readingCards = screen.getAllByTestId(/^essay-reading-block-/);
     const schematicNodes = screen.getAllByTestId(/^essay-schematic-node-/);
     expect(readingCards.map((el) => el.getAttribute('data-block-id'))).toEqual(
-      Q5.blocks.map((b) => b.id),
+      Q7.blocks.map((b) => b.id),
     );
     expect(schematicNodes.map((el) => el.getAttribute('data-block-id'))).toEqual(
-      Q5.blocks.map((b) => b.id),
+      Q7.blocks.map((b) => b.id),
     );
 
-    const firstReadingSnippet = 'nhân dân lao động và toàn thể';
-    const firstMnemonic = Q5.blocks[0].mnemonic;
-    expect(readingCards[0].textContent).toContain(Q5.blocks[0].reading.slice(0, 36));
-    expect(screen.getByText(firstMnemonic)).toBeInTheDocument();
+    // Default mode is Bản gốc đầy đủ (LaTeX)
+    const fullBtn = screen.getByRole('button', { name: /Bản gốc đầy đủ \(LaTeX\)/i });
+    const summaryBtn = screen.getByRole('button', { name: /Tóm tắt nhớ ảnh/i });
+    expect(fullBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(summaryBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId(`essay-full-reading-${Q7.blocks[2].id}`).querySelector('.katex')).not.toBeNull();
+    expect(screen.queryByText(Q7.blocks[0].mnemonic)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getAllByRole('button', { name: /Đã đọc, bắt đầu viết/i })[0]);
-
-    // Full reading & mnemonic must leave accessibility tree; keywords appear in same order; editor gets focus
-    expect(screen.queryByTestId(`essay-reading-block-${Q5.blocks[0].id}`)).not.toBeInTheDocument();
-    expect(screen.queryByText(new RegExp(firstReadingSnippet))).not.toBeInTheDocument();
-    expect(screen.queryByText(firstMnemonic)).not.toBeInTheDocument();
-
-    const keywordGroups = screen.getAllByTestId(/^essay-keyword-block-/);
-    expect(keywordGroups.map((el) => el.getAttribute('data-block-id'))).toEqual(
-      Q5.blocks.map((b) => b.id),
-    );
-    expect(screen.getByText(Q5.blocks[0].keywords[0])).toBeInTheDocument();
-
-    const editor = screen.getByLabelText(/Bài viết tự luận của bạn/i);
-    expect(document.activeElement).toBe(editor);
+    // Switch to Tóm tắt nhớ ảnh
+    fireEvent.click(summaryBtn);
+    expect(summaryBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId(`essay-summary-reading-${Q7.blocks[0].id}`)).toBeInTheDocument();
+    expect(screen.getByText(Q7.blocks[0].mnemonic)).toBeInTheDocument();
   });
 
-  it('auto-closes 3-second peek at exactly 3000ms and returns focus to trigger button', () => {
+  it('collapses only the chosen block reading, opens TipTap editor beneath it, and keeps other blocks readable', async () => {
+    render(<EssayRecallWorkspace question={Q5} />);
+
+    const openButtons = screen.getAllByRole('button', { name: /Đã đọc xong · Mở box viết/i });
+    expect(openButtons).toHaveLength(Q5.blocks.length);
+
+    fireEvent.click(openButtons[0]);
+
+    // Only block 0 collapses into keywords + editor; block 1 stays readable
+    expect(screen.queryByTestId(`essay-reading-block-${Q5.blocks[0].id}`)).not.toBeInTheDocument();
+    expect(screen.getByTestId(`essay-reading-block-${Q5.blocks[1].id}`)).toBeInTheDocument();
+    expect(screen.getByTestId(`essay-keyword-block-${Q5.blocks[0].id}`)).toBeInTheDocument();
+    expect(screen.getByTestId(`essay-editor-block-${Q5.blocks[0].id}`)).toBeInTheDocument();
+
+    expect(screen.getByLabelText(/Phông chữ/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Cỡ chữ/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Danh sách chấm/i })).toBeInTheDocument();
+
+    const textbox = screen.getByLabelText(`Bài viết phần ${Q5.blocks[0].label}`);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(textbox);
+    });
+  });
+
+  it('auto-closes 3-second peek on a block at 3000ms and returns focus to trigger button', () => {
     vi.useFakeTimers();
     render(<EssayRecallWorkspace question={Q5} />);
 
-    fireEvent.click(screen.getAllByRole('button', { name: /Đã đọc, bắt đầu viết/i })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: /Đã đọc xong · Mở box viết/i })[0]);
 
-    const peekButtons = screen.getAllByRole('button', { name: /Xem lại 3 giây/i });
-    const firstPeekBtn = peekButtons[0];
-    firstPeekBtn.focus();
-    fireEvent.click(firstPeekBtn);
+    const peekBtn = screen.getByRole('button', {
+      name: `Xem lại 3 giây (${Q5.blocks[0].label})`,
+    });
+    peekBtn.focus();
+    fireEvent.click(peekBtn);
 
-    const readingSnippet = Q5.blocks[0].reading.slice(0, 36);
-    expect(screen.getByText(new RegExp(readingSnippet))).toBeInTheDocument();
+    expect(screen.getByText(/Xem nhanh \(tự ẩn sau 3 giây\):/i)).toBeInTheDocument();
 
     act(() => {
       vi.advanceTimersByTime(2999);
     });
-    expect(screen.getByText(new RegExp(readingSnippet))).toBeInTheDocument();
+    expect(screen.getByText(/Xem nhanh \(tự ẩn sau 3 giây\):/i)).toBeInTheDocument();
 
     act(() => {
       vi.advanceTimersByTime(1);
     });
-    expect(screen.queryByText(new RegExp(readingSnippet))).not.toBeInTheDocument();
-    expect(document.activeElement).toBe(firstPeekBtn);
+    expect(screen.queryByText(/Xem nhanh \(tự ẩn sau 3 giây\):/i)).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(peekBtn);
   });
 
-  it('persists draft and phase across reload and blocks completion on reading or blank submission', async () => {
-    const onComplete = vi.fn();
-    const { unmount, rerender } = render(
-      <EssayRecallWorkspace question={Q5} onComplete={onComplete} />,
-    );
-
-    fireEvent.click(screen.getAllByRole('button', { name: /Đã đọc, bắt đầu viết/i })[0]);
-
-    // Blank submit must not complete or call fetch
-    const fetchSpy = vi.spyOn(globalThis, 'fetch');
-    fireEvent.click(screen.getByRole('button', { name: /Chấm bằng Groq/i }));
-    expect(fetchSpy).not.toHaveBeenCalled();
-    expect(onComplete).not.toHaveBeenCalled();
-
-    const editor = screen.getByLabelText(/Bài viết tự luận của bạn/i) as HTMLTextAreaElement;
-    fireEvent.change(editor, {
-      target: { value: 'Dân chủ XHCN mang tính nhất nguyên dưới sự lãnh đạo của Đảng.' },
-    });
-    expect(onComplete).not.toHaveBeenCalled();
-
-    // Switch to another question and back -> draft preserved
-    rerender(<EssayRecallWorkspace question={Q_ALT} onComplete={onComplete} />);
-    expect((screen.queryByLabelText(/Bài viết tự luận của bạn/i) as HTMLTextAreaElement | null)?.value ?? '').toBe('');
-
-    // Simulate reload via unmount + mount
-    unmount();
-    render(<EssayRecallWorkspace question={Q5} onComplete={onComplete} />);
-    const restoredEditor = screen.getByLabelText(/Bài viết tự luận của bạn/i) as HTMLTextAreaElement;
-    expect(restoredEditor.value).toContain('Dân chủ XHCN mang tính nhất nguyên');
-  });
-
-  it('ignores stale Groq response if draft changes or question switches before promise resolves', async () => {
+  it('persists per-block rich text across reload and ignores stale Groq responses after edit or question switch', async () => {
     let resolvePending!: (res: Response) => void;
-    const pendingPromise = new Promise<Response>((resolve) => {
-      resolvePending = resolve;
-    });
-    vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(pendingPromise);
-
-    const { rerender } = render(<EssayRecallWorkspace question={Q5} />);
-    fireEvent.click(screen.getAllByRole('button', { name: /Đã đọc, bắt đầu viết/i })[0]);
-
-    const editor = screen.getByLabelText(/Bài viết tự luận của bạn/i);
-    fireEvent.change(editor, { target: { value: 'Bản nháp lần 1 đầy đủ.' } });
-    fireEvent.click(screen.getByRole('button', { name: /Chấm bằng Groq/i }));
-
-    // Edit draft while request is in-flight
-    fireEvent.change(editor, { target: { value: 'Bản nháp lần 2 đã sửa.' } });
-
-    await act(async () => {
-      resolvePending(makeGroqSuccessResponse(Q5));
-    });
-
-    // Old response must not mark current revision graded
-    expect(screen.queryByText(/10\.00 \/ 10/)).not.toBeInTheDocument();
-
-    // Also test question switch while request is in-flight
-    let resolveSecond!: (res: Response) => void;
-    vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(
-      new Promise<Response>((resolve) => {
-        resolveSecond = resolve;
-      }),
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolvePending = resolve;
+        }),
     );
-    fireEvent.click(screen.getByRole('button', { name: /Chấm bằng Groq/i }));
-    rerender(<EssayRecallWorkspace question={Q_ALT} />);
+
+    const { unmount, rerender } = render(<EssayRecallWorkspace question={Q5} />);
+    fireEvent.click(screen.getAllByRole('button', { name: /Đã đọc xong · Mở box viết/i })[0]);
+
+    // Blank submission must not call fetch
+    fireEvent.click(screen.getByRole('button', { name: /Chấm phần này với Groq/i }));
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    const textbox = screen.getByLabelText(`Bài viết phần ${Q5.blocks[0].label}`);
+    await typeIntoTipTap(textbox, 'Dân chủ XHCN mang bản chất chính trị nhất nguyên của Đảng.');
+
+    // Send per-block grading request
+    fireEvent.click(screen.getByRole('button', { name: /Chấm phần này với Groq/i }));
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const bodySent = JSON.parse(String(fetchSpy.mock.calls[0][1]?.body)) as {
+      questionId: string;
+      blockId: string;
+      answer: string;
+    };
+    expect(bodySent.questionId).toBe(Q5.id);
+    expect(bodySent.blockId).toBe(Q5.blocks[0].id);
+
+    // Edit text while Groq request is still pending
+    await typeIntoTipTap(textbox, 'Bản sửa mới hơn trong lúc chờ phản hồi.');
 
     await act(async () => {
-      resolveSecond(makeGroqSuccessResponse(Q5));
+      resolvePending(makeBlockGroqSuccessResponse(Q5, Q5.blocks[0].id));
     });
-    expect(screen.queryByText(/10\.00 \/ 10/)).not.toBeInTheDocument();
+
+    // Stale grade must NOT be applied
+    expect(screen.queryByText(/Điểm phần này:/i)).not.toBeInTheDocument();
+
+    // Switch question and unmount/remount -> persisted per-block answer restores
+    rerender(<EssayRecallWorkspace question={Q_ALT} />);
+    expect(screen.queryByTestId(`essay-editor-block-${Q5.blocks[0].id}`)).not.toBeInTheDocument();
+
+    unmount();
+    render(<EssayRecallWorkspace question={Q5} />);
+    const restoredBox = screen.getByLabelText(`Bài viết phần ${Q5.blocks[0].label}`);
+    expect(restoredBox.textContent).toContain('Bản sửa mới hơn trong lúc chờ phản hồi');
   });
 
-  it('preserves draft on HTML 429 or network error and allows self-grading via scoreRubric', async () => {
+  it('recovers cleanly from HTML 429 and requires every block graded before enabling lesson completion', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
       new Response('<html><body>Too Many Requests</body></html>', {
         status: 429,
@@ -186,29 +199,46 @@ describe('EssayRecallWorkspace', () => {
 
     const onComplete = vi.fn();
     render(<EssayRecallWorkspace question={Q5} onComplete={onComplete} />);
-    fireEvent.click(screen.getAllByRole('button', { name: /Đã đọc, bắt đầu viết/i })[0]);
 
-    const editor = screen.getByLabelText(/Bài viết tự luận của bạn/i) as HTMLTextAreaElement;
-    fireEvent.change(editor, { target: { value: 'Bài viết tự ôn giữ nguyên khi lỗi 429.' } });
-    fireEvent.click(screen.getByRole('button', { name: /Chấm bằng Groq/i }));
+    // Open and write on Block 0, trigger 429 error
+    fireEvent.click(screen.getAllByRole('button', { name: /Đã đọc xong · Mở box viết/i })[0]);
+    const box0 = screen.getByLabelText(`Bài viết phần ${Q5.blocks[0].label}`);
+    await typeIntoTipTap(box0, 'Nội dung khối 1 giữ nguyên khi gặp lỗi 429.');
 
+    fireEvent.click(screen.getByRole('button', { name: /Chấm phần này với Groq/i }));
     await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent(/giới hạn|429|Thử lại/i);
+      expect(screen.getByRole('button', { name: /Thử lại/i })).toBeInTheDocument();
     });
-    expect(editor.value).toContain('giữ nguyên khi lỗi 429');
-    expect(screen.getByRole('button', { name: /Thử lại/i })).toBeInTheDocument();
+    expect(box0.textContent).toContain('giữ nguyên khi gặp lỗi 429');
 
-    // Self-grade confirmation uses scoreRubric and completes lesson once
-    const metButtons = screen.getAllByRole('button', { name: /^Đạt đủ/i });
-    for (const btn of metButtons) {
-      fireEvent.click(btn);
-    }
-    fireEvent.click(screen.getByRole('button', { name: /Xác nhận điểm tự chấm/i }));
-    await waitFor(() => {
-      expect(screen.getByText(/Điểm quy đổi:\s*10\.00\s*\/\s*10/)).toBeInTheDocument();
-    });
-
+    // Complete remaining blocks via self-grading -> complete button unlocks only after ALL 5 blocks are graded
     const completeBtn = screen.getByRole('button', { name: /Hoàn thành bài/i });
+    expect(completeBtn).toBeDisabled();
+
+    for (let i = 0; i < Q5.blocks.length; i += 1) {
+      const block = Q5.blocks[i];
+      if (i > 0) {
+        const nextOpenBtns = screen.getAllByRole('button', { name: /Đã đọc xong · Mở box viết/i });
+        fireEvent.click(nextOpenBtns[0]);
+        const box = screen.getByLabelText(`Bài viết phần ${block.label}`);
+        await typeIntoTipTap(box, `Bài viết đầy đủ cho khối ${block.label}.`);
+      }
+
+      const selfBtns = screen.getAllByRole('button', { name: /^Tự chấm phần này$/i });
+      fireEvent.click(selfBtns[selfBtns.length - 1]);
+
+      const metButtons = screen.getAllByRole('button', { name: /^Đạt đủ/i });
+      for (const btn of metButtons) {
+        fireEvent.click(btn);
+      }
+      fireEvent.click(screen.getByRole('button', { name: /Xác nhận điểm tự chấm/i }));
+    }
+
+    await waitFor(() => {
+      expect(screen.getByText(/Tổng điểm tích lũy:\s*10\.00\s*\/\s*10\.00/)).toBeInTheDocument();
+      expect(completeBtn).not.toBeDisabled();
+    });
+
     fireEvent.click(completeBtn);
     fireEvent.click(completeBtn);
     expect(onComplete).toHaveBeenCalledTimes(1);

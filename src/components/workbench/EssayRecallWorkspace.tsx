@@ -4,12 +4,13 @@ import {
   BookOpen,
   CheckCircle2,
   Eye,
+  FileText,
   Lightbulb,
-  PencilLine,
   RotateCcw,
   Send,
   Sparkles,
 } from 'lucide-react';
+import { getCriteriaForBlock } from '../../domain/essay/rubric';
 import type {
   EssayBlock,
   EssayBlockRole,
@@ -21,12 +22,17 @@ import {
   requestEssayGrade,
 } from '../../platform/essay/gradeEssayClient';
 import {
+  createInitialBlockDraft,
+  type EssayBlockDraft,
   type EssayPracticeDraft,
+  type EssayReadingMode,
   readPracticeDraft,
   writePracticeDraft,
 } from '../../platform/essay/practiceDraft';
+import { RichText } from '../common/RichText';
 import { SplitStudyWorkspace } from '../layout/SplitStudyWorkspace';
 import { EssayRubricFeedback } from './EssayRubricFeedback';
+import { RichEssayEditor } from './RichEssayEditor';
 
 export interface EssayRecallWorkspaceProps {
   question: EssayQuestion;
@@ -93,7 +99,10 @@ function renderHighlightedSegments(
 
     for (const token of uniqueSorted) {
       const idx = reading.indexOf(token, cursor);
-      if (idx !== -1 && (bestIndex === -1 || idx < bestIndex || (idx === bestIndex && token.length > bestToken.length))) {
+      if (
+        idx !== -1 &&
+        (bestIndex === -1 || idx < bestIndex || (idx === bestIndex && token.length > bestToken.length))
+      ) {
         bestIndex = idx;
         bestToken = token;
       }
@@ -128,40 +137,86 @@ function renderHighlightedSegments(
   return nodes;
 }
 
+function getBlockDraft(draft: EssayPracticeDraft, blockId: string): EssayBlockDraft {
+  return draft.blocks[blockId] ?? createInitialBlockDraft();
+}
+
+function isBlockGradeValid(
+  blockDraft: EssayBlockDraft,
+  rubricVersion: string,
+): boolean {
+  return Boolean(
+    blockDraft.grade &&
+      blockDraft.grade.source !== 'blank' &&
+      blockDraft.grade.rubricVersion === rubricVersion &&
+      blockDraft.gradedRevision === blockDraft.revision &&
+      blockDraft.answerText.trim().length > 0,
+  );
+}
+
+function getBlockMaxUnits(question: EssayQuestion, blockId: string): number {
+  return getCriteriaForBlock(question, blockId).reduce((sum, c) => sum + c.metUnits, 0);
+}
+
+function formatPointsFromUnits(units: number): string {
+  return ((units / 1000) * 10).toFixed(2);
+}
+
 export const EssayRecallWorkspace: React.FC<EssayRecallWorkspaceProps> = ({
   question,
   isCompleted = false,
   onComplete,
 }) => {
-  const [draft, setDraft] = useState<EssayPracticeDraft>(() =>
-    readPracticeDraft(question.id),
-  );
-  const [mobileTab, setMobileTab] = useState<'story' | 'workbench'>(() =>
-    readPracticeDraft(question.id).phase === 'reading' ? 'story' : 'workbench',
-  );
+  const blockIds = useMemo(() => question.blocks.map((b) => b.id), [question.blocks]);
+
+  const [draftState, setDraftState] = useState<{
+    questionId: string;
+    draft: EssayPracticeDraft;
+  }>(() => ({
+    questionId: question.id,
+    draft: readPracticeDraft(question.id, blockIds),
+  }));
+
+  const [mobileTab, setMobileTab] = useState<'story' | 'workbench'>('story');
   const [activeBlockId, setActiveBlockId] = useState<string>(
     () => question.blocks[0]?.id ?? '',
   );
+  const [focusEditorBlockId, setFocusEditorBlockId] = useState<string | null>(null);
   const [peekBlockId, setPeekBlockId] = useState<string | null>(null);
-  const [reviewBlockId, setReviewBlockId] = useState<string | null>(null);
-  const [selfGradingOpen, setSelfGradingOpen] = useState<boolean>(false);
-  const [isGrading, setIsGrading] = useState<boolean>(false);
-  const [statusMessage, setStatusMessage] = useState<string>('');
-  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [selfOpenBlocks, setSelfOpenBlocks] = useState<Record<string, boolean>>({});
+  const [gradingBlockId, setGradingBlockId] = useState<string | null>(null);
+  const [blockStatus, setBlockStatus] = useState<Record<string, string>>({});
+  const [blockErrors, setBlockErrors] = useState<Record<string, string | null>>({});
   const [localCompleted, setLocalCompleted] = useState<boolean>(isCompleted);
 
-  const editorRef = useRef<HTMLTextAreaElement | null>(null);
   const peekBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const readingBlockRefs = useRef<Record<string, HTMLElement | null>>({});
   const peekTimerRef = useRef<number | null>(null);
-  const abortControllerRef = useRef<AbortController | null>(null);
-  const inFlightMetaRef = useRef<{ questionId: string; revision: number } | null>(null);
-  const latestDraftRef = useRef<{ questionId: string; revision: number }>({
-    questionId: question.id,
-    revision: draft.revision,
+  const abortControllersRef = useRef<Record<string, AbortController>>({});
+  const inFlightMetaRef = useRef<
+    Record<string, { questionId: string; revision: number }>
+  >({});
+
+  const draft = draftState.draft;
+  const latestDraftRef = useRef<{
+    questionId: string;
+    blocks: Record<string, EssayBlockDraft>;
+  }>({
+    questionId: draftState.questionId,
+    blocks: draft.blocks,
   });
-  latestDraftRef.current = { questionId: question.id, revision: draft.revision };
-  const shouldFocusEditorRef = useRef<boolean>(false);
+  latestDraftRef.current = {
+    questionId: draftState.questionId,
+    blocks: draft.blocks,
+  };
+
+  const abortAllRequests = () => {
+    for (const controller of Object.values(abortControllersRef.current)) {
+      controller.abort();
+    }
+    abortControllersRef.current = {};
+    inFlightMetaRef.current = {};
+  };
 
   const clearPeekTimer = () => {
     if (peekTimerRef.current !== null) {
@@ -174,107 +229,127 @@ export const EssayRecallWorkspace: React.FC<EssayRecallWorkspaceProps> = ({
     setLocalCompleted(isCompleted);
   }, [isCompleted, question.id]);
 
-  // Reset state cleanly when question changes
+  // Reset per-question state cleanly on question change
   useEffect(() => {
-    abortControllerRef.current?.abort();
-    abortControllerRef.current = null;
-    inFlightMetaRef.current = null;
+    abortAllRequests();
     clearPeekTimer();
 
-    const loaded = readPracticeDraft(question.id);
-    setDraft(loaded);
-    setMobileTab(loaded.phase === 'reading' ? 'story' : 'workbench');
+    const loaded = readPracticeDraft(question.id, blockIds);
+    setDraftState({ questionId: question.id, draft: loaded });
+    setMobileTab('story');
     setActiveBlockId(question.blocks[0]?.id ?? '');
+    setFocusEditorBlockId(null);
     setPeekBlockId(null);
-    setReviewBlockId(null);
-    setSelfGradingOpen(false);
-    setIsGrading(false);
-    setStatusMessage('');
-    setErrorBanner(null);
-  }, [question.id, question.blocks]);
+    setSelfOpenBlocks({});
+    setGradingBlockId(null);
+    setBlockStatus({});
+    setBlockErrors({});
+  }, [question.id, question.blocks, blockIds]);
 
-  // Cleanup timers and pending requests on unmount
+  // Persist current question draft only when state matches active question
+  useEffect(() => {
+    if (draftState.questionId === question.id) {
+      writePracticeDraft(question.id, draftState.draft);
+    }
+  }, [question.id, draftState]);
+
   useEffect(() => {
     return () => {
       clearPeekTimer();
-      abortControllerRef.current?.abort();
+      abortAllRequests();
     };
   }, []);
 
-  // Persist draft cleanly
-  useEffect(() => {
-    writePracticeDraft(question.id, draft);
-  }, [question.id, draft]);
+  const updateBlockDraft = (
+    blockId: string,
+    updater: (prevBlock: EssayBlockDraft) => EssayBlockDraft,
+  ) => {
+    setDraftState((prev) => {
+      if (prev.questionId !== question.id) return prev;
+      const currentBlock = getBlockDraft(prev.draft, blockId);
+      return {
+        questionId: prev.questionId,
+        draft: {
+          ...prev.draft,
+          blocks: {
+            ...prev.draft.blocks,
+            [blockId]: updater(currentBlock),
+          },
+        },
+      };
+    });
+  };
 
-  // Focus editor after entering writing phase
-  useEffect(() => {
-    if (draft.phase === 'writing' && shouldFocusEditorRef.current) {
-      shouldFocusEditorRef.current = false;
-      editorRef.current?.focus();
-    }
-  }, [draft.phase]);
+  const handleSetReadingMode = (mode: EssayReadingMode) => {
+    setDraftState((prev) => {
+      if (prev.questionId !== question.id) return prev;
+      return {
+        questionId: prev.questionId,
+        draft: {
+          ...prev.draft,
+          readingMode: mode,
+        },
+      };
+    });
+  };
 
-  const wordCount = useMemo(() => {
-    const trimmed = draft.answer.trim();
-    return trimmed ? trimmed.split(/\s+/).length : 0;
-  }, [draft.answer]);
-
-  const hasValidCurrentGrade = Boolean(
-    draft.answer.trim().length > 0 &&
-      draft.grade &&
-      draft.grade.source !== 'blank' &&
-      draft.grade.rubricVersion === question.rubricVersion &&
-      draft.gradedRevision === draft.revision,
-  );
-
-  const isGradeStale = Boolean(
-    draft.grade &&
-      (draft.grade.rubricVersion !== question.rubricVersion ||
-        draft.gradedRevision !== draft.revision),
-  );
-
-  const handleStartWriting = () => {
-    clearPeekTimer();
-    setPeekBlockId(null);
-    setReviewBlockId(null);
-    shouldFocusEditorRef.current = true;
-    setMobileTab('workbench');
-    setDraft((prev) => ({
-      ...prev,
-      phase: 'writing',
+  const handleOpenBlockEditor = (blockId: string) => {
+    setActiveBlockId(blockId);
+    setFocusEditorBlockId(blockId);
+    setPeekBlockId((current) => (current === blockId ? null : current));
+    updateBlockDraft(blockId, (prevBlock) => ({
+      ...prevBlock,
+      phase: prevBlock.grade ? 'feedback' : 'writing',
     }));
   };
 
-  const handleBackToReading = () => {
-    clearPeekTimer();
-    setPeekBlockId(null);
-    setReviewBlockId(null);
-    setMobileTab('story');
-    setDraft((prev) => ({
-      ...prev,
+  const handleReturnBlockToReading = (blockId: string) => {
+    abortControllersRef.current[blockId]?.abort();
+    delete abortControllersRef.current[blockId];
+    delete inFlightMetaRef.current[blockId];
+    if (gradingBlockId === blockId) {
+      setGradingBlockId(null);
+    }
+    if (peekBlockId === blockId) {
+      clearPeekTimer();
+      setPeekBlockId(null);
+    }
+    setFocusEditorBlockId((curr) => (curr === blockId ? null : curr));
+    setSelfOpenBlocks((prev) => ({ ...prev, [blockId]: false }));
+    setBlockErrors((prev) => ({ ...prev, [blockId]: null }));
+    setBlockStatus((prev) => ({ ...prev, [blockId]: '' }));
+    updateBlockDraft(blockId, (prevBlock) => ({
+      ...prevBlock,
       phase: 'reading',
     }));
   };
 
-  const handleAnswerChange = (nextAnswer: string) => {
-    abortControllerRef.current?.abort();
-    abortControllerRef.current = null;
-    inFlightMetaRef.current = null;
-    setIsGrading(false);
-    setErrorBanner(null);
-    setDraft((prev) => ({
-      ...prev,
-      answer: nextAnswer,
-      revision: prev.revision + 1,
+  const handleBlockAnswerChange = (
+    blockId: string,
+    nextHtml: string,
+    nextText: string,
+  ) => {
+    abortControllersRef.current[blockId]?.abort();
+    delete abortControllersRef.current[blockId];
+    delete inFlightMetaRef.current[blockId];
+    if (gradingBlockId === blockId) {
+      setGradingBlockId(null);
+    }
+    setBlockErrors((prev) => ({ ...prev, [blockId]: null }));
+    updateBlockDraft(blockId, (prevBlock) => ({
+      ...prevBlock,
+      answerHtml: nextHtml,
+      answerText: nextText,
+      revision: prevBlock.revision + 1,
     }));
   };
 
   const handleOpenPeek = (blockId: string) => {
     clearPeekTimer();
     setPeekBlockId(blockId);
-    setDraft((prev) => ({
-      ...prev,
-      peekCount: prev.peekCount + 1,
+    updateBlockDraft(blockId, (prevBlock) => ({
+      ...prevBlock,
+      peekCount: prevBlock.peekCount + 1,
     }));
     peekTimerRef.current = window.setTimeout(() => {
       setPeekBlockId(null);
@@ -289,176 +364,280 @@ export const EssayRecallWorkspace: React.FC<EssayRecallWorkspaceProps> = ({
     peekBtnRefs.current[blockId]?.focus();
   };
 
-  const handleGradeWithGroq = async () => {
-    const trimmed = draft.answer.trim();
+  const handleGradeBlockWithGroq = async (block: EssayBlock) => {
+    const blockDraft = getBlockDraft(draft, block.id);
+    const trimmed = blockDraft.answerText.trim();
     if (!trimmed) {
-      setStatusMessage('Bài viết đang trống. Hãy tự viết lại từ các từ khóa trước khi chấm.');
-      setErrorBanner('Bài viết đang trống nên chưa gửi tới Groq (0 điểm).');
+      setBlockStatus((prev) => ({
+        ...prev,
+        [block.id]: 'Phần viết đang trống. Hãy viết từ các từ khóa trước khi chấm.',
+      }));
+      setBlockErrors((prev) => ({
+        ...prev,
+        [block.id]: 'Phần viết đang trống nên chưa gửi tới Groq (0 điểm).',
+      }));
       return;
     }
 
-    abortControllerRef.current?.abort();
+    abortControllersRef.current[block.id]?.abort();
     const controller = new AbortController();
-    abortControllerRef.current = controller;
+    abortControllersRef.current[block.id] = controller;
 
     const snapshotQuestionId = question.id;
-    const snapshotRevision = draft.revision;
-    inFlightMetaRef.current = {
+    const snapshotRevision = blockDraft.revision;
+    inFlightMetaRef.current[block.id] = {
       questionId: snapshotQuestionId,
       revision: snapshotRevision,
     };
 
-    setIsGrading(true);
-    setErrorBanner(null);
-    setStatusMessage('Đang gửi bài viết tới Groq để chấm theo barem...');
+    setGradingBlockId(block.id);
+    setBlockErrors((prev) => ({ ...prev, [block.id]: null }));
+    setBlockStatus((prev) => ({
+      ...prev,
+      [block.id]: 'Đang gửi phần viết tới Groq để chấm theo barem...',
+    }));
 
     const response = await requestEssayGrade(
       {
         questionId: question.id,
+        blockId: block.id,
         rubricVersion: question.rubricVersion,
-        answer: draft.answer,
+        answer: blockDraft.answerText,
       },
       controller.signal,
     );
 
-    // Guard stale promise completion after question switch, edit, or abort
+    const meta = inFlightMetaRef.current[block.id];
+    const currentRevision =
+      latestDraftRef.current.blocks[block.id]?.revision ?? -1;
+
     if (
       controller.signal.aborted ||
-      !inFlightMetaRef.current ||
-      inFlightMetaRef.current.questionId !== snapshotQuestionId ||
-      inFlightMetaRef.current.revision !== snapshotRevision ||
+      !meta ||
+      meta.questionId !== snapshotQuestionId ||
+      meta.revision !== snapshotRevision ||
       latestDraftRef.current.questionId !== snapshotQuestionId ||
-      latestDraftRef.current.revision !== snapshotRevision
+      currentRevision !== snapshotRevision
     ) {
       return;
     }
 
-    setIsGrading(false);
+    setGradingBlockId((curr) => (curr === block.id ? null : curr));
 
     if (response.ok) {
-      clearPeekTimer();
-      setPeekBlockId(null);
-      setSelfGradingOpen(false);
-      setDraft((prev) => {
-        if (prev.revision !== snapshotRevision) return prev;
+      if (peekBlockId === block.id) {
+        clearPeekTimer();
+        setPeekBlockId(null);
+      }
+      setSelfOpenBlocks((prev) => ({ ...prev, [block.id]: false }));
+      updateBlockDraft(block.id, (prevBlock) => {
+        if (prevBlock.revision !== snapshotRevision) return prevBlock;
         return {
-          ...prev,
+          ...prevBlock,
           phase: 'feedback',
           grade: response.grade,
           gradedRevision: snapshotRevision,
         };
       });
-      const scaledScore = (response.grade.totalUnits / 100).toFixed(2);
-      setStatusMessage(`Đã chấm xong với Groq: đạt ${scaledScore} / 10.00 điểm.`);
+      const maxUnits = getBlockMaxUnits(question, block.id);
+      setBlockStatus((prev) => ({
+        ...prev,
+        [block.id]: `Đã chấm xong phần này với Groq: ${response.grade.totalUnits}/${maxUnits} đơn vị barem.`,
+      }));
     } else {
       const msg = describeEssayError(response.code, response.message);
-      setErrorBanner(msg);
-      setStatusMessage(msg);
-      setSelfGradingOpen(true);
+      setBlockErrors((prev) => ({ ...prev, [block.id]: msg }));
+      setBlockStatus((prev) => ({ ...prev, [block.id]: msg }));
     }
   };
 
-  const handleConfirmSelfGrade = (grade: EssayGrade) => {
-    clearPeekTimer();
-    setPeekBlockId(null);
-    setErrorBanner(null);
-    setSelfGradingOpen(false);
-    setDraft((prev) => ({
-      ...prev,
+  const handleConfirmBlockSelfGrade = (blockId: string, grade: EssayGrade) => {
+    setSelfOpenBlocks((prev) => ({ ...prev, [blockId]: false }));
+    setBlockErrors((prev) => ({ ...prev, [blockId]: null }));
+    const blockDraft = getBlockDraft(draft, blockId);
+    const maxUnits = getBlockMaxUnits(question, blockId);
+    updateBlockDraft(blockId, (prevBlock) => ({
+      ...prevBlock,
       phase: 'feedback',
       grade,
-      gradedRevision: prev.revision,
+      gradedRevision: prevBlock.revision,
     }));
-    setStatusMessage(
-      `Đã xác nhận tự chấm barem: ${(grade.totalUnits / 100).toFixed(2)} / 10.00 điểm.`,
-    );
+    setBlockStatus((prev) => ({
+      ...prev,
+      [blockId]:
+        blockDraft.answerText.trim().length === 0
+          ? 'Đã lưu bảng tự chấm (cần viết bài đầy đủ trước khi chốt hoàn thành câu).'
+          : `Đã lưu điểm tự chấm: ${grade.totalUnits}/${maxUnits} đơn vị barem.`,
+    }));
   };
 
-  const handleEditAgain = () => {
-    clearPeekTimer();
-    setPeekBlockId(null);
-    setReviewBlockId(null);
-    shouldFocusEditorRef.current = true;
-    setMobileTab('workbench');
-    setDraft((prev) => ({
-      ...prev,
-      phase: 'writing',
-    }));
-  };
+  const blockSummaries = useMemo(
+    () =>
+      question.blocks.map((block) => {
+        const bd = getBlockDraft(draft, block.id);
+        const maxUnits = getBlockMaxUnits(question, block.id);
+        const validGrade = isBlockGradeValid(bd, question.rubricVersion);
+        const earnedUnits = validGrade && bd.grade ? bd.grade.totalUnits : 0;
+        const hasAnyGrade = Boolean(bd.grade);
+        const isStale = Boolean(
+          bd.grade &&
+            (bd.gradedRevision !== bd.revision ||
+              bd.grade.rubricVersion !== question.rubricVersion),
+        );
+        return {
+          block,
+          bd,
+          maxUnits,
+          validGrade,
+          earnedUnits,
+          hasAnyGrade,
+          isStale,
+        };
+      }),
+    [question, draft],
+  );
+
+  const validGradedCount = blockSummaries.filter((s) => s.validGrade).length;
+  const cumulativeUnits = blockSummaries.reduce((sum, s) => sum + s.earnedUnits, 0);
+  const allBlocksCompleted =
+    blockSummaries.length > 0 && validGradedCount === blockSummaries.length;
 
   const handleMarkLessonComplete = () => {
-    if (!onComplete || !hasValidCurrentGrade || localCompleted) return;
+    if (!onComplete || !allBlocksCompleted || localCompleted) return;
     setLocalCompleted(true);
     onComplete();
   };
 
-  const selectSchematicBlock = (blockId: string) => {
+  const focusBlockFromSchematic = (blockId: string) => {
     setActiveBlockId(blockId);
     setMobileTab('story');
     const el = readingBlockRefs.current[blockId];
     if (el && typeof el.scrollIntoView === 'function') {
-      el.scrollIntoView({ behavior: 'auto', block: 'nearest' });
+      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
   };
 
-  const reviewBlock: EssayBlock | undefined = reviewBlockId
-    ? question.blocks.find((b) => b.id === reviewBlockId)
-    : undefined;
-
-  const storyPane =
-    draft.phase === 'reading' ? (
-      <div className="space-y-4">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border"
-              style={{
-                backgroundColor: 'var(--accent-soft)',
-                borderColor: 'var(--accent-border)',
-                color: 'var(--accent-primary)',
-              }}
+  const storyPane = (
+    <div className="space-y-4">
+      {/* Header & Reading View Mode Toggle */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <div
+              className="text-xs font-bold uppercase tracking-wider"
+              style={{ color: 'var(--accent-primary)' }}
             >
-              Câu {question.sourceNumber} · Đọc & Nhớ hình ảnh
-            </span>
-            <span
-              className="text-xs font-medium"
-              style={{ color: 'var(--text-muted)' }}
-            >
-              {question.rubricLabel}
-            </span>
+              Câu {question.sourceNumber} · Đọc &amp; Viết từng phần nhỏ
+            </div>
+            <h2 className="text-base sm:text-lg font-bold leading-snug mt-0.5">
+              {question.prompt}
+            </h2>
           </div>
 
-          <h2 className="text-base sm:text-lg font-bold leading-snug">
-            {question.prompt}
-          </h2>
-
-          <p className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-            {question.sourceNote}
-          </p>
+          <span
+            className="text-[11px] font-semibold px-2.5 py-1 rounded-full border shrink-0 tabular-nums"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-secondary)',
+            }}
+          >
+            {validGradedCount}/{question.blocks.length} phần đạt
+          </span>
         </div>
 
-        <div className="space-y-3.5">
-          {question.blocks.map((block) => {
-            const theme = ROLE_THEME[block.role];
-            const isActive = activeBlockId === block.id;
-            return (
-              <article
-                key={block.id}
-                ref={(el) => {
-                  readingBlockRefs.current[block.id] = el;
-                }}
-                data-testid={`essay-reading-block-${block.id}`}
-                data-block-id={block.id}
-                className="rounded-2xl border p-4 space-y-2.5 transition-colors motion-reduce:transition-none"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: isActive ? theme.accentHex : 'var(--border-subtle)',
-                  borderLeftWidth: '4px',
-                  borderLeftColor: theme.accentHex,
-                }}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold leading-snug">{block.label}</h3>
+        {/* 2-mode reading switcher */}
+        <div
+          role="group"
+          aria-label="Chế độ xem tài liệu"
+          className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl border"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-subtle)',
+          }}
+        >
+          <button
+            type="button"
+            aria-pressed={draft.readingMode === 'full'}
+            onClick={() => handleSetReadingMode('full')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors"
+            style={{
+              backgroundColor:
+                draft.readingMode === 'full' ? 'var(--accent-primary)' : 'transparent',
+              color:
+                draft.readingMode === 'full' ? '#FFFFFF' : 'var(--text-secondary)',
+            }}
+          >
+            <FileText className="w-3.5 h-3.5" />
+            <span>Bản gốc đầy đủ (LaTeX)</span>
+          </button>
+
+          <button
+            type="button"
+            aria-pressed={draft.readingMode === 'summary'}
+            onClick={() => handleSetReadingMode('summary')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors"
+            style={{
+              backgroundColor:
+                draft.readingMode === 'summary' ? 'var(--accent-primary)' : 'transparent',
+              color:
+                draft.readingMode === 'summary' ? '#FFFFFF' : 'var(--text-secondary)',
+            }}
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>Tóm tắt nhớ ảnh</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Per-block Reading OR Popped-out Writing Box */}
+      <div className="space-y-4">
+        {blockSummaries.map(({ block, bd, maxUnits, validGrade, earnedUnits, isStale }) => {
+          const theme = ROLE_THEME[block.role];
+          const isActive = activeBlockId === block.id;
+          const isReading = bd.phase === 'reading';
+          const isPeeking = peekBlockId === block.id;
+          const isGradingThis = gradingBlockId === block.id;
+          const selfOpen = Boolean(selfOpenBlocks[block.id]);
+          const errorMsg = blockErrors[block.id];
+          const statusMsg = blockStatus[block.id] ?? '';
+          const wordCount = bd.answerText.trim()
+            ? bd.answerText.trim().split(/\s+/).length
+            : 0;
+
+          return (
+            <article
+              key={block.id}
+              ref={(el) => {
+                readingBlockRefs.current[block.id] = el;
+              }}
+              data-block-id={block.id}
+              className="rounded-2xl border p-4 space-y-3 transition-colors motion-reduce:transition-none"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderTopColor: isActive ? theme.accentHex : 'var(--border-subtle)',
+                borderRightColor: isActive ? theme.accentHex : 'var(--border-subtle)',
+                borderBottomColor: isActive ? theme.accentHex : 'var(--border-subtle)',
+                borderLeftWidth: '4px',
+                borderLeftColor: theme.accentHex,
+              }}
+            >
+              {/* Block header */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-bold leading-snug">{block.label}</h3>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {validGrade && (
+                    <span
+                      className="text-[11px] font-bold px-2 py-0.5 rounded-full border tabular-nums"
+                      style={{
+                        backgroundColor: 'var(--success-bg)',
+                        borderColor: 'var(--success-border)',
+                        color: 'var(--success-text)',
+                      }}
+                    >
+                      {formatPointsFromUnits(earnedUnits)}/{formatPointsFromUnits(maxUnits)}đ
+                    </span>
+                  )}
                   <span
                     className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full border"
                     style={{
@@ -470,496 +649,498 @@ export const EssayRecallWorkspace: React.FC<EssayRecallWorkspaceProps> = ({
                     {theme.label}
                   </span>
                 </div>
+              </div>
 
-                <p className="text-sm leading-relaxed" style={{ color: 'var(--text-primary)' }}>
-                  {renderHighlightedSegments(block.reading, block.highlights, theme.accentHex)}
-                </p>
-
+              {isReading ? (
                 <div
-                  className="rounded-xl p-2.5 border text-xs flex items-start gap-2"
-                  style={{
-                    backgroundColor: 'var(--coach-bg)',
-                    borderColor: 'var(--coach-border)',
-                    color: 'var(--coach-text)',
-                  }}
+                  data-testid={`essay-reading-block-${block.id}`}
+                  data-block-id={block.id}
+                  className="space-y-3"
                 >
-                  <Lightbulb className="w-4 h-4 mt-0.5 shrink-0" />
-                  <span>{block.mnemonic}</span>
-                </div>
-              </article>
-            );
-          })}
-        </div>
+                  {draft.readingMode === 'full' ? (
+                    <div
+                      data-testid={`essay-full-reading-${block.id}`}
+                      className="text-sm leading-relaxed space-y-2"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      <RichText content={block.fullReading ?? block.reading} />
+                    </div>
+                  ) : (
+                    <div
+                      data-testid={`essay-summary-reading-${block.id}`}
+                      className="space-y-2.5"
+                    >
+                      <p
+                        className="text-sm leading-relaxed"
+                        style={{ color: 'var(--text-primary)' }}
+                      >
+                        {renderHighlightedSegments(
+                          block.reading,
+                          block.highlights,
+                          theme.accentHex,
+                        )}
+                      </p>
 
-        <div className="pt-2">
-          <button
-            type="button"
-            onClick={handleStartWriting}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-bold cursor-pointer"
-            style={{ backgroundColor: 'var(--accent-primary)', color: '#FFFFFF' }}
-          >
-            <span>Đã đọc, bắt đầu viết</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        </div>
+                      <div
+                        className="rounded-xl p-2.5 border text-xs flex items-start gap-2"
+                        style={{
+                          backgroundColor: 'var(--coach-bg)',
+                          borderColor: 'var(--coach-border)',
+                          color: 'var(--coach-text)',
+                        }}
+                      >
+                        <Lightbulb className="w-4 h-4 mt-0.5 shrink-0" />
+                        <span>{block.mnemonic}</span>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenBlockEditor(block.id)}
+                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold cursor-pointer"
+                      style={{
+                        backgroundColor: 'var(--accent-primary)',
+                        color: '#FFFFFF',
+                      }}
+                    >
+                      <span>Đã đọc xong · Mở box viết</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  data-testid={`essay-keyword-block-${block.id}`}
+                  data-block-id={block.id}
+                  className="space-y-3"
+                >
+                  {/* Keyword header controls */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="text-xs font-bold uppercase tracking-wider"
+                        style={{ color: theme.accentHex }}
+                      >
+                        Từ khóa neo của phần này
+                      </span>
+                      <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                        Xem nhanh: <strong className="tabular-nums">{bd.peekCount}</strong>
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        ref={(el) => {
+                          peekBtnRefs.current[block.id] = el;
+                        }}
+                        type="button"
+                        onClick={() =>
+                          isPeeking ? handleClosePeek(block.id) : handleOpenPeek(block.id)
+                        }
+                        aria-label={`Xem lại 3 giây (${block.label})`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border cursor-pointer"
+                        style={{
+                          backgroundColor: isPeeking ? 'var(--coach-bg)' : 'var(--bg-canvas)',
+                          borderColor: isPeeking
+                            ? 'var(--coach-border)'
+                            : 'var(--border-subtle)',
+                          color: isPeeking ? 'var(--coach-text)' : 'var(--text-secondary)',
+                        }}
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>{isPeeking ? 'Đóng xem nhanh' : 'Xem lại 3 giây'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleReturnBlockToReading(block.id)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border cursor-pointer"
+                        style={{
+                          backgroundColor: 'var(--bg-canvas)',
+                          borderColor: 'var(--border-subtle)',
+                          color: 'var(--text-secondary)',
+                        }}
+                      >
+                        <BookOpen className="w-3.5 h-3.5" />
+                        <span>Mở lại bản đọc</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Keywords list */}
+                  <ul className="flex flex-wrap gap-1.5">
+                    {block.keywords.map((kw) => (
+                      <li
+                        key={kw}
+                        className="text-xs px-2.5 py-1 rounded-lg border font-medium"
+                        style={{
+                          backgroundColor: 'var(--bg-canvas)',
+                          borderColor: 'var(--border-subtle)',
+                          color: 'var(--text-primary)',
+                        }}
+                      >
+                        {kw}
+                      </li>
+                    ))}
+                  </ul>
+
+                  {/* 3-second transient peek */}
+                  {isPeeking && (
+                    <div
+                      className="rounded-xl p-3 border space-y-1.5 text-xs"
+                      style={{
+                        backgroundColor: 'var(--coach-bg)',
+                        borderColor: 'var(--coach-border)',
+                        color: 'var(--coach-text)',
+                      }}
+                    >
+                      <div className="font-bold">Xem nhanh (tự ẩn sau 3 giây):</div>
+                      <div style={{ color: 'var(--text-primary)' }}>
+                        {draft.readingMode === 'full' && block.fullReading ? (
+                          <RichText content={block.fullReading} />
+                        ) : (
+                          <p>{block.reading}</p>
+                        )}
+                      </div>
+                      <p className="italic">{block.mnemonic}</p>
+                    </div>
+                  )}
+
+                  {/* Popped-out per-block RichEssayEditor */}
+                  <div
+                    data-testid={`essay-editor-block-${block.id}`}
+                    className="rounded-xl border p-3 space-y-2.5"
+                    style={{
+                      backgroundColor: 'var(--bg-canvas)',
+                      borderColor: 'var(--border-subtle)',
+                    }}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span
+                        className="font-semibold"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        Nội dung phần này sẽ gửi tới Groq khi bạn bấm Chấm phần này.
+                      </span>
+                      <span
+                        className="font-mono tabular-nums"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        {wordCount} từ · {bd.answerText.length} ký tự
+                      </span>
+                    </div>
+
+                    <RichEssayEditor
+                      ariaLabel={`Bài viết phần ${block.label}`}
+                      valueHtml={bd.answerHtml}
+                      onChange={({ html, text }) =>
+                        handleBlockAnswerChange(block.id, html, text)
+                      }
+                      autoFocus={focusEditorBlockId === block.id}
+                      minHeightClassName="min-h-[140px]"
+                      placeholder="Từ các từ khóa neo phía trên, viết lại đầy đủ luận điểm của phần này bằng văn phong học thuật của bạn..."
+                    />
+
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className="text-xs min-h-4"
+                      style={{
+                        color: errorMsg ? 'var(--coach-text)' : 'var(--text-secondary)',
+                      }}
+                    >
+                      {statusMsg}
+                    </div>
+
+                    {errorMsg && (
+                      <div
+                        className="rounded-xl p-2.5 border text-xs flex flex-wrap items-center justify-between gap-2"
+                        style={{
+                          backgroundColor: 'var(--coach-bg)',
+                          borderColor: 'var(--coach-border)',
+                          color: 'var(--coach-text)',
+                        }}
+                      >
+                        <span className="flex-1 min-w-0">{errorMsg}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleGradeBlockWithGroq(block)}
+                          disabled={isGradingThis}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer"
+                          style={{
+                            backgroundColor: 'var(--bg-surface)',
+                            borderColor: 'var(--coach-border)',
+                            color: 'var(--text-primary)',
+                          }}
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>Thử lại</span>
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleGradeBlockWithGroq(block)}
+                        disabled={isGradingThis}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-60"
+                        style={{
+                          backgroundColor: 'var(--accent-primary)',
+                          color: '#FFFFFF',
+                        }}
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        <span>
+                          {isGradingThis ? 'Đang chấm...' : 'Chấm phần này với Groq'}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelfOpenBlocks((prev) => ({
+                            ...prev,
+                            [block.id]: !prev[block.id],
+                          }))
+                        }
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border cursor-pointer"
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: 'var(--border-subtle)',
+                          color: 'var(--text-primary)',
+                        }}
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>Tự chấm phần này</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {(bd.phase === 'feedback' || selfOpen || Boolean(bd.grade)) && (
+                    <EssayRubricFeedback
+                      question={question}
+                      blockId={block.id}
+                      grade={bd.grade}
+                      isStale={isStale}
+                      forceSelfMode={selfOpen}
+                      onConfirmSelfGrade={(grade) =>
+                        handleConfirmBlockSelfGrade(block.id, grade)
+                      }
+                      onReviewBlock={() => handleOpenPeek(block.id)}
+                    />
+                  )}
+                </div>
+              )}
+            </article>
+          );
+        })}
       </div>
-    ) : (
-      <div className="space-y-4">
+    </div>
+  );
+
+  const workbenchPane = (
+    <div className="space-y-4">
+      {/* Cumulative Progress & Completion Card */}
+      <div
+        className="rounded-2xl border p-4 space-y-3"
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-subtle)',
+        }}
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div
               className="text-xs font-bold uppercase tracking-wider"
               style={{ color: 'var(--accent-primary)' }}
             >
-              Câu {question.sourceNumber} · Khung từ khóa theo ý
+              Tiến độ từng phần · Tổng hợp câu
             </div>
-            <h2 className="text-sm sm:text-base font-bold leading-snug mt-0.5">
-              {question.prompt}
-            </h2>
+            <div className="text-lg font-bold tabular-nums mt-0.5">
+              Tổng điểm tích lũy: {formatPointsFromUnits(cumulativeUnits)} / 10.00
+              <span
+                className="ml-2 text-xs font-normal"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                ({cumulativeUnits}/1000 đơn vị)
+              </span>
+            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleBackToReading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer"
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-subtle)',
-              color: 'var(--text-primary)',
-            }}
+          {onComplete && (
+            <button
+              type="button"
+              disabled={!allBlocksCompleted || localCompleted}
+              onClick={handleMarkLessonComplete}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              style={{
+                backgroundColor: localCompleted
+                  ? 'var(--success-bg)'
+                  : 'var(--accent-primary)',
+                borderColor: localCompleted
+                  ? 'var(--success-border)'
+                  : 'var(--accent-primary)',
+                color: localCompleted ? 'var(--success-text)' : '#FFFFFF',
+              }}
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              <span>{localCompleted ? 'Đã hoàn thành bài' : 'Hoàn thành bài'}</span>
+            </button>
+          )}
+        </div>
+
+        <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+          Học đến khối ý nào, bấm <strong>Đã đọc xong · Mở box viết</strong> ngay bên dưới khối đó để soạn thảo và chấm điểm trực tiếp phần nhỏ vừa đọc.
+        </p>
+      </div>
+
+      {/* SVG Image Memory Map & Interactive Block Navigator */}
+      <div
+        className="rounded-2xl border p-4 space-y-3"
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-subtle)',
+        }}
+      >
+        <div>
+          <div
+            className="text-xs font-bold uppercase tracking-wider"
+            style={{ color: 'var(--accent-primary)' }}
           >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>Mở lại bản đọc</span>
-          </button>
+            Bản đồ trí nhớ hình ảnh (Image Memory)
+          </div>
+          <h3 className="text-sm sm:text-base font-bold">
+            Sơ đồ {question.blocks.length} khối ý · Bấm nút để nhảy tới từng phần
+          </h3>
         </div>
 
-        <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-          Số lần xem nhanh trong lượt: <strong className="tabular-nums">{draft.peekCount}</strong>
-        </div>
+        <svg
+          role="img"
+          aria-label={`Sơ đồ cấu trúc ý Câu ${question.sourceNumber}`}
+          viewBox={`0 0 720 ${Math.max(180, question.blocks.length * 64 + 32)}`}
+          className="w-full h-auto rounded-xl border"
+          style={{
+            backgroundColor: 'var(--bg-canvas)',
+            borderColor: 'var(--border-subtle)',
+          }}
+        >
+          <rect
+            x="16"
+            y="20"
+            width="168"
+            height="48"
+            rx="12"
+            fill="var(--accent-primary)"
+          />
+          <text
+            x="100"
+            y="49"
+            textAnchor="middle"
+            fill="#FFFFFF"
+            fontSize="13"
+            fontWeight="700"
+          >
+            Câu {question.sourceNumber} · {question.blocks.length} khối ý
+          </text>
 
-        <div className="space-y-3">
-          {question.blocks.map((block) => {
+          {question.blocks.map((block, index) => {
             const theme = ROLE_THEME[block.role];
-            const isPeeking = peekBlockId === block.id;
-
+            const y = 24 + index * 60;
+            const x = block.parentId ? 248 : 216;
+            const boxWidth = 700 - x;
+            const maxChars = block.parentId ? 44 : 48;
             return (
-              <div
+              <g key={block.id}>
+                <path
+                  d={`M 184 44 C 200 44, 200 ${y + 22}, ${x} ${y + 22}`}
+                  fill="none"
+                  stroke={theme.accentHex}
+                  strokeWidth="2"
+                  strokeOpacity="0.6"
+                />
+                <rect
+                  x={x}
+                  y={y}
+                  width={boxWidth}
+                  height="44"
+                  rx="10"
+                  fill="var(--bg-surface)"
+                  stroke={theme.accentHex}
+                  strokeWidth="2"
+                />
+                <text
+                  x={x + 14}
+                  y={y + 27}
+                  fill="var(--text-primary)"
+                  fontSize="12.5"
+                  fontWeight="600"
+                >
+                  {block.label.length > maxChars
+                    ? `${block.label.slice(0, maxChars - 1)}…`
+                    : block.label}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+
+        <div className="space-y-2">
+          {blockSummaries.map(({ block, bd, maxUnits, validGrade, earnedUnits }) => {
+            const theme = ROLE_THEME[block.role];
+            const isActive = activeBlockId === block.id;
+            const statusText = validGrade
+              ? `Đã chấm · ${formatPointsFromUnits(earnedUnits)}/${formatPointsFromUnits(maxUnits)}đ`
+              : bd.phase === 'reading'
+                ? 'Chưa mở viết'
+                : 'Đang viết';
+            return (
+              <button
                 key={block.id}
-                data-testid={`essay-keyword-block-${block.id}`}
+                type="button"
+                data-testid={`essay-schematic-node-${block.id}`}
                 data-block-id={block.id}
-                className="rounded-2xl border p-3.5 space-y-2.5"
+                onClick={() => focusBlockFromSchematic(block.id)}
+                className="w-full text-left rounded-xl border p-3 flex items-center justify-between gap-2 cursor-pointer transition-colors"
                 style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-subtle)',
+                  backgroundColor: isActive ? 'var(--accent-soft)' : 'var(--bg-canvas)',
+                  borderTopColor: isActive ? theme.accentHex : 'var(--border-subtle)',
+                  borderRightColor: isActive ? theme.accentHex : 'var(--border-subtle)',
+                  borderBottomColor: isActive ? theme.accentHex : 'var(--border-subtle)',
                   borderLeftWidth: '4px',
                   borderLeftColor: theme.accentHex,
                 }}
               >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="space-y-1 flex-1 min-w-0">
-                    <div className="text-xs sm:text-sm font-bold">{block.label}</div>
-                    <span
-                      className="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full border"
-                      style={{
-                        backgroundColor: theme.badgeBg,
-                        borderColor: theme.badgeBorder,
-                        color: theme.badgeText,
-                      }}
-                    >
-                      {theme.label}
-                    </span>
-                  </div>
-
-                  <button
-                    ref={(el) => {
-                      peekBtnRefs.current[block.id] = el;
-                    }}
-                    type="button"
-                    onClick={() => (isPeeking ? handleClosePeek(block.id) : handleOpenPeek(block.id))}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border cursor-pointer shrink-0"
-                    style={{
-                      backgroundColor: isPeeking ? 'var(--coach-bg)' : 'var(--bg-subtle)',
-                      borderColor: isPeeking ? 'var(--coach-border)' : 'var(--border-subtle)',
-                      color: isPeeking ? 'var(--coach-text)' : 'var(--text-primary)',
-                    }}
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    <span>{isPeeking ? 'Đóng xem nhanh' : 'Xem lại 3 giây'}</span>
-                  </button>
-                </div>
-
-                <ul className="flex flex-wrap gap-1.5" aria-label={`Từ khóa ${block.label}`}>
-                  {block.keywords.map((kw) => (
-                    <li
-                      key={kw}
-                      className="px-2.5 py-1 rounded-lg text-xs font-medium border"
-                      style={{
-                        backgroundColor: 'var(--bg-canvas)',
-                        borderColor: 'var(--border-subtle)',
-                        color: 'var(--text-primary)',
-                      }}
-                    >
-                      {kw}
-                    </li>
-                  ))}
-                </ul>
-
-                {isPeeking && (
-                  <div
-                    className="rounded-xl p-3 border space-y-1.5 text-xs"
-                    style={{
-                      backgroundColor: 'var(--coach-bg)',
-                      borderColor: 'var(--coach-border)',
-                      color: 'var(--coach-text)',
-                    }}
-                  >
-                    <div className="font-bold">Xem nhanh (tự ẩn sau 3 giây):</div>
-                    <p style={{ color: 'var(--text-primary)' }}>{block.reading}</p>
-                    <p className="italic">{block.mnemonic}</p>
-                  </div>
-                )}
-              </div>
+                <span className="text-xs sm:text-sm font-semibold min-w-0 flex-1">
+                  {block.label}
+                </span>
+                <span
+                  className="text-[11px] font-semibold px-2 py-0.5 rounded-full border shrink-0 tabular-nums"
+                  style={{
+                    backgroundColor: validGrade ? 'var(--success-bg)' : theme.badgeBg,
+                    borderColor: validGrade ? 'var(--success-border)' : theme.badgeBorder,
+                    color: validGrade ? 'var(--success-text)' : theme.badgeText,
+                  }}
+                >
+                  {statusText}
+                </span>
+              </button>
             );
           })}
         </div>
       </div>
-    );
-
-  const workbenchPane =
-    draft.phase === 'reading' ? (
-      <div className="space-y-4">
-        <div
-          className="rounded-2xl border p-4 space-y-3"
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-subtle)',
-          }}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div
-                className="text-xs font-bold uppercase tracking-wider"
-                style={{ color: 'var(--accent-primary)' }}
-              >
-                Bản đồ trí nhớ hình ảnh (Image Memory)
-              </div>
-              <h3 className="text-sm sm:text-base font-bold">
-                Chụp bố cục {question.blocks.length} khối ý trước khi ẩn văn bản
-              </h3>
-            </div>
-            <button
-              type="button"
-              onClick={handleStartWriting}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer"
-              style={{ backgroundColor: 'var(--accent-primary)', color: '#FFFFFF' }}
-            >
-              <span>Đã đọc, bắt đầu viết</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          <svg
-            role="img"
-            aria-label={`Sơ đồ cấu trúc ý Câu ${question.sourceNumber}`}
-            viewBox={`0 0 720 ${Math.max(180, question.blocks.length * 64 + 32)}`}
-            className="w-full h-auto rounded-xl border"
-            style={{
-              backgroundColor: 'var(--bg-canvas)',
-              borderColor: 'var(--border-subtle)',
-            }}
-          >
-            <rect
-              x="16"
-              y="20"
-              width="168"
-              height="48"
-              rx="12"
-              fill="var(--accent-primary)"
-            />
-            <text
-              x="100"
-              y="49"
-              textAnchor="middle"
-              fill="#FFFFFF"
-              fontSize="13"
-              fontWeight="700"
-            >
-              Câu {question.sourceNumber} · {question.blocks.length} khối ý
-            </text>
-
-            {question.blocks.map((block, index) => {
-              const theme = ROLE_THEME[block.role];
-              const y = 24 + index * 60;
-              const x = block.parentId ? 248 : 216;
-              const boxWidth = 700 - x;
-              const maxChars = block.parentId ? 44 : 48;
-              return (
-                <g key={block.id}>
-                  <path
-                    d={`M 184 44 C 200 44, 200 ${y + 22}, ${x} ${y + 22}`}
-                    fill="none"
-                    stroke={theme.accentHex}
-                    strokeWidth="2.5"
-                  />
-                  <rect
-                    x={x}
-                    y={y}
-                    width={boxWidth}
-                    height="44"
-                    rx="10"
-                    fill="var(--bg-surface)"
-                    stroke={theme.accentHex}
-                    strokeWidth="2"
-                  />
-                  <text
-                    x={x + 12}
-                    y={y + 26}
-                    fill="var(--text-primary)"
-                    fontSize="11.5"
-                    fontWeight="600"
-                  >
-                    {block.label.slice(0, maxChars)}
-                    {block.label.length > maxChars ? '…' : ''}
-                  </text>
-                </g>
-              );
-            })}
-          </svg>
-
-          <div className="space-y-1.5" role="list" aria-label="Danh sách nút sơ đồ tương tác">
-            {question.blocks.map((block) => {
-              const theme = ROLE_THEME[block.role];
-              const isActive = activeBlockId === block.id;
-              return (
-                <button
-                  key={block.id}
-                  type="button"
-                  data-testid={`essay-schematic-node-${block.id}`}
-                  data-block-id={block.id}
-                  onClick={() => selectSchematicBlock(block.id)}
-                  className="w-full text-left rounded-xl border px-3 py-2 flex items-center justify-between gap-2 text-xs font-semibold cursor-pointer"
-                  style={{
-                    backgroundColor: isActive ? 'var(--accent-soft)' : 'var(--bg-canvas)',
-                    borderColor: isActive ? theme.accentHex : 'var(--border-subtle)',
-                    color: 'var(--text-primary)',
-                  }}
-                >
-                  <span className="truncate">{block.label}</span>
-                  <span
-                    className="text-[11px] shrink-0 px-2 py-0.5 rounded-full border"
-                    style={{
-                      backgroundColor: theme.badgeBg,
-                      borderColor: theme.badgeBorder,
-                      color: theme.badgeText,
-                    }}
-                  >
-                    {theme.label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-    ) : (
-      <div className="space-y-4">
-        <div
-          className="rounded-2xl border p-4 space-y-3"
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-subtle)',
-          }}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div
-                className="text-xs font-bold uppercase tracking-wider"
-                style={{ color: 'var(--accent-primary)' }}
-              >
-                {draft.phase === 'feedback' ? 'Pha Phản hồi & Vá lỗ hổng' : 'Pha Viết lại từ Keyword'}
-              </div>
-              <h3 className="text-sm font-bold">
-                Trình bày đầy đủ ý theo văn phong của bạn (không cần học vẹt từng chữ)
-              </h3>
-            </div>
-            <span className="font-mono text-xs tabular-nums" style={{ color: 'var(--text-muted)' }}>
-              {wordCount} từ · {draft.answer.length} ký tự
-            </span>
-          </div>
-
-          <p
-            className="rounded-xl px-3 py-2 border text-xs"
-            style={{
-              backgroundColor: 'var(--bg-subtle)',
-              borderColor: 'var(--border-subtle)',
-              color: 'var(--text-secondary)',
-            }}
-          >
-            Bài viết và tiêu chí chấm sẽ được gửi tới Groq khi bạn bấm Chấm bằng Groq.
-          </p>
-
-          <textarea
-            ref={editorRef}
-            aria-label="Bài viết tự luận của bạn"
-            rows={10}
-            value={draft.answer}
-            onChange={(e) => handleAnswerChange(e.target.value)}
-            placeholder="Dựa vào khung từ khóa bên trái, hãy triển khai thành bài viết tự luận mạch lạc theo từng ý..."
-            className="w-full rounded-xl p-3.5 text-sm leading-relaxed border resize-y"
-            style={{
-              backgroundColor: 'var(--bg-canvas)',
-              borderColor: 'var(--border-subtle)',
-              color: 'var(--text-primary)',
-            }}
-          />
-
-          <div
-            role="status"
-            aria-live="polite"
-            className="text-xs min-h-4"
-            style={{ color: errorBanner ? 'var(--coach-text)' : 'var(--text-secondary)' }}
-          >
-            {statusMessage}
-          </div>
-
-          {errorBanner && (
-            <div
-              className="rounded-xl p-3 border text-xs flex flex-wrap items-center justify-between gap-2"
-              style={{
-                backgroundColor: 'var(--coach-bg)',
-                borderColor: 'var(--coach-border)',
-                color: 'var(--coach-text)',
-              }}
-            >
-              <span className="flex-1 min-w-0">{errorBanner}</span>
-              <button
-                type="button"
-                onClick={handleGradeWithGroq}
-                disabled={isGrading}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--coach-border)',
-                  color: 'var(--text-primary)',
-                }}
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Thử lại</span>
-              </button>
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleGradeWithGroq}
-              disabled={isGrading}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-60"
-              style={{ backgroundColor: 'var(--accent-primary)', color: '#FFFFFF' }}
-            >
-              <Send className="w-3.5 h-3.5" />
-              <span>{isGrading ? 'Đang chấm bằng Groq...' : 'Chấm bằng Groq'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSelfGradingOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border cursor-pointer"
-              style={{
-                backgroundColor: 'var(--bg-subtle)',
-                borderColor: 'var(--border-subtle)',
-                color: 'var(--text-primary)',
-              }}
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Tự chấm</span>
-            </button>
-
-            {draft.phase === 'feedback' && (
-              <button
-                type="button"
-                onClick={handleEditAgain}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border cursor-pointer"
-                style={{
-                  backgroundColor: 'var(--bg-subtle)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--text-primary)',
-                }}
-              >
-                <PencilLine className="w-3.5 h-3.5" />
-                <span>Sửa bài</span>
-              </button>
-            )}
-
-            {onComplete && (
-              <button
-                type="button"
-                disabled={!hasValidCurrentGrade || localCompleted}
-                onClick={handleMarkLessonComplete}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ml-auto"
-                style={{
-                  backgroundColor: localCompleted ? 'var(--success-bg)' : 'var(--bg-surface)',
-                  borderColor: localCompleted ? 'var(--success-border)' : 'var(--accent-border)',
-                  color: localCompleted ? 'var(--success-text)' : 'var(--accent-primary)',
-                }}
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                <span>{localCompleted ? 'Đã hoàn thành bài' : 'Hoàn thành bài'}</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {reviewBlock && (
-          <div
-            className="rounded-2xl border p-4 space-y-2"
-            style={{
-              backgroundColor: 'var(--coach-bg)',
-              borderColor: 'var(--coach-border)',
-            }}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="text-xs font-bold" style={{ color: 'var(--coach-text)' }}>
-                Đọc lại khối: {reviewBlock.label}
-              </div>
-              <button
-                type="button"
-                onClick={() => setReviewBlockId(null)}
-                className="text-xs font-semibold underline cursor-pointer"
-                style={{ color: 'var(--coach-text)' }}
-              >
-                Đóng
-              </button>
-            </div>
-            <p className="text-xs sm:text-sm leading-relaxed" style={{ color: 'var(--text-primary)' }}>
-              {reviewBlock.reading}
-            </p>
-            <p className="text-xs italic" style={{ color: 'var(--coach-text)' }}>
-              {reviewBlock.mnemonic}
-            </p>
-          </div>
-        )}
-
-        {(draft.phase === 'feedback' || selfGradingOpen || Boolean(draft.grade)) && (
-          <EssayRubricFeedback
-            question={question}
-            grade={draft.grade}
-            isStale={isGradeStale}
-            forceSelfMode={selfGradingOpen}
-            onConfirmSelfGrade={handleConfirmSelfGrade}
-            onReviewBlock={(bid) => setReviewBlockId(bid)}
-          />
-        )}
-      </div>
-    );
+    </div>
+  );
 
   return (
     <SplitStudyWorkspace
       storyPane={storyPane}
       workbenchPane={workbenchPane}
-      hasActiveChallenge={draft.phase !== 'reading'}
-      storyTabLabel={draft.phase === 'reading' ? 'Đọc & Ghi chú' : 'Từ khóa theo ý'}
-      workbenchTabLabel={draft.phase === 'reading' ? 'Sơ đồ nhớ ảnh' : 'Viết & Chấm barem'}
+      hasActiveChallenge={validGradedCount > 0}
+      storyTabLabel="Đọc & Viết theo phần"
+      workbenchTabLabel="Sơ đồ & Tổng điểm"
       activeMobileTab={mobileTab}
       onMobileTabChange={setMobileTab}
     />

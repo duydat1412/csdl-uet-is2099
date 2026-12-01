@@ -3,3 +3,6 @@ docs/
 materials/
 coverage/
 .superpowers/
+.env
+.env.*
+*.local

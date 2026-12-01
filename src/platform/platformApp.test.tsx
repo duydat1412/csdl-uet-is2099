@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import React, { useState } from 'react';
 import App from '../App';
 import { APP_VERSION } from './version';
@@ -753,39 +753,101 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
       within(cardContainer as HTMLElement).getByRole('button', { name: /Tham gia học phần/i }),
     );
 
-    // Learn phase: Reading -> Writing -> Groq mock grade -> Complete
-    fireEvent.click(screen.getAllByRole('button', { name: /Đã đọc, bắt đầu viết/i })[0]);
-    const editor = screen.getByLabelText(/Bài viết tự luận của bạn/i);
-    fireEvent.change(editor, {
-      target: {
-        value:
-          'Giai cấp công nhân có sứ mệnh lịch sử xóa bỏ chế độ bóc lột và xây dựng xã hội XHCN dưới sự lãnh đạo của Đảng.',
-      },
-    });
-
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          ok: true,
-          grade: {
-            questionId: 'cnxhkh-q01',
-            rubricVersion: 'phi1002-q01-v1',
-            source: 'groq',
-            totalUnits: 1000,
-            criteria: [
-              { criterionId: 'q1-c1-tong-quat-kinh-te', level: 'met', feedback: 'Đủ ý.', evidence: null },
-              { criterionId: 'q1-c2-chinh-tri-van-hoa', level: 'met', feedback: 'Đủ ý.', evidence: null },
-              { criterionId: 'q1-c3-dieu-kien-khach-quan', level: 'met', feedback: 'Đủ ý.', evidence: null },
-              { criterionId: 'q1-c4-nhan-to-chu-quan', level: 'met', feedback: 'Đủ ý.', evidence: null },
-              { criterionId: 'q1-c5-dien-dat', level: 'met', feedback: 'Tốt.', evidence: null },
-            ],
-          },
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } },
-      ),
+    // Learn phase: 2-mode reading -> per-block pop-out TipTap write -> Groq mock grade across 4 blocks -> Complete
+    expect(screen.getByRole('button', { name: /Bản gốc đầy đủ \(LaTeX\)/i })).toHaveAttribute(
+      'aria-pressed',
+      'true',
     );
+    fireEvent.click(screen.getByRole('button', { name: /Tóm tắt nhớ ảnh/i }));
+    expect(screen.getByRole('button', { name: /Tóm tắt nhớ ảnh/i })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Bản gốc đầy đủ \(LaTeX\)/i }));
 
-    fireEvent.click(screen.getByRole('button', { name: /Chấm bằng Groq/i }));
+    const q1BlockFixtures = [
+      {
+        id: 'q1-b1',
+        label: '1. Sứ mệnh tổng quát & Nội dung kinh tế',
+        totalUnits: 225,
+        criteria: [
+          { id: 'q1-c1-tong-quat-kinh-te', units: 200 },
+          { id: 'q1-b1-dien-dat', units: 25 },
+        ],
+      },
+      {
+        id: 'q1-b2',
+        label: '2. Nội dung chính trị - xã hội & Văn hóa, tư tưởng',
+        totalUnits: 225,
+        criteria: [
+          { id: 'q1-c2-chinh-tri-van-hoa', units: 200 },
+          { id: 'q1-b2-dien-dat', units: 25 },
+        ],
+      },
+      {
+        id: 'q1-b3',
+        label: '3. Điều kiện khách quan: Địa vị kinh tế & Địa vị chính trị - xã hội',
+        totalUnits: 275,
+        criteria: [
+          { id: 'q1-c3-dieu-kien-khach-quan', units: 250 },
+          { id: 'q1-b3-dien-dat', units: 25 },
+        ],
+      },
+      {
+        id: 'q1-b4',
+        label: '4. Nhân tố chủ quan: Bản thân GCCN, Đảng Cộng sản & Liên minh',
+        totalUnits: 275,
+        criteria: [
+          { id: 'q1-c4-nhan-to-chu-quan', units: 250 },
+          { id: 'q1-b4-dien-dat', units: 25 },
+        ],
+      },
+    ];
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    for (const blk of q1BlockFixtures) {
+      fetchSpy.mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ok: true,
+            grade: {
+              questionId: 'cnxhkh-q01',
+              blockId: blk.id,
+              rubricVersion: 'phi1002-q01-v2',
+              source: 'groq',
+              totalUnits: blk.totalUnits,
+              maxUnits: blk.totalUnits,
+              criteria: blk.criteria.map((c) => ({
+                criterionId: c.id,
+                level: 'met',
+                feedback: 'Đủ ý.',
+                evidence: null,
+              })),
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+
+      fireEvent.click(screen.getAllByRole('button', { name: /Đã đọc xong · Mở box viết/i })[0]);
+      const blockEditor = screen.getByLabelText(`Bài viết phần ${blk.label}`);
+      await act(async () => {
+        const p = blockEditor.querySelector('p') ?? blockEditor;
+        p.textContent = `Trả lời đầy đủ phần ${blk.label} theo đúng lý luận.`;
+        fireEvent.input(blockEditor);
+        await Promise.resolve();
+        await new Promise((r) => setTimeout(r, 20));
+      });
+
+      const gradeButtons = screen.getAllByRole('button', { name: /Chấm phần này với Groq/i });
+      fireEvent.click(gradeButtons[gradeButtons.length - 1]);
+      await waitFor(() => {
+        expect(screen.getAllByText(/Nguồn: Groq/i).length).toBeGreaterThanOrEqual(
+          q1BlockFixtures.indexOf(blk) + 1,
+        );
+      });
+    }
+
     const completeBtn = await screen.findByRole('button', { name: /Hoàn thành bài/i });
     expect(completeBtn).toBeEnabled();
     fireEvent.click(completeBtn);
@@ -806,11 +868,17 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     expect(screen.getByText(/Bản đồ trí nhớ hình ảnh/i)).toBeInTheDocument();
     expect(readActivityTotal()).toBe(1);
 
-    // Switch to Exams -> start 2/9 attempt -> write Q1 -> submit -> self-grade -> save -> check Dashboard
+    // Switch to Exams -> start 2/9 attempt -> write Q1 in TipTap -> submit -> self-grade -> save -> check Dashboard
     fireEvent.click(screen.getAllByRole('button', { name: /Luyện đề/i })[0]);
     fireEvent.click(screen.getByRole('button', { name: /Bắt đầu làm đề/i }));
-    const examTextareas = screen.getAllByRole('textbox') as HTMLTextAreaElement[];
-    fireEvent.change(examTextareas[0], { target: { value: 'Bài làm tự luận thi thử Câu 1.' } });
+    const examTextboxes = screen.getAllByRole('textbox');
+    await act(async () => {
+      const p = examTextboxes[0].querySelector('p') ?? examTextboxes[0];
+      p.textContent = 'Bài làm tự luận thi thử Câu 1.';
+      fireEvent.input(examTextboxes[0]);
+      await Promise.resolve();
+      await new Promise((r) => setTimeout(r, 20));
+    });
     fireEvent.click(screen.getByRole('button', { name: /Nộp bài/i }));
 
     fireEvent.click(screen.getByRole('button', { name: /Tự chấm theo barem/i }));
@@ -832,5 +900,5 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
 
     fetchSpy.mockRestore();
     app2.unmount();
-  });
+  }, 15_000);
 });

@@ -78,11 +78,11 @@ const CNXHKH_MODULES: ModuleSpec[] = TOPIC_METADATA.map((topic) => {
 const CNXHKH_FORMULA_SECTIONS: FormulaSectionSpec[] = [
   {
     id: 'cnxhkh-ref-method',
-    title: 'Đọc, viết lại và đối chiếu barem luyện tập STUDYHUB',
+    title: 'Đọc 2 chế độ, viết từng phần và chấm barem luyện tập STUDYHUB',
     markdownLatex: [
-      '- **Pha 1 (Đọc & Nhớ ảnh):** Quét bố cục theo 4 nhóm vai trò màu (*Khái niệm · Bản chất · Điều kiện · Việt Nam*), giữ ghi chú Mnemonic thay cho học vẹt từng chữ.',
-      '- **Pha 2 (Viết từ Keyword):** Bấm **Đã đọc, bắt đầu viết** để ẩn đoạn văn mẫu; chỉ nhìn từ khóa neo và diễn đạt lại bằng câu văn học thuật của riêng bạn.',
-      '- **Pha 3 (Chấm barem 1000 đơn vị):** Môn học chấm theo **độ phủ luận điểm & tính chính xác quan hệ logic + chất lượng diễn đạt** (`missing = 0`, `partial`, `met`), tổng `1000` đơn vị = `10.00` điểm học / `5.00` điểm mỗi câu thi.',
+      '- **2 chế độ Đọc:** Chuyển đổi linh hoạt giữa **Bản gốc đầy đủ (LaTeX)** (nguyên văn hệ thống hóa công thức/mốc thời gian) và **Tóm tắt nhớ ảnh** (tóm gọn + highlight + Mnemonic).',
+      '- **Viết & Chấm từng phần nhỏ:** Ngay dưới mỗi khối ý, bấm **Đã đọc xong · Mở box viết** để thu gọn đoạn mẫu thành từ khóa neo, mở trình soạn thảo phong phú và chấm ngay phần nhỏ đó mà không quá tải.',
+      '- **Thang quy đổi 1000 đơn vị:** Mỗi câu chia `1000` đơn vị barem xuyên suốt từng khối ý (`missing = 0`, `partial`, `met`), quy đổi `10.00` điểm học và `5.00` điểm mỗi câu thi `2/9`.',
     ].join('\n'),
   },
   {

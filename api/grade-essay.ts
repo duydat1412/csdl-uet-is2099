@@ -14,7 +14,8 @@ function isGroqServerEnabled(): boolean {
 const handler = createGradeEssayHandler({
   enabled: isGroqServerEnabled(),
   getQuestion: findCnxhkhQuestionById,
-  assess: ({ question, answer, signal }) => assessWithGroq({ question, answer, signal }),
+  assess: ({ question, blockId, answer, signal }) =>
+    assessWithGroq({ question, blockId, answer, signal }),
 });
 
 export default {

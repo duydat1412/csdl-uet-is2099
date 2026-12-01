@@ -1,6 +1,9 @@
 import {
+  ESSAY_RUBRIC_TOTAL_UNITS,
+  getCriteriaForBlock,
   isValidRubricLevel,
   normalizeUnicodeText,
+  scoreBlockRubric,
   scoreRubric,
 } from '../../src/domain/essay/rubric';
 import type {
@@ -16,6 +19,7 @@ export const UPSTREAM_TIMEOUT_MS = 20_000;
 
 export type AssessEssayFn = (input: {
   question: EssayQuestion;
+  blockId?: string;
   answer: string;
   signal: AbortSignal;
 }) => Promise<unknown>;
@@ -114,17 +118,19 @@ function validateAndScoreAssessOutput(
   raw: unknown,
   question: EssayQuestion,
   answer: string,
+  blockId?: string,
 ): EssayGrade {
   if (!raw || typeof raw !== 'object' || !Array.isArray((raw as { criteria?: unknown }).criteria)) {
     throw new Error('Malformed provider assessment container.');
   }
 
+  const targetCriteria = blockId ? getCriteriaForBlock(question, blockId) : question.criteria;
   const rawCriteria = (raw as { criteria: unknown[] }).criteria;
-  if (rawCriteria.length !== question.criteria.length) {
+  if (rawCriteria.length !== targetCriteria.length) {
     throw new Error('Assessment criterion count mismatch.');
   }
 
-  const expectedById = new Map(question.criteria.map((c) => [c.id, c]));
+  const expectedById = new Map(targetCriteria.map((c) => [c.id, c]));
   const normalizedAnswer = normalizeUnicodeText(answer);
   const seenIds = new Set<string>();
   const sanitized: CriterionAssessment[] = [];
@@ -177,6 +183,19 @@ function validateAndScoreAssessOutput(
     });
   }
 
+  if (blockId) {
+    const { totalUnits, maxUnits } = scoreBlockRubric(question.criteria, blockId, sanitized);
+    return {
+      questionId: question.id,
+      blockId,
+      rubricVersion: question.rubricVersion,
+      source: 'groq',
+      criteria: sanitized,
+      totalUnits,
+      maxUnits,
+    };
+  }
+
   const totalUnits = scoreRubric(question.criteria, sanitized);
   return {
     questionId: question.id,
@@ -184,6 +203,7 @@ function validateAndScoreAssessOutput(
     source: 'groq',
     criteria: sanitized,
     totalUnits,
+    maxUnits: ESSAY_RUBRIC_TOTAL_UNITS,
   };
 }
 
@@ -224,11 +244,12 @@ export function createGradeEssayHandler(deps: CreateGradeEssayHandlerDeps) {
       return errorResponse(400, 'invalid_request', 'Payload phải là một JSON object.');
     }
 
-    const { questionId, rubricVersion, answer } = parsed as Record<string, unknown>;
+    const { questionId, blockId, rubricVersion, answer } = parsed as Record<string, unknown>;
     if (
       typeof questionId !== 'string' ||
       typeof rubricVersion !== 'string' ||
-      typeof answer !== 'string'
+      typeof answer !== 'string' ||
+      (blockId !== undefined && typeof blockId !== 'string')
     ) {
       return errorResponse(
         400,
@@ -240,6 +261,11 @@ export function createGradeEssayHandler(deps: CreateGradeEssayHandlerDeps) {
     const question = deps.getQuestion(questionId);
     if (!question) {
       return errorResponse(400, 'invalid_request', 'Không tìm thấy câu hỏi tương ứng.');
+    }
+
+    const targetBlockId = typeof blockId === 'string' && blockId.length > 0 ? blockId : undefined;
+    if (targetBlockId && getCriteriaForBlock(question, targetBlockId).length === 0) {
+      return errorResponse(400, 'invalid_request', 'Không tìm thấy phần nhỏ tương ứng trong câu.');
     }
 
     if (rubricVersion !== question.rubricVersion) {
@@ -269,6 +295,7 @@ export function createGradeEssayHandler(deps: CreateGradeEssayHandlerDeps) {
     try {
       rawAssessment = await deps.assess({
         question,
+        blockId: targetBlockId,
         answer,
         signal: controller.signal,
       });
@@ -295,7 +322,7 @@ export function createGradeEssayHandler(deps: CreateGradeEssayHandlerDeps) {
     }
 
     try {
-      const grade = validateAndScoreAssessOutput(rawAssessment, question, answer);
+      const grade = validateAndScoreAssessOutput(rawAssessment, question, answer, targetBlockId);
       return jsonResponse(200, { ok: true, grade });
     } catch {
       return errorResponse(

@@ -14,6 +14,7 @@ export interface EssayBlock {
   role: EssayBlockRole;
   label: string;
   reading: string;
+  fullReading?: string;
   highlights: string[];
   mnemonic: string;
   keywords: string[];
@@ -43,10 +44,12 @@ export type EssayGradeSource = 'groq' | 'self' | 'blank';
 
 export interface EssayGrade {
   questionId: string;
+  blockId?: string;
   rubricVersion: string;
   source: EssayGradeSource;
   criteria: CriterionAssessment[];
   totalUnits: number;
+  maxUnits?: number;
 }
 
 export interface EssayQuestion {
@@ -76,6 +79,7 @@ export interface EssayStudySpec {
 
 export interface GradeEssayRequest {
   questionId: string;
+  blockId?: string;
   rubricVersion: string;
   answer: string;
 }

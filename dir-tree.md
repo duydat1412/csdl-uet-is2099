@@ -6,8 +6,9 @@
 - `AGENTS.md` — Onboarding state, non-obvious conventions, gotchas, and context pointers.
 - `dir-tree.md` — This file index.
 - `.agents/skills/studyhub-lesson-design/SKILL.md` — Repo skill for lesson design, source/answer verification and written rubrics.
-- `index.html` — HTML shell & page `<title>` version badge (`Beta v1.6`).
+- `index.html` — HTML shell & page `<title>` version badge (`Beta v1.7`).
 - `package.json`, `tsconfig.json`, `vite.config.ts` — Scripts, TypeScript (`src/`, `server/`, `api/`), Vite/Vitest config & local `/api/grade-essay` dev middleware.
+- `components.json` — shadcn CLI paths and the Skiper UI and VengeanceUI registries.
 - `.gitignore`, `.vercelignore` — Keep `materials/` binaries out of git & Vercel builds.
 - `api/grade-essay.ts` — Vercel Serverless Node Function delegating to `server/essay/gradeEssay.ts`.
 - `server/essay/` — `gradeEssay.ts` (+ `.test.ts`), `groq.ts` (Groq Chat Completions Structured Outputs adapter).
@@ -17,7 +18,7 @@
 - `src/main.tsx`, `src/testSetup.ts`, `src/vite-env.d.ts`
 - `src/styles/design-system.css` — Light/Dark glass tokens, `--coach-*` (formative), `--error-*` (exam/runtime).
 - `src/platform/types.ts` — `HubRouteId`, `LabToolDescriptor`, `ExamPaperSpec`, `ReferenceTabSpec`, `CourseManifest`, `hasEssayExam`.
-- `src/platform/version.ts` — `APP_VERSION` (`Beta v1.6`) & `CHANGELOG_ENTRIES`.
+- `src/platform/version.ts` — `APP_VERSION` (`Beta v1.7`) & `CHANGELOG_ENTRIES`.
 - `src/platform/essay/` — `gradeEssayClient.ts`, `practiceDraft.ts`, `examAttemptStorage.ts`.
 - `src/platform/store/hubStore.ts` (+ `hubStore.test.ts`) — Multi-course active route, streak, 56d heatmap, `focusMode`, `recordEssayExamAttempt`.
 - `src/store/progressStore.ts` (+ `progressStore.test.ts`) — Lesson/step completion, answers, theme mode.
@@ -33,6 +34,9 @@
 
 ## 3. Shared UI Components (`src/components/`)
 - `src/components/common/` — `MathFormula.tsx` (+ `.test.tsx`), `RichText.tsx` (Markdown + KaTeX `strict: 'ignore'`).
+- `src/components/ui/skiper-ui/skiper40.tsx` — Skiper UI CssLink variants for Vite. [Skiper UI source](https://skiper-ui.com/v1/skiper40)
+- `src/components/ui/vengeance-ui/` — `animated-button.tsx` uses STUDYHUB theme tokens and Motion. `LICENSE` preserves the upstream MIT notice. [VengeanceUI source](https://github.com/Ashutoshx7/VengeanceUI)
+- `src/lib/utils.ts` — `cn` merges conditional Tailwind classes for registry components.
 - `src/components/layout/`
   - `TopStudyBar.tsx` — Lesson switcher, step dots, 15:00 Sprint timer, `Tập trung` toggle, theme pills.
   - `SplitStudyWorkspace.tsx` — Desktop 45/55 split & `<1024px` mobile tabs.
@@ -47,7 +51,7 @@
   - *MAT1052 workbenches*: `DescriptiveStatsWorkbench.tsx`, `BayesExplorerWorkbench.tsx`, `DistributionSimulatorWorkbench.tsx`, `InferenceCIWorkbench.tsx`.
   - *INT2210 workbenches*: `DsaLinearWorkbench.tsx`, `DsaSortHeapWorkbench.tsx`, `DsaTreeHashWorkbench.tsx`, `DsaGraphWorkbench.tsx`.
   - *EPN1096 workbenches*: `PhysicsNumericInput.tsx`, `PhysicsWorkbenchPanel.tsx` (dispatcher), `PhysicsElectrostaticsWorkbench.tsx`, `PhysicsCircuitsWorkbench.tsx`, `PhysicsElectromagnetismWorkbench.tsx`, `PhysicsOpticsWorkbench.tsx`.
-  - *Essay / PHI1002 workbenches*: `EssayRecallWorkspace.tsx` (+ `.test.tsx`), `EssayRubricFeedback.tsx`.
+  - *Essay / PHI1002 workbenches*: `RichEssayEditor.tsx` (+ `.test.tsx`), `EssayRecallWorkspace.tsx` (+ `.test.tsx`), `EssayRubricFeedback.tsx`.
   - `workbench.test.tsx` — Unit & interaction tests for workbenches, DSA playback, Physics dispatch, and challengers.
 
 ## 4. Pure Domain Engines (`src/domain/`)

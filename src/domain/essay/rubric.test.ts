@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { scoreRubric, validateRubricCriteria } from './rubric';
-import type { CriterionAssessment, RubricCriterion, RubricLevel } from './types';
+import { getCriteriaForBlock, scoreBlockRubric, scoreRubric, validateRubricCriteria } from './rubric';
+import type { CriterionAssessment, EssayQuestion, RubricCriterion, RubricLevel } from './types';
 
 const PILOT_CRITERIA: RubricCriterion[] = [
   {
@@ -108,5 +108,33 @@ describe('scoreRubric', () => {
       PILOT_CRITERIA[2],
     ];
     expect(() => validateRubricCriteria(duplicateCriterion)).toThrow(/duplicate/i);
+  });
+
+  it('scores a single block cleanly via scoreBlockRubric using only criteria mapped to that blockId', () => {
+    const fakeQuestion = {
+      id: 'q-block-test',
+      criteria: [
+        { id: 'c-b1-a', kind: 'content', description: 'Ý 1', blockIds: ['b1'], partialUnits: 100, metUnits: 200 },
+        { id: 'c-b1-e', kind: 'expression', description: 'Diễn đạt b1', blockIds: ['b1'], partialUnits: 25, metUnits: 50 },
+        { id: 'c-b2-a', kind: 'content', description: 'Ý 2', blockIds: ['b2'], partialUnits: 375, metUnits: 750 },
+      ],
+    } as unknown as EssayQuestion;
+
+    const b1Criteria = getCriteriaForBlock(fakeQuestion, 'b1');
+    expect(b1Criteria.map((c) => c.id)).toEqual(['c-b1-a', 'c-b1-e']);
+
+    const result = scoreBlockRubric(fakeQuestion.criteria, 'b1', [
+      { criterionId: 'c-b1-a', level: 'met', feedback: 'Tốt', evidence: null },
+      { criterionId: 'c-b1-e', level: 'partial', feedback: 'Tạm', evidence: null },
+    ]);
+    expect(result).toEqual({ totalUnits: 225, maxUnits: 250 });
+
+    // Rejects criterion from another block
+    expect(() =>
+      scoreBlockRubric(fakeQuestion.criteria, 'b1', [
+        { criterionId: 'c-b1-a', level: 'met', feedback: 'Tốt', evidence: null },
+        { criterionId: 'c-b2-a', level: 'met', feedback: 'Sai khối', evidence: null },
+      ]),
+    ).toThrow(/unknown/i);
   });
 });

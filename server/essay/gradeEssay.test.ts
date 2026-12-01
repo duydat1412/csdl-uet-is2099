@@ -292,4 +292,105 @@ describe('assessWithGroq', () => {
     expect(joinedMessages).not.toContain('gsk_server_secret_test');
     expect(joinedMessages).not.toContain('Copy of ÔN TẬP');
   });
+
+  it('maps Groq HTTP 400 rate_limit_exceeded payload to 429 rate_limited via createGradeEssayHandler', async () => {
+    const q5 = getQ5();
+    const handler = createGradeEssayHandler({
+      enabled: true,
+      getQuestion: () => q5,
+      assess: ({ question, answer, signal }) =>
+        assessWithGroq({
+          question,
+          answer,
+          signal,
+          apiKey: 'gsk_server_secret_test',
+          fetchFn: vi.fn().mockResolvedValue(
+            new Response(
+              JSON.stringify({
+                error: {
+                  message: 'Rate limit reached on tokens per minute (TPM)',
+                  type: 'tokens',
+                  code: 'rate_limit_exceeded',
+                },
+              }),
+              { status: 400, headers: { 'Content-Type': 'application/json' } },
+            ),
+          ),
+        }),
+    });
+
+    const res = await handler(
+      new Request('http://localhost/api/grade-essay', {
+        method: 'POST',
+        body: JSON.stringify({
+          questionId: q5.id,
+          rubricVersion: q5.rubricVersion,
+          answer: 'Bài viết thử nghiệm giới hạn TPM.',
+        }),
+      }),
+    );
+
+    expect(res.status).toBe(429);
+    expect(await res.json()).toMatchObject({ ok: false, code: 'rate_limited' });
+  });
+
+  it('supports per-block grading when blockId is supplied, filtering criteria and rejecting unknown blockId', async () => {
+    const q5 = getQ5();
+    const block = q5.blocks[0];
+    const blockCriteria = q5.criteria.filter((c) => c.blockIds.includes(block.id));
+    const expectedMax = blockCriteria.reduce((s, c) => s + c.metUnits, 0);
+
+    const assess = vi.fn().mockResolvedValue({
+      criteria: blockCriteria.map((c) => ({
+        criterionId: c.id,
+        level: 'met',
+        feedback: 'Đạt đủ ý của khối.',
+        evidence: null,
+      })),
+    });
+
+    const handler = createGradeEssayHandler({
+      enabled: true,
+      getQuestion: (id) => (id === q5.id ? q5 : undefined),
+      assess,
+    });
+
+    const okRes = await handler(
+      new Request('http://localhost/api/grade-essay', {
+        method: 'POST',
+        body: JSON.stringify({
+          questionId: q5.id,
+          blockId: block.id,
+          rubricVersion: q5.rubricVersion,
+          answer: 'Đảng Cộng sản lãnh đạo duy nhất, quyền lực của nhân dân.',
+        }),
+      }),
+    );
+
+    expect(okRes.status).toBe(200);
+    const okJson = (await okRes.json()) as {
+      ok: boolean;
+      grade: { blockId?: string; totalUnits: number; maxUnits?: number; criteria: unknown[] };
+    };
+    expect(okJson.ok).toBe(true);
+    expect(okJson.grade.blockId).toBe(block.id);
+    expect(okJson.grade.totalUnits).toBe(expectedMax);
+    expect(okJson.grade.maxUnits).toBe(expectedMax);
+    expect(okJson.grade.criteria).toHaveLength(blockCriteria.length);
+
+    // Unknown blockId returns 400 with 0 provider calls
+    const badBlockRes = await handler(
+      new Request('http://localhost/api/grade-essay', {
+        method: 'POST',
+        body: JSON.stringify({
+          questionId: q5.id,
+          blockId: 'nonexistent-block',
+          rubricVersion: q5.rubricVersion,
+          answer: 'Nội dung bất kỳ.',
+        }),
+      }),
+    );
+    expect(badBlockRes.status).toBe(400);
+    expect(assess).toHaveBeenCalledTimes(1);
+  });
 });
