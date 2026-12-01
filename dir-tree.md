@@ -30,6 +30,7 @@
 - `src/platform/pages/`
   - `HomePage.tsx` — Editorial landing page & active course catalog.
   - `DashboardPage.tsx` — Single-Next-Action spotlight, streak KPIs, 56d heatmap, exam history.
+  - `CourseProgressTabs.tsx` — Local Dashboard Liqui Tabs for per-course chapter progress with height reservation.
   - `LearnPage.tsx` — Split workspace host syncing lesson steps, `EssayRecallWorkspace`, and `ReferenceDrawer`.
   - `LabsPage.tsx` — Free-play workbench selector (`course.labs`, incl. `essay-recall`).
   - `ExamArenaPage.tsx` — Timed 90m MCQ + Written rubric grader & delegation to `EssayExamArena`.

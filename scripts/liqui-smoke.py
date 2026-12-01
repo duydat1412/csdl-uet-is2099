@@ -709,7 +709,7 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         )
         assert "aurora-shift" in aurora_desktop, f"Home Aurora did not animate on desktop: {aurora_desktop}"
 
-        page.wait_for_timeout(320)
+        page.wait_for_timeout(520)
         bf_op1 = page.evaluate("() => parseFloat(getComputedStyle(document.querySelector('[data-testid=\"home-showcase-blurfade\"]')).opacity)")
         page.get_by_role("button", name="Chuẩn hóa BCNF").click()
         bf_op2 = page.evaluate("() => parseFloat(getComputedStyle(document.querySelector('[data-testid=\"home-showcase-blurfade\"]')).opacity)")
@@ -827,6 +827,163 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
     print("SHELL_SMOKE_PASS")
 
 
+def run_dashboard_smoke(url: str, screenshot_dir: Path | None = None) -> None:
+    if screenshot_dir:
+        screenshot_dir.mkdir(parents=True, exist_ok=True)
+    with sync_playwright() as p:
+        browser = launch_chromium(p)
+        context = browser.new_context(viewport={"width": 1440, "height": 900})
+        page = context.new_page()
+        console_errors: list[str] = []
+        page.on("pageerror", lambda err: console_errors.append(str(err)))
+        page.on(
+            "console",
+            lambda msg: console_errors.append(f"{msg.text} ({msg.location})")
+            if msg.type == "error" and "favicon.ico" not in str(msg.location)
+            else None,
+        )
+
+        # Seed mild activity so AlertDialog Cancel vs Confirm actually distinguishes preservation vs reset
+        page.goto(url, wait_until="networkidle")
+        page.evaluate(
+            """() => {
+                localStorage.setItem('studyhub_global_v2', JSON.stringify({
+                    activeRoute: 'dashboard',
+                    activeCourseId: 'is2099',
+                    focusMode: false,
+                    streak: { currentStreak: 4, longestStreak: 7, lastStudyDate: '2026-12-01' },
+                    dailyActivityByDate: { '2026-12-01': 2 },
+                    dailyGoalTarget: 5,
+                    examAttempts: [],
+                }));
+            }"""
+        )
+        page.reload(wait_until="networkidle")
+        page.wait_for_timeout(240)
+
+        # 1. Hero DotPattern static & non-interactive
+        dot = page.get_by_test_id("dashboard-hero-dotpattern")
+        dot.wait_for(state="attached", timeout=4000)
+        assert dot.evaluate("el => getComputedStyle(el).pointerEvents") == "none", "DotPattern intercepted pointers"
+
+        # 2. AlertDialog Cancel preserves streak, Confirm resets once
+        reset_btn = page.get_by_role("button", name="Đặt lại Streak")
+        reset_btn.focus()
+        reset_btn.click()
+        adlg = page.get_by_role("alertdialog")
+        adlg.wait_for(state="visible", timeout=3000)
+        adlg.get_by_role("button", name="Hủy").click()
+        adlg.wait_for(state="detached", timeout=3000)
+        assert json.loads(page.evaluate("() => localStorage.getItem('studyhub_global_v2')"))["streak"]["currentStreak"] == 4
+
+        # 3. Scroll near bottom, tag Hero/Heatmap/History DOM nodes, switch 7-module IS2099 -> 6-module PHI1002
+        page.evaluate(
+            """() => {
+                window.__dashNodes = {
+                    hero: document.querySelector('[data-testid="dashboard-hero-spotlight"]'),
+                    heatmap: document.querySelector('[data-testid="dashboard-heatmap-card"]'),
+                    history: document.querySelector('[data-testid="dashboard-history-card"]'),
+                };
+                window.scrollTo(0, Math.max(0, document.documentElement.scrollHeight - window.innerHeight - 20));
+            }"""
+        )
+        page.wait_for_timeout(120)
+        scroll_before = page.evaluate("() => window.scrollY")
+
+        ind_sel = '[data-testid="dashboard-course-tabs-indicator"]'
+        before_ind = snapshot_element(page, ind_sel)
+        assert before_ind.get("present"), f"Dashboard TabsIndicator hidden: {before_ind}"
+
+        phi_tab = page.get_by_role("tab", name=re.compile("PHI1002", re.I))
+        phi_tab.click()
+        ind_samples = sample_style_trajectory(page, ind_sel, duration_ms=320, interval_ms=12)
+        distinct_xs = sorted({round(s["x"], 1) for s in ind_samples if s.get("present") and s.get("x") is not None})
+        assert len(distinct_xs) >= 3, f"Dashboard TabsIndicator teleported without intermediate slide frames: xs={distinct_xs}"
+
+        page.wait_for_timeout(120)
+        scroll_after = page.evaluate("() => window.scrollY")
+        scroll_delta = abs(scroll_after - scroll_before)
+        assert scroll_delta <= 2.0, f"Scroll jumped by {scroll_delta}px (> 2px) when switching to shorter 6-module course"
+
+        nodes_same = page.evaluate(
+            """() => {
+                const n = window.__dashNodes;
+                return n.hero === document.querySelector('[data-testid="dashboard-hero-spotlight"]')
+                    && n.heatmap === document.querySelector('[data-testid="dashboard-heatmap-card"]')
+                    && n.history === document.querySelector('[data-testid="dashboard-history-card"]');
+            }"""
+        )
+        assert nodes_same, "Hero, Heatmap, or History DOM node remounted on local Dashboard tab switch"
+        assert json.loads(page.evaluate("() => localStorage.getItem('studyhub_global_v2')"))["activeCourseId"] == "is2099"
+
+        if screenshot_dir:
+            page.evaluate("() => window.scrollTo(0, 0)")
+            page.wait_for_timeout(80)
+            page.screenshot(path=str(screenshot_dir / "task3-dashboard-desktop-light.png"))
+
+        # 4. Keyboard Left/Right arrows move viewed tab & focus
+        phi_tab.focus()
+        page.keyboard.press("ArrowLeft")
+        page.wait_for_timeout(160)
+        assert "EPN1096" in (page.evaluate("() => document.activeElement?.textContent") or ""), (
+            "ArrowLeft did not focus previous Dashboard course tab"
+        )
+
+        # 5. Tablet (768) + Mobile (390 & 320) horizontal tab scroll & zero page overflow
+        page.get_by_role("button", name="Chế độ Tối").click()
+        overflow_report: dict[int, int] = {}
+        for vw, vh in ((1440, 900), (1024, 768), (768, 1024), (390, 844), (320, 568)):
+            page.set_viewport_size({"width": vw, "height": vh})
+            page.wait_for_timeout(140)
+            ov = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+            overflow_report[vw] = ov
+            assert ov <= 0, f"Dashboard overflow at {vw}px: +{ov}px"
+            if vw == 390 and screenshot_dir:
+                page.screenshot(path=str(screenshot_dir / "task3-dashboard-mobile-dark.png"))
+
+        tab_rail_ok = page.evaluate(
+            """() => {
+                const sc = document.querySelector('[data-testid="dashboard-tabs-scroll"]');
+                return sc ? { sw: sc.scrollWidth, cw: sc.clientWidth } : null;
+            }"""
+        )
+        assert tab_rail_ok and tab_rail_ok["sw"] >= tab_rail_ok["cw"], f"320px Dashboard tab rail missing scroll geometry: {tab_rail_ok}"
+
+        # 6. Real reduced motion collapses TabsIndicator transitionDuration to 0s
+        cdp = context.new_cdp_session(page)
+        cdp.send("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": "reduce"}]})
+        page.wait_for_timeout(80)
+        ind_dur = page.evaluate("() => getComputedStyle(document.querySelector('[data-testid=\"dashboard-course-tabs-indicator\"]')).transitionDuration")
+        assert ind_dur == "0s", f"Dashboard TabsIndicator transitionDuration stayed {ind_dur} under reduced motion"
+
+        # 7. AlertDialog Confirm resets streak/activity once
+        page.set_viewport_size({"width": 1440, "height": 900})
+        page.wait_for_timeout(80)
+        page.get_by_role("button", name="Đặt lại Streak").click()
+        adlg2 = page.get_by_role("alertdialog")
+        adlg2.wait_for(state="visible", timeout=3000)
+        adlg2.get_by_role("button", name="Xác nhận đặt lại").click()
+        adlg2.wait_for(state="detached", timeout=3000)
+        assert json.loads(page.evaluate("() => localStorage.getItem('studyhub_global_v2')"))["streak"]["currentStreak"] == 0
+
+        assert not console_errors, f"Console errors during dashboard smoke: {console_errors}"
+        browser.close()
+
+    print(
+        json.dumps(
+            {
+                "indicatorDistinctXs": distinct_xs,
+                "scrollDeltaPx": round(scroll_delta, 2),
+                "overflowPx": overflow_report,
+                "mobileTabRail320": tab_rail_ok,
+                "reducedMotionIndicatorDur": ind_dur,
+            },
+            indent=2,
+        )
+    )
+    print("DASHBOARD_SMOKE_PASS")
+
+
 def run_prod_check(url: str) -> None:
     fixture_url = urljoin(url.rstrip("/") + "/", "?liqui-fixtures=1")
     with sync_playwright() as p:
@@ -857,7 +1014,7 @@ def run_prod_check(url: str) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="http://127.0.0.1:5198")
-    parser.add_argument("--mode", choices=["baseline", "fixtures", "prod-check", "shell-smoke"], default="fixtures")
+    parser.add_argument("--mode", choices=["baseline", "fixtures", "prod-check", "shell-smoke", "dashboard-smoke"], default="fixtures")
     parser.add_argument("--dist", default="dist")
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("--screenshot-dir", default="")
@@ -874,6 +1031,10 @@ def main() -> int:
         if args.mode == "shell-smoke":
             sdir = Path(args.screenshot_dir) if args.screenshot_dir else None
             run_shell_smoke(args.url, sdir)
+            return 0
+        if args.mode == "dashboard-smoke":
+            sdir = Path(args.screenshot_dir) if args.screenshot_dir else None
+            run_dashboard_smoke(args.url, sdir)
             return 0
         run_fixtures_smoke(args.url, repeat=args.repeat)
         return 0

@@ -1022,4 +1022,64 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
       expect(screen.queryByRole('dialog', { name: /Tìm kiếm nhanh STUDYHUB/i })).not.toBeInTheDocument();
     });
   });
+
+  it('only-dashboard-progress-panel-changes-when-switching-viewed-course keeps global course, hero CTA, heatmap and history nodes unchanged', async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('tab', { name: /^Tiến độ$/i }));
+
+    const storedBefore = JSON.parse(window.localStorage.getItem(HUB_STORAGE_KEY) || '{}') as HubState;
+    expect(storedBefore.activeCourseId).toBe('is2099');
+
+    const spotlightCardBefore = screen.getByTestId('dashboard-hero-spotlight');
+    const heatmapCardBefore = screen.getByTestId('dashboard-heatmap-card');
+    const historyCardBefore = screen.getByTestId('dashboard-history-card');
+
+    // Switch local Dashboard tab to PHI1002 (6 modules) -> global course, hero, heatmap, history unchanged
+    const phiTab = screen.getByRole('tab', { name: /PHI1002/i });
+    fireEvent.click(phiTab);
+
+    const storedAfter = JSON.parse(window.localStorage.getItem(HUB_STORAGE_KEY) || '{}') as HubState;
+    expect(storedAfter.activeCourseId).toBe('is2099');
+    expect(screen.getByTestId('dashboard-hero-spotlight')).toBe(spotlightCardBefore);
+    expect(screen.getByTestId('dashboard-heatmap-card')).toBe(heatmapCardBefore);
+    expect(screen.getByTestId('dashboard-history-card')).toBe(historyCardBefore);
+    expect(screen.getByText(/Tiến độ từng Chặng — CNXHKH/i)).toBeVisible();
+
+    // Inactive IS2099 panel is inert & hidden from accessibility tree while height stays reserved
+    const panels = document.querySelectorAll('[data-panel-active]');
+    expect(panels.length).toBeGreaterThanOrEqual(2);
+    const activePanels = [...panels].filter((p) => p.getAttribute('data-panel-active') === 'true');
+    const inactivePanels = [...panels].filter((p) => p.getAttribute('data-panel-active') === 'false');
+    expect(activePanels).toHaveLength(1);
+    expect(inactivePanels.every((p) => p.hasAttribute('inert') && p.getAttribute('aria-hidden') === 'true')).toBe(true);
+
+    // Changing global header course syncs viewedCourseId back to new course
+    const selectTrigger = screen.getByTestId('global-course-select');
+    fireEvent.mouseDown(selectTrigger);
+    fireEvent.click(selectTrigger);
+    const matOption = await screen.findByRole('option', { name: /Xác suất Thống kê/i });
+    fireEvent.pointerDown(matOption);
+    fireEvent.click(matOption);
+    expect(screen.getByText(/Tiến độ từng Chặng — Xác suất Thống kê/i)).toBeVisible();
+
+    // Daily goal ToggleGroup changes target and preserves active selection on re-click
+    const goal10 = screen.getByRole('button', { name: /Mục tiêu 10 bước mỗi ngày/i });
+    fireEvent.click(goal10);
+    expect(JSON.parse(window.localStorage.getItem(HUB_STORAGE_KEY) || '{}').dailyGoalTarget).toBe(10);
+    fireEvent.click(goal10);
+    expect(JSON.parse(window.localStorage.getItem(HUB_STORAGE_KEY) || '{}').dailyGoalTarget).toBe(10);
+
+    // AlertDialog Reset Streak: Hủy preserves data, Xác nhận đặt lại resets cleanly
+    fireEvent.click(screen.getByRole('button', { name: /Đặt lại Streak/i }));
+    const resetDialog = await screen.findByRole('alertdialog');
+    fireEvent.click(within(resetDialog).getByRole('button', { name: /^Hủy$/i }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('button', { name: /Đặt lại Streak/i }));
+    const resetDialog2 = await screen.findByRole('alertdialog');
+    fireEvent.click(within(resetDialog2).getByRole('button', { name: /Xác nhận đặt lại/i }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(JSON.parse(window.localStorage.getItem(HUB_STORAGE_KEY) || '{}').streak.currentStreak).toBe(0);
+  });
 });

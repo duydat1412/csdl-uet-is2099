@@ -37,7 +37,10 @@ export function AlertDialogContent({
 }: BaseAlertDialog.Popup.Props & { glass?: Partial<LiquiGlassProps> }) {
   return (
     <BaseAlertDialog.Portal>
-      <BaseAlertDialog.Backdrop className="fixed inset-0 z-200 bg-[var(--lq-scrim)] backdrop-blur-[2px] transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
+      <BaseAlertDialog.Backdrop
+        data-liqui-backdrop=""
+        className="fixed inset-0 z-200 bg-[var(--lq-scrim)] backdrop-blur-[2px] transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0"
+      />
       <BaseAlertDialog.Popup
         {...popupProps}
         className={cn(

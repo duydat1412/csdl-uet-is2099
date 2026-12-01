@@ -205,3 +205,13 @@
     padding-inline: 7px !important;
   }
 }
+
+/* Reserve tallest course panel height in Dashboard CourseProgressTabs without scroll jump (inside @layer base to beat Tailwind v4 [hidden] !important) */
+@layer base {
+  [data-course-progress-grid] > [role='tabpanel'][hidden] {
+    display: block !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    user-select: none !important;
+  }
+}
