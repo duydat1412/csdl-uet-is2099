@@ -908,26 +908,44 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     const shellEl = screen.getByTestId('liqui-app-shell');
     const navEl = screen.getByRole('navigation', { name: /Điều hướng phân khu STUDYHUB/i });
 
-    const tabs = screen.getAllByRole('tab');
-    expect(tabs.length).toBeGreaterThanOrEqual(5);
-    for (const tab of tabs) {
-      const panelId = tab.getAttribute('aria-controls');
-      expect(panelId).toBeTruthy();
-      expect(document.getElementById(panelId as string)).not.toBeNull();
-    }
+    const assertAllTabPanelsUniqueAndPresent = () => {
+      const currentTabs = screen.getAllByRole('tab');
+      expect(currentTabs.length).toBeGreaterThanOrEqual(5);
+      for (const tab of currentTabs) {
+        const panelId = tab.getAttribute('aria-controls');
+        expect(panelId).toBeTruthy();
+        const matches = document.querySelectorAll(`[id="${panelId}"]`);
+        expect(matches).toHaveLength(1);
+        const isSelected = tab.getAttribute('aria-selected') === 'true';
+        expect(matches[0].hasAttribute('hidden')).toBe(!isSelected);
+      }
+    };
+
+    assertAllTabPanelsUniqueAndPresent();
 
     fireEvent.click(screen.getByRole('tab', { name: /^Tiến độ$/i }));
     expect(screen.getByTestId('liqui-app-shell')).toBe(shellEl);
     expect(screen.getByRole('navigation', { name: /Điều hướng phân khu STUDYHUB/i })).toBe(navEl);
+    assertAllTabPanelsUniqueAndPresent();
 
     fireEvent.click(screen.getByRole('tab', { name: /^Học tập$/i }));
     expect(screen.getByTestId('liqui-app-shell')).toBe(shellEl);
+    assertAllTabPanelsUniqueAndPresent();
 
     fireEvent.click(screen.getByRole('tab', { name: /^Phòng Lab$/i }));
     expect(screen.getByTestId('liqui-app-shell')).toBe(shellEl);
+    assertAllTabPanelsUniqueAndPresent();
 
     fireEvent.click(screen.getByRole('tab', { name: /^Luyện đề$/i }));
     expect(screen.getByTestId('liqui-app-shell')).toBe(shellEl);
+    assertAllTabPanelsUniqueAndPresent();
+
+    // Rapid consecutive switches keep every tab aria-controls target unique and present
+    fireEvent.click(screen.getByRole('tab', { name: /^Trang chủ$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Tiến độ$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Học tập$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Phòng Lab$/i }));
+    assertAllTabPanelsUniqueAndPresent();
 
     // Selecting dark theme via ToggleGroup persists through reload
     fireEvent.click(screen.getByRole('button', { name: /Chế độ Tối/i }));

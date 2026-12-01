@@ -26,6 +26,84 @@ def launch_chromium(p: Any) -> Any:
     return p.chromium.launch()
 
 
+def wait_for_brand_image(page: Any, expected_substr: str, timeout_ms: int = 5000) -> dict[str, Any]:
+    """Wait until brand <img> loads and decodes with expected_substr in currentSrc; raise on missing/broken assets."""
+    try:
+        page.wait_for_function(
+            """(expected) => {
+                const img = document.querySelector('.lq-shell__brand-art img');
+                return Boolean(img && img.complete && img.naturalWidth > 0 && img.currentSrc.includes(expected));
+            }""",
+            arg=expected_substr,
+            timeout=timeout_ms,
+        )
+    except Exception:
+        pass
+    info = page.evaluate(
+        """() => {
+            const img = document.querySelector('.lq-shell__brand-art img');
+            if (!img) return null;
+            const r = img.getBoundingClientRect();
+            return { currentSrc: img.currentSrc, complete: img.complete, nw: img.naturalWidth, nh: img.naturalHeight, w: r.width };
+        }"""
+    )
+    assert info and info["complete"] and info["nw"] > 0 and expected_substr in info["currentSrc"], (
+        f"Brand logo invalid or failed to load '{expected_substr}': {info}"
+    )
+    decode_ok = page.evaluate(
+        """async () => {
+            const img = document.querySelector('.lq-shell__brand-art img');
+            if (!img) return false;
+            try {
+                await img.decode();
+                return img.complete && img.naturalWidth > 0;
+            } catch {
+                return false;
+            }
+        }"""
+    )
+    assert decode_ok, f"Brand logo decode() failed for '{expected_substr}': {info}"
+    return info
+
+
+def assert_tab_panel_integrity(page: Any, label: str) -> None:
+    """Verify every TabBar tab has exactly 1 matching aria-controls panel (no missing or duplicate IDs)."""
+    audit = page.evaluate(
+        """() => {
+            const tabs = [...document.querySelectorAll('.lq-shell__nav [role="tab"]')];
+            const missing = [];
+            const duplicates = [];
+            const hiddenMismatch = [];
+            for (const tab of tabs) {
+                const cid = tab.getAttribute('aria-controls');
+                if (!cid) {
+                    missing.push('(empty aria-controls)');
+                    continue;
+                }
+                const matches = document.querySelectorAll('#' + CSS.escape(cid));
+                if (matches.length === 0) {
+                    missing.push(cid);
+                } else if (matches.length > 1) {
+                    duplicates.push({ id: cid, count: matches.length });
+                } else {
+                    const selected = tab.getAttribute('aria-selected') === 'true';
+                    const isHidden = matches[0].hasAttribute('hidden');
+                    if (selected === isHidden) {
+                        hiddenMismatch.push({ id: cid, selected, isHidden });
+                    }
+                }
+            }
+            return { tabCount: tabs.length, missing, duplicates, hiddenMismatch };
+        }"""
+    )
+    assert (
+        audit["tabCount"] == 5
+        and not audit["missing"]
+        and not audit["duplicates"]
+        and not audit["hiddenMismatch"]
+    ), f"[{label}] TabBar aria-controls panel mismatch: {audit}"
+
+
 def parse_rgba(color_str: str) -> tuple[int, int, int, float]:
     m = re.match(r"rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*[,/]\s*([\d.]+))?\s*\)", color_str.strip())
     if not m:
@@ -689,19 +767,24 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         page.goto(url, wait_until="networkidle")
         assert page.locator('[data-testid="liqui-app-shell"]').count() == 1, "Missing LiquiAppShell root"
 
-        # 1. Head favicon + Desktop brand image verification
+        # 1. Head favicon + Desktop brand image verification (wait for complete + decode; verify broken asset fails)
         favicon_href = page.evaluate("() => document.querySelector('link[rel=\"icon\"]')?.getAttribute('href')")
         assert favicon_href == "/branding/studyhub-favicon.png", f"Unexpected favicon href: {favicon_href}"
 
-        desktop_brand = page.evaluate(
-            """() => {
-                const img = document.querySelector('.lq-shell__brand-art img');
-                return img ? { currentSrc: img.currentSrc, complete: img.complete, nw: img.naturalWidth, nh: img.naturalHeight, w: img.getBoundingClientRect().width } : null;
-            }"""
-        )
-        assert desktop_brand and desktop_brand["complete"] and desktop_brand["nw"] > 0 and "studyhub-logo.webp" in desktop_brand["currentSrc"], (
-            f"Desktop brand logo invalid: {desktop_brand}"
-        )
+        desktop_brand = wait_for_brand_image(page, "studyhub-logo.webp", timeout_ms=5000)
+
+        # Negative self-check: confirm wait_for_brand_image fails if brand asset 404s
+        bad_ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+        bad_page = bad_ctx.new_page()
+        bad_page.route("**/branding/studyhub-logo.webp", lambda r: r.fulfill(status=404, body=b""))
+        bad_page.goto(url, wait_until="domcontentloaded")
+        bad_failed_as_expected = False
+        try:
+            wait_for_brand_image(bad_page, "studyhub-logo.webp", timeout_ms=1200)
+        except AssertionError:
+            bad_failed_as_expected = True
+        bad_ctx.close()
+        assert bad_failed_as_expected, "Broken brand asset 404 did not fail wait_for_brand_image check"
 
         # 2. Home Aurora active (CSS tokens) on desktop + deterministic BlurFade wait -> stable across mode switches
         aurora_desktop = page.evaluate(
@@ -780,6 +863,30 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
 
         page.keyboard.press("Alt+1")
         page.wait_for_timeout(420)
+        assert_tab_panel_integrity(page, "normal-motion-settled-home")
+
+        # Rapid consecutive route clicks under normal motion must never leave missing or duplicate panel IDs
+        for tab_name in ("Tiến độ", "Học tập", "Phòng Lab", "Luyện đề", "Trang chủ"):
+            page.get_by_role("tab", name=tab_name).click()
+        page.wait_for_timeout(480)
+        assert_tab_panel_integrity(page, "normal-motion-rapid-routes")
+
+        # Reduced-motion exact Codex repro: open Home with reduce, click Tiến độ, wait 850ms -> all 5 aria-controls targets exist uniquely
+        rm_ctx = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+        rm_page = rm_ctx.new_page()
+        rm_errors: list[str] = []
+        rm_page.on("pageerror", lambda err: rm_errors.append(str(err)))
+        rm_page.goto(url, wait_until="networkidle")
+        assert_tab_panel_integrity(rm_page, "reduced-motion-initial-home")
+        rm_page.get_by_role("tab", name="Tiến độ").click()
+        rm_page.wait_for_timeout(850)
+        assert_tab_panel_integrity(rm_page, "reduced-motion-dashboard-850ms")
+        for tab_name in ("Học tập", "Phòng Lab", "Luyện đề", "Trang chủ"):
+            rm_page.get_by_role("tab", name=tab_name).click()
+        rm_page.wait_for_timeout(180)
+        assert_tab_panel_integrity(rm_page, "reduced-motion-rapid-routes")
+        assert not rm_errors, f"Console/page errors in reduced-motion check: {rm_errors}"
+        rm_ctx.close()
 
         # 4. Global Course Select open -> select MAT1052 -> Escape focus return check
         course_trigger = page.get_by_test_id("global-course-select")
@@ -846,9 +953,11 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
             f"Focus dropped to BODY after Footer CommandPalette navigation: {active_tag_after_footer}"
         )
 
-        # Learn -> Focus Tunnel toggle via CommandPalette hides trigger -> focus MUST NOT land on BODY
+        # Learn -> Focus Tunnel toggle preserves Learn heading DOM instance and hides trigger -> focus MUST NOT land on BODY
         page.keyboard.press("Alt+3")
         page.wait_for_timeout(440)
+        page.evaluate("() => { window.__lqLearnH1 = document.querySelector('#lq-scene-panel-learn h1'); }")
+        assert page.evaluate("() => Boolean(window.__lqLearnH1)"), "Learn heading missing before Alt+F"
         page.get_by_test_id("shell-search-trigger").click()
         dlg_ftm = page.get_by_role("dialog", name=re.compile("Tìm kiếm nhanh STUDYHUB", re.I))
         dlg_ftm.wait_for(state="visible", timeout=3000)
@@ -856,12 +965,18 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         dlg_ftm.get_by_role("combobox").press("Enter")
         dlg_ftm.wait_for(state="detached", timeout=3000)
         page.wait_for_timeout(240)
+        assert page.evaluate("() => window.__lqLearnH1 === document.querySelector('#lq-scene-panel-learn h1')"), (
+            "Learn heading DOM instance remounted when Focus Tunnel hid chrome"
+        )
         active_tag_after_focus = page.evaluate("() => document.activeElement?.tagName")
         assert active_tag_after_focus and active_tag_after_focus != "BODY", (
             f"Focus dropped to BODY after Focus Tunnel toggled via CommandPalette: {active_tag_after_focus}"
         )
         page.keyboard.press("Alt+f")
         page.wait_for_timeout(160)
+        assert page.evaluate("() => window.__lqLearnH1 === document.querySelector('#lq-scene-panel-learn h1')"), (
+            "Learn heading DOM instance remounted when Focus Tunnel restored chrome"
+        )
 
         page.keyboard.press("Control+k")
         dlg2 = page.get_by_role("dialog", name=re.compile("Tìm kiếm nhanh STUDYHUB", re.I))
@@ -928,12 +1043,7 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
             overflow_report[vw] = {"overflowPx": ov, "headerControlsOk": hdr_audit["count"]}
 
             if vw in (768, 390, 320):
-                narrow_brand = page.evaluate(
-                    "() => { const img = document.querySelector('.lq-shell__brand-art img'); return img ? { src: img.currentSrc, w: img.getBoundingClientRect().width, h: img.getBoundingClientRect().height } : null; }"
-                )
-                assert narrow_brand and "studyhub-favicon.png" in narrow_brand["src"], (
-                    f"Narrow viewport {vw}px did not switch brand to favicon: {narrow_brand}"
-                )
+                wait_for_brand_image(page, "studyhub-favicon.png", timeout_ms=5000)
             if vw == 320:
                 mobile_targets = page.evaluate(
                     """() => {

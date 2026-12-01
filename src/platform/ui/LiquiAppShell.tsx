@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo } from 'react';
 import {
   DashboardIcon,
   DesktopIcon,
@@ -96,16 +96,6 @@ export const LiquiAppShell: React.FC<LiquiAppShellProps> = ({
   );
   const shortCode = activeCourse.code.replace(/^UET · /, '').split(' / ')[0];
   const hideChrome = focusMode && route === 'learn';
-
-  const prevRouteRef = useRef<HubRouteId>(route);
-  const [exitingRoute, setExitingRoute] = useState<HubRouteId | null>(null);
-
-  useEffect(() => {
-    if (prevRouteRef.current !== route) {
-      setExitingRoute(prevRouteRef.current);
-      prevRouteRef.current = route;
-    }
-  }, [route]);
 
   const chromeStart = (
     <div className="lq-shell__identity">
@@ -263,23 +253,22 @@ export const LiquiAppShell: React.FC<LiquiAppShellProps> = ({
 
   const panels = (
     <>
-      <SceneTransition
-        sceneKey={`${route}-${activeCourse.id}`}
-        onExitComplete={() => setExitingRoute(null)}
-        className="w-full flex-1 flex flex-col"
+      <div
+        id={`lq-scene-panel-${route}`}
+        role="tabpanel"
+        aria-labelledby={`lq-scene-tab-${route}`}
+        tabIndex={-1}
+        className="w-full flex-1 flex flex-col outline-none"
       >
-        <div
-          id={`lq-scene-panel-${route}`}
-          role="tabpanel"
-          aria-labelledby={`lq-scene-tab-${route}`}
-          tabIndex={-1}
-          className="w-full flex-1 flex flex-col outline-none"
+        <SceneTransition
+          sceneKey={`${route}-${activeCourse.id}`}
+          className="w-full flex-1 flex flex-col"
         >
           {renderScene(route)}
-        </div>
-      </SceneTransition>
+        </SceneTransition>
+      </div>
 
-      {DESTINATIONS.filter(({ id }) => id !== route && id !== exitingRoute).map(({ id }) => (
+      {DESTINATIONS.filter(({ id }) => id !== route).map(({ id }) => (
         <div
           key={id}
           id={`lq-scene-panel-${id}`}
