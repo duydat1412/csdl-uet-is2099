@@ -412,6 +412,7 @@ export function Switch({ className, lens = true, onPointerDown, ...props }: Swit
       */}
       <BaseSwitch.Thumb
         ref={thumbRef}
+        data-liqui-lens="thumb"
         className="absolute"
         style={{
           width: THUMB_W,

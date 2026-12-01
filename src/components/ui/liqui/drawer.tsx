@@ -95,6 +95,7 @@ export function DrawerContent({
   return (
     <BaseDrawer.Portal>
       <BaseDrawer.Backdrop
+        data-liqui-backdrop=""
         className={cn(
           'fixed inset-0 z-200 bg-[var(--lq-scrim)] backdrop-blur-[2px]',
           // The scrim tracks the gesture: swipe the sheet halfway out and the

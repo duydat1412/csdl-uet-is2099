@@ -12,7 +12,7 @@
 - `.gitignore`, `.vercelignore` — Keep `materials/` binaries out of git & Vercel builds.
 - `api/grade-essay.ts` — Vercel Serverless Node Function delegating to `server/essay/gradeEssay.ts`.
 - `public/assets/cnxhkh/` — `q1-b1.jpg`..`q2-b3.jpg` (7 AI Dual-Coding ADHD mnemonic illustrations).
-- `scripts/liqui-smoke.py` — Chromium Playwright smoke & performance harness (`--mode baseline|fixtures`).
+- `scripts/liqui-smoke.py` — Chromium Playwright smoke, contrast, reduced-prefs & production harness (`--mode baseline|fixtures|prod-check`).
 - `server/essay/` — `gradeEssay.ts` (+ `.test.ts`), `groq.ts` (Groq Chat Completions Structured Outputs adapter).
 
 ## 2. Platform Core (`src/platform/`, `src/store/`, `src/styles/`)
@@ -38,7 +38,7 @@
 
 ## 3. Shared UI Components (`src/components/`)
 - `src/components/common/` — `MathFormula.tsx` (+ `.test.tsx`), `RichText.tsx` (Markdown + KaTeX `strict: 'ignore'`), `Surface.tsx` (flat readable panel).
-- `src/components/ui/liqui/` — 22 official Liqui registry modules + `lens.tsx` + `foundations.test.tsx` + `README.md` (`@liqui-design/glass@0.8.0`).
+- `src/components/ui/liqui/` — 22 official Liqui registry modules + `lens.tsx` + `foundations.test.tsx` + `LICENSE` (MIT) + `README.md` (`@liqui-design/glass@0.8.0`).
 - `src/components/ui/glin/` — `aurora-background.tsx`, `dot-pattern.tsx`, `blur-fade.tsx`, `LICENSE`, `README.md` (`glinui@62134ef`).
 - `src/components/ui/skiper-ui/skiper40.tsx` — Skiper UI CssLink variants for Vite. [Skiper UI source](https://skiper-ui.com/v1/skiper40)
 - `src/components/ui/vengeance-ui/` — `animated-button.tsx` uses STUDYHUB theme tokens and Motion. `LICENSE` preserves the upstream MIT notice. [VengeanceUI source](https://github.com/Ashutoshx7/VengeanceUI)

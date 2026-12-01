@@ -65,8 +65,8 @@ const solidButtonVariants = cva(
     // drops an earlier `leading-*` when a later `text-{size}` could have
     // carried one (Tailwind's `text-sm/6` syntax), so a line height written
     // before the font size silently loses and the label inherits the page's.
-    'border-none font-medium whitespace-nowrap text-white',
-    'outline-none transition-[background-color,transform] duration-150',
+    'border-none font-medium whitespace-nowrap',
+    'outline-none transition-[background-color,transform,scale] duration-150',
     'data-[pressed]:scale-[0.97] active:scale-[0.97]',
     // An outline rather than a box-shadow ring: `outline-offset` leaves the gap
     // Apple leaves, and it reads against the fill without having to be mixed
@@ -82,13 +82,13 @@ const solidButtonVariants = cva(
       variant: {
         glass: '',
         accent: cn(
-          'bg-[var(--lq-accent)]',
-          'hover:not-data-disabled:bg-[color-mix(in_srgb,white_14%,var(--lq-accent))]',
+          'bg-[var(--lq-accent)] text-[var(--lq-accent-fg,#ffffff)]',
+          'hover:not-data-disabled:bg-[var(--lq-accent-hover,var(--lq-accent))]',
           'focus-visible:outline-[color-mix(in_srgb,var(--lq-accent)_70%,transparent)]',
         ),
         danger: cn(
-          'bg-[var(--lq-danger)]',
-          'hover:not-data-disabled:bg-[color-mix(in_srgb,white_14%,var(--lq-danger))]',
+          'bg-[var(--lq-danger)] text-white',
+          'hover:not-data-disabled:bg-[var(--lq-danger-hover,var(--lq-danger))]',
           'focus-visible:outline-[color-mix(in_srgb,var(--lq-danger)_70%,transparent)]',
         ),
       },

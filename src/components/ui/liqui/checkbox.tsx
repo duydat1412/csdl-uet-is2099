@@ -67,8 +67,8 @@ export function Checkbox({ className, ...props }: CheckboxProps) {
         'bg-[var(--lq-control)] text-white shadow-[inset_0_0_0_1px_var(--lq-control-rim)]',
         // On: a solid accent fill, and the hairline goes with it. A rim around
         // a filled control is the bezel of a material that is no longer there.
-        'data-[checked]:bg-[var(--lq-accent)] data-[checked]:shadow-none',
-        'data-[indeterminate]:bg-[var(--lq-accent)] data-[indeterminate]:shadow-none',
+        'data-[checked]:bg-[var(--lq-accent)] data-[checked]:text-[var(--lq-accent-fg,#ffffff)] data-[checked]:shadow-none',
+        'data-[indeterminate]:bg-[var(--lq-accent)] data-[indeterminate]:text-[var(--lq-accent-fg,#ffffff)] data-[indeterminate]:shadow-none',
         // An outline rather than a box-shadow ring: `outline-offset` leaves the
         // gap Apple leaves, and unlike a shadow it does not have to know what
         // colour the control is filled with. Same focus treatment as Switch.

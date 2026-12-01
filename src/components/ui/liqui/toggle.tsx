@@ -46,7 +46,7 @@ const toggleVariants = cn(
   'text-[var(--lq-text)] outline-none transition-[background-color,box-shadow,transform] duration-150',
   // On: a solid accent fill in both surfaces, so a toggle means the same thing
   // whether or not it is in a group.
-  'data-[pressed]:bg-[var(--lq-accent)] data-[pressed]:text-white',
+  'data-[pressed]:bg-[var(--lq-accent)] data-[pressed]:text-[var(--lq-accent-fg,#ffffff)]',
   'data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
 );
 

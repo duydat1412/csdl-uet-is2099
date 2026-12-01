@@ -154,12 +154,12 @@ export function SelectContent({
 }
 
 const itemClass =
-  'group flex cursor-default select-none items-center gap-2 lq-corner rounded-[var(--lq-item-radius)] min-h-6 py-[3px] pr-2 pl-1.5 text-[13px] leading-[18px] font-medium text-[var(--lq-text)] outline-none data-[highlighted]:bg-[var(--lq-accent)] data-[highlighted]:text-white data-[disabled]:text-[var(--lq-text-dim)] data-[disabled]:opacity-60';
+  'group flex cursor-default select-none items-center gap-2 lq-corner rounded-[var(--lq-item-radius)] min-h-6 py-[3px] pr-2 pl-1.5 text-[13px] leading-[18px] font-medium text-[var(--lq-text)] outline-none data-[highlighted]:bg-[var(--lq-accent)] data-[highlighted]:text-[var(--lq-accent-fg,#ffffff)] data-[disabled]:text-[var(--lq-text-dim)] data-[disabled]:opacity-60';
 
 export function SelectItem({ children, className, ...props }: BaseSelect.Item.Props) {
   return (
     <BaseSelect.Item {...props} className={cn(itemClass, className)}>
-      <span className="inline-flex w-4 flex-none items-center justify-center text-[var(--lq-text)] group-data-[highlighted]:text-white">
+      <span className="inline-flex w-4 flex-none items-center justify-center text-[var(--lq-text)] group-data-[highlighted]:text-[var(--lq-accent-fg,#ffffff)]">
         <BaseSelect.ItemIndicator className="inline-flex transition-[opacity,transform,scale] duration-100 data-[ending-style]:scale-[0.6] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.6] data-[starting-style]:opacity-0">
           {CheckIcon}
         </BaseSelect.ItemIndicator>

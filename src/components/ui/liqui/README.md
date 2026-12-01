@@ -1,8 +1,8 @@
 # Liqui UI Registry Components
 
-- **Source:** https://liqui.design/docs
+- **Source:** https://liqui.design/docs (`https://github.com/leefanv/liqui-design`)
 - **Locked package versions:** `@liqui-design/glass@0.8.0`, `@base-ui/react@1.9.0`, `@radix-ui/react-icons@1.3.2`
-- **License:** MIT License (Fan Li / Liqui Design — preserved verbatim in every extracted file header)
+- **License:** MIT License (Copyright (c) 2026 Fan Li — see verbatim upstream copy in [`LICENSE`](./LICENSE))
 - **Fetch date:** 2026-12-01
 
 ## Registry Provenance & SHA-256 Checksums

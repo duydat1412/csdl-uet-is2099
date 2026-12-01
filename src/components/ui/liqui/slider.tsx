@@ -380,6 +380,7 @@ export function SliderThumb({ lens = true, className, style, ...props }: SliderT
       */}
       <span
         ref={lensRef}
+        data-liqui-lens="thumb"
         aria-hidden
         style={{
           position: 'absolute',

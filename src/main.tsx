@@ -5,8 +5,11 @@ import './styles/design-system.css';
 import './styles/liqui-theme.css';
 import './styles/glin-decor.css';
 
-const LiquiFixturesPage = lazy(() => import('./platform/ui/LiquiFixturesPage'));
+const LiquiFixturesPage = import.meta.env.DEV
+  ? lazy(() => import('./platform/ui/LiquiFixturesPage'))
+  : null;
 const showLiquiFixtures =
+  import.meta.env.DEV &&
   typeof window !== 'undefined' &&
   new URLSearchParams(window.location.search).get('liqui-fixtures') === '1';
 
@@ -17,7 +20,7 @@ if (!rootEl) {
 
 ReactDOM.createRoot(rootEl).render(
   <React.StrictMode>
-    {showLiquiFixtures ? (
+    {showLiquiFixtures && LiquiFixturesPage ? (
       <Suspense fallback={null}>
         <LiquiFixturesPage />
       </Suspense>

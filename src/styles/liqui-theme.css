@@ -2,37 +2,43 @@
 
 /* STUDYHUB × Liqui Design token mapping for Light, Dark & Portal roots */
 :root {
-  --lq-text: #0f172a;
-  --lq-text-dim: #475569;
-  --lq-tint: rgba(255, 255, 255, 0.72);
-  --lq-tint-deep: rgba(241, 245, 252, 0.56);
-  --lq-rim-hi: rgba(255, 255, 255, 0.9);
-  --lq-rim-lo: rgba(15, 23, 42, 0.12);
-  --lq-shadow: 0 22px 48px rgba(15, 23, 42, 0.16), 0 4px 14px rgba(15, 23, 42, 0.08);
+  --lq-text: var(--text-primary);
+  --lq-text-dim: var(--text-secondary);
+  --lq-tint: var(--glass-bg-strong);
+  --lq-tint-deep: var(--bg-surface);
+  --lq-rim-hi: var(--glass-border);
+  --lq-rim-lo: var(--border-subtle);
+  --lq-shadow: var(--shadow-lg), var(--shadow-sm);
   --lq-highlight: rgba(255, 255, 255, 0.58);
-  --lq-control: rgba(255, 255, 255, 0.8);
-  --lq-control-rim: rgba(15, 23, 42, 0.16);
-  --lq-accent: var(--accent-primary, #007aff);
-  --lq-danger: #dc2626;
-  --lq-danger-text: #991b1b;
+  --lq-control: var(--bg-elevated);
+  --lq-control-rim: var(--border-strong);
+  --lq-accent: var(--accent-primary-hover);
+  --lq-accent-hover: #004fa8;
+  --lq-accent-fg: #ffffff;
+  --lq-danger: #c62828;
+  --lq-danger-hover: #a71d1d;
+  --lq-danger-text: var(--error-text);
   --lq-scrim: rgba(15, 23, 42, 0.34);
 }
 
 [data-theme="dark"],
 html.dark {
-  --lq-text: #f8fafc;
-  --lq-text-dim: #94a3b8;
-  --lq-tint: rgba(22, 33, 56, 0.76);
-  --lq-tint-deep: rgba(12, 19, 34, 0.62);
-  --lq-rim-hi: rgba(255, 255, 255, 0.24);
-  --lq-rim-lo: rgba(255, 255, 255, 0.1);
+  --lq-text: var(--text-primary);
+  --lq-text-dim: var(--text-secondary);
+  --lq-tint: var(--glass-bg-strong);
+  --lq-tint-deep: var(--bg-surface);
+  --lq-rim-hi: var(--glass-border);
+  --lq-rim-lo: var(--border-subtle);
   --lq-shadow: 0 24px 60px rgba(2, 6, 23, 0.62), 0 4px 14px rgba(2, 6, 23, 0.36);
   --lq-highlight: rgba(255, 255, 255, 0.16);
-  --lq-control: rgba(30, 41, 59, 0.72);
-  --lq-control-rim: rgba(255, 255, 255, 0.2);
-  --lq-accent: var(--accent-primary, #4da3ff);
-  --lq-danger: #ef4444;
-  --lq-danger-text: #fecaca;
+  --lq-control: var(--bg-elevated);
+  --lq-control-rim: var(--border-strong);
+  --lq-accent: var(--accent-primary);
+  --lq-accent-hover: var(--accent-primary-hover);
+  --lq-accent-fg: var(--bg-canvas);
+  --lq-danger: #b91c1c;
+  --lq-danger-hover: #991b1b;
+  --lq-danger-text: var(--error-text);
   --lq-scrim: rgba(2, 6, 23, 0.56);
 }
 
@@ -44,52 +50,80 @@ html.dark {
   font-variant-numeric: tabular-nums;
 }
 
-/* Reduced transparency accessibility fallback: solid opaque surfaces, zero blur/refraction */
+/* Reduced transparency accessibility fallback: genuinely opaque solid surfaces, zero blur/refraction */
 @media (prefers-reduced-transparency: reduce) {
-  :root,
-  [data-theme="dark"],
-  html.dark {
-    --lq-tint: var(--bg-surface-solid, #ffffff);
-    --lq-tint-deep: var(--bg-surface-solid, #ffffff);
-    --lq-control: var(--bg-surface-solid, #ffffff);
-    --lq-scrim: rgba(15, 23, 42, 0.65);
+  :root {
+    --lq-tint: var(--bg-surface-solid);
+    --lq-tint-deep: var(--bg-surface-solid);
+    --lq-control: var(--bg-surface-solid);
+    --lq-scrim: rgba(15, 23, 42, 0.72);
   }
 
   [data-theme="dark"],
   html.dark {
-    --lq-tint: var(--bg-surface-solid, #11192a);
-    --lq-tint-deep: var(--bg-surface-solid, #11192a);
-    --lq-control: var(--bg-surface-solid, #11192a);
+    --lq-tint: var(--bg-surface-solid);
+    --lq-tint-deep: var(--bg-surface-solid);
+    --lq-control: var(--bg-surface-solid);
+    --lq-scrim: rgba(2, 6, 23, 0.82);
   }
 
   [class*="lq-"],
   .lq-glass,
+  .lq-surface,
   .liqui-glass,
   .liqui-glass__backdrop,
   .liqui-glass__refract,
-  [data-liqui-glass] {
+  [data-liqui-glass],
+  [data-liqui-backdrop],
+  [data-liqui-lens],
+  [class*="backdrop-blur"] {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }
 
+  .liqui-glass__backdrop,
   .liqui-glass__refract {
     display: none !important;
+  }
+
+  .liqui-glass {
+    background-color: var(--bg-surface-solid) !important;
+  }
+
+  .liqui-glass__tint {
+    opacity: 1 !important;
+    background: var(--bg-surface-solid) !important;
+  }
+
+  [data-liqui-lens="thumb"] {
+    background-color: var(--bg-surface-solid) !important;
+    border: 1px solid var(--border-strong) !important;
+    opacity: 1 !important;
+  }
+
+  [data-liqui-lens="pill"] {
+    background-color: color-mix(in srgb, var(--lq-accent) 18%, var(--bg-surface-solid)) !important;
   }
 }
 
 .reduce-transparency {
-  --lq-tint: var(--bg-surface-solid, #ffffff);
-  --lq-tint-deep: var(--bg-surface-solid, #ffffff);
-  --lq-control: var(--bg-surface-solid, #ffffff);
+  --lq-tint: var(--bg-surface-solid);
+  --lq-tint-deep: var(--bg-surface-solid);
+  --lq-control: var(--bg-surface-solid);
+  --lq-scrim: rgba(15, 23, 42, 0.72);
 }
 
+[data-theme="dark"].reduce-transparency,
 html.dark.reduce-transparency {
-  --lq-tint: var(--bg-surface-solid, #11192a);
-  --lq-tint-deep: var(--bg-surface-solid, #11192a);
-  --lq-control: var(--bg-surface-solid, #11192a);
+  --lq-tint: var(--bg-surface-solid);
+  --lq-tint-deep: var(--bg-surface-solid);
+  --lq-control: var(--bg-surface-solid);
+  --lq-scrim: rgba(2, 6, 23, 0.82);
 }
 
 .reduce-transparency [data-liqui-glass],
+.reduce-transparency [data-liqui-backdrop],
+.reduce-transparency [data-liqui-lens],
 .reduce-transparency [class*="backdrop-blur"],
 .reduce-transparency .liqui-glass,
 .reduce-transparency .liqui-glass__backdrop,
@@ -99,14 +133,57 @@ html.dark.reduce-transparency {
   -webkit-backdrop-filter: none !important;
 }
 
+.reduce-transparency .liqui-glass__backdrop,
 .reduce-transparency .liqui-glass__refract {
   display: none !important;
 }
 
+.reduce-transparency .liqui-glass {
+  background-color: var(--bg-surface-solid) !important;
+}
+
+.reduce-transparency .liqui-glass__tint {
+  opacity: 1 !important;
+  background: var(--bg-surface-solid) !important;
+}
+
+.reduce-transparency [data-liqui-lens="thumb"] {
+  background-color: var(--bg-surface-solid) !important;
+  border: 1px solid var(--border-strong) !important;
+  opacity: 1 !important;
+}
+
+.reduce-transparency [data-liqui-lens="pill"] {
+  background-color: color-mix(in srgb, var(--lq-accent) 18%, var(--bg-surface-solid)) !important;
+}
+
+/* Reduced motion: zero CSS transition & animation durations on actual animated Liqui primitives while keeping focus & keyboard */
 @media (prefers-reduced-motion: reduce) {
   .lq-surface,
-  [data-liqui-motion] {
-    transition-duration: 0.001ms !important;
-    animation-duration: 0.001ms !important;
+  .lq-squircle,
+  [data-liqui-motion],
+  [data-liqui-backdrop],
+  [data-liqui-lens],
+  .liqui-glass,
+  .liqui-glass *,
+  [data-open],
+  [data-closed],
+  [data-starting-style],
+  [data-ending-style],
+  [role="listbox"],
+  [role="dialog"],
+  [role="alertdialog"],
+  [role="tooltip"],
+  [role="tablist"] *,
+  [role="toolbar"] *,
+  [role="switch"],
+  [role="switch"] *,
+  [role="slider"],
+  [role="slider"] * {
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
   }
 }

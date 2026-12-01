@@ -398,6 +398,7 @@ const Pill = React.forwardRef<PillHandle, PillProps>(function Pill(
       )}
       <span
         ref={elementRef}
+        data-liqui-lens="pill"
         aria-hidden
         style={{
           height,

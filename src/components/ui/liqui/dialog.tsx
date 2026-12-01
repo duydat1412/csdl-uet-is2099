@@ -41,7 +41,10 @@ export function DialogContent({
 }: BaseDialog.Popup.Props & { glass?: Partial<LiquiGlassProps> }) {
   return (
     <BaseDialog.Portal>
-      <BaseDialog.Backdrop className="fixed inset-0 z-200 bg-[var(--lq-scrim)] backdrop-blur-[2px] transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
+      <BaseDialog.Backdrop
+        data-liqui-backdrop=""
+        className="fixed inset-0 z-200 bg-[var(--lq-scrim)] backdrop-blur-[2px] transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0"
+      />
       <BaseDialog.Popup
         {...popupProps}
         className={cn(
