@@ -1,7 +1,13 @@
 import React, { useState } from 'react';
-import { CheckCircle2, HelpCircle, Lightbulb } from 'lucide-react';
+import {
+  CheckCircledIcon,
+  LightningBoltIcon,
+  QuestionMarkCircledIcon,
+} from '@radix-ui/react-icons';
+import { Radio, RadioGroup, RadioLabel } from '@/components/ui/liqui/radio-group';
 import { QuizChallenge } from '../../domain/types';
 import { RichText } from '../common/RichText';
+import { Surface } from '../common/Surface';
 
 export interface InlineQuizCheckProps {
   stepId: string;
@@ -35,7 +41,7 @@ export const InlineQuizCheck: React.FC<InlineQuizCheckProps> = ({
   };
 
   return (
-    <div
+    <Surface
       className="mt-4 rounded-xl p-4 border"
       style={{
         backgroundColor: 'var(--bg-surface)',
@@ -44,13 +50,26 @@ export const InlineQuizCheck: React.FC<InlineQuizCheckProps> = ({
       }}
     >
       <div className="flex items-start gap-2 mb-3">
-        <HelpCircle className="w-4 h-4 mt-0.5 shrink-0" style={{ color: 'var(--accent-primary)' }} />
+        <QuestionMarkCircledIcon
+          className="w-4 h-4 mt-0.5 shrink-0"
+          style={{ color: 'var(--accent-primary)' }}
+          aria-hidden
+        />
         <div className="text-sm font-semibold leading-relaxed">
           <RichText content={quiz.prompt} />
         </div>
       </div>
 
-      <div className="space-y-2" role="radiogroup" aria-label={quiz.prompt}>
+      <RadioGroup
+        aria-label={quiz.prompt}
+        value={selectedId}
+        onValueChange={(nextId) => {
+          if (typeof nextId === 'string' && nextId) {
+            handleSelect(nextId);
+          }
+        }}
+        className="gap-2"
+      >
         {quiz.options.map((opt, idx) => {
           const isSelected = selectedId === opt.id;
           const optIsAnswer = opt.id === quiz.correctOptionId;
@@ -67,20 +86,17 @@ export const InlineQuizCheck: React.FC<InlineQuizCheckProps> = ({
           }
 
           return (
-            <button
+            <RadioLabel
               key={opt.id}
-              type="button"
-              role="radio"
-              aria-checked={isSelected}
-              onClick={() => handleSelect(opt.id)}
-              className="w-full text-left px-3.5 py-2.5 rounded-lg border transition-all flex items-start gap-2.5 cursor-pointer"
+              className="w-full px-3.5 py-2.5 rounded-lg border transition-all flex items-start gap-2.5 cursor-pointer"
               style={{
                 backgroundColor: bg,
                 borderColor: border,
               }}
             >
+              <Radio value={opt.id} className="mt-0.5 shrink-0" />
               <span
-                className="font-mono text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5"
+                className="tabular-nums text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5"
                 style={{
                   backgroundColor: isSelected ? 'var(--accent-primary)' : 'var(--bg-subtle)',
                   color: isSelected ? '#FFFFFF' : 'var(--text-secondary)',
@@ -88,20 +104,20 @@ export const InlineQuizCheck: React.FC<InlineQuizCheckProps> = ({
               >
                 {String.fromCharCode(65 + idx)}
               </span>
-              <div className="text-sm flex-1 min-w-0 leading-relaxed">
+              <div className="text-sm flex-1 min-w-0 leading-relaxed font-normal">
                 <RichText content={opt.label} />
               </div>
               {submitted && isSelected && (
                 optIsAnswer ? (
-                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--success-text)' }} />
+                  <CheckCircledIcon className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--success-text)' }} aria-hidden />
                 ) : (
-                  <Lightbulb className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--coach-text)' }} />
+                  <LightningBoltIcon className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--coach-text)' }} aria-hidden />
                 )
               )}
-            </button>
+            </RadioLabel>
           );
         })}
-      </div>
+      </RadioGroup>
 
       {submitted && chosenOption && (
         <div
@@ -120,6 +136,6 @@ export const InlineQuizCheck: React.FC<InlineQuizCheckProps> = ({
           <RichText content={chosenOption.explanation} />
         </div>
       )}
-    </div>
+    </Surface>
   );
 };

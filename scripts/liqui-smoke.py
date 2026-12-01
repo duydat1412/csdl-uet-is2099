@@ -1286,6 +1286,334 @@ def run_dashboard_smoke(url: str, screenshot_dir: Path | None = None) -> None:
     print("DASHBOARD_SMOKE_PASS")
 
 
+def run_learn_smoke(url: str, screenshot_dir: Path | None = None) -> None:
+    if screenshot_dir:
+        screenshot_dir.mkdir(parents=True, exist_ok=True)
+    with sync_playwright() as p:
+        browser = launch_chromium(p)
+        context = browser.new_context(viewport={"width": 1440, "height": 900})
+        page = context.new_page()
+        console_errors: list[str] = []
+        page.on("pageerror", lambda err: console_errors.append(str(err)))
+        page.on(
+            "console",
+            lambda msg: console_errors.append(f"{msg.text} ({msg.location})")
+            if msg.type == "error" and "favicon.ico" not in str(msg.location)
+            else None,
+        )
+
+        # 1. Desktop IS2099 Learn: grouped Lesson Select motion + Escape focus return
+        page.goto(url, wait_until="networkidle")
+        page.get_by_role("tab", name="Học tập").click()
+        page.wait_for_timeout(440)
+        lesson_sel = page.get_by_test_id("lesson-switcher-select")
+        lesson_sel.wait_for(state="visible", timeout=4000)
+
+        lesson_sel.focus()
+        lesson_sel.click()
+        popup_sel = '[role="listbox"]'
+        open_traj = sample_style_trajectory(page, popup_sel, duration_ms=220, interval_ms=14)
+        assert any(s.get("present") for s in open_traj), "Lesson Select popup did not open"
+        page.get_by_role("option", name=re.compile(r"^1\.2\b")).click()
+        page.wait_for_timeout(220)
+        assert "1.2" in (page.locator("#lq-scene-panel-learn h1").text_content() or ""), (
+            "Lesson Select did not update Learn heading to 1.2"
+        )
+
+        lesson_sel.focus()
+        lesson_sel.click()
+        page.wait_for_timeout(160)
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(200)
+        assert page.evaluate("() => document.activeElement?.getAttribute('data-testid')") == "lesson-switcher-select", (
+            "Lesson Select did not restore focus after Escape"
+        )
+
+        if screenshot_dir:
+            page.screenshot(path=str(screenshot_dir / "task4-learn-desktop-light.png"))
+
+        # 2. Focus Switch + Alt+F sync and Learn heading DOM node preservation
+        page.evaluate("() => { window.__lqLearnH1 = document.querySelector('#lq-scene-panel-learn h1'); }")
+        focus_sw = page.get_by_role("switch", name="Tập trung")
+        assert focus_sw.get_attribute("aria-checked") == "false"
+        focus_sw.click()
+        page.wait_for_timeout(140)
+        assert focus_sw.get_attribute("aria-checked") == "true"
+        assert page.locator(".lq-shell__header").count() == 0, "Focus Switch did not hide shell chrome"
+        assert page.evaluate("() => window.__lqLearnH1 === document.querySelector('#lq-scene-panel-learn h1')"), (
+            "Focus Switch remounted Learn heading DOM node"
+        )
+        page.keyboard.press("Alt+f")
+        page.wait_for_timeout(140)
+        assert focus_sw.get_attribute("aria-checked") == "false"
+        assert page.locator(".lq-shell__header").count() == 1, "Alt+F did not restore shell chrome"
+        assert page.evaluate("() => window.__lqLearnH1 === document.querySelector('#lq-scene-panel-learn h1')"), (
+            "Alt+F remounted Learn heading DOM node"
+        )
+
+        # 3. ReferenceDrawer: MAT1052 Z/t table scroll + course-aware tab fallback + Escape trigger focus return
+        course_sel = page.get_by_test_id("global-course-select")
+        course_sel.click()
+        page.wait_for_timeout(160)
+        page.get_by_role("option", name=re.compile("Xác suất Thống kê", re.I)).click()
+        page.wait_for_timeout(220)
+
+        ref_btn = page.get_by_test_id("open-reference-drawer-btn")
+        ref_btn.focus()
+        ref_btn.click()
+        drawer_sel = '[role="dialog"][aria-label="Sổ tay Ký hiệu và Công thức chuẩn UET"]'
+        drawer_traj = sample_style_trajectory(page, drawer_sel, duration_ms=420, interval_ms=16)
+        assert any(s.get("present") for s in drawer_traj), "ReferenceDrawer did not open"
+        assert page.locator(drawer_sel).get_attribute("data-swipe-direction") == "right", (
+            "Desktop ReferenceDrawer must dock to right"
+        )
+
+        page.get_by_role("tab", name=re.compile("Bảng tra Z & Student-t", re.I)).click()
+        page.wait_for_timeout(220)
+        scroll_metrics = page.evaluate(
+            """() => {
+                const sc = document.querySelector('[data-testid="reference-drawer-scroll"]');
+                if (!sc) return null;
+                sc.scrollTop = 120;
+                return { sh: sc.scrollHeight, ch: sc.clientHeight, st: sc.scrollTop };
+            }"""
+        )
+        assert scroll_metrics and scroll_metrics["sh"] > scroll_metrics["ch"] and scroll_metrics["st"] > 0, (
+            f"ReferenceDrawer Z/t body failed scroll check: {scroll_metrics}"
+        )
+        if screenshot_dir:
+            page.screenshot(path=str(screenshot_dir / "task4-learn-drawer-desktop.png"))
+
+        page.keyboard.press("Escape")
+        page.locator(drawer_sel).wait_for(state="detached", timeout=3000)
+        page.wait_for_timeout(60)
+        assert page.evaluate("() => document.activeElement?.getAttribute('data-testid')") == "open-reference-drawer-btn", (
+            f"ReferenceDrawer did not restore focus to Sổ tay Ký hiệu trigger after Escape (got {page.evaluate('() => document.activeElement?.outerHTML')})"
+        )
+
+        # Mobile 390x844 bottom sheet + close button focus return
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.wait_for_timeout(160)
+        ref_btn.focus()
+        ref_btn.click()
+        page.locator(drawer_sel).wait_for(state="visible", timeout=3000)
+        assert page.locator(drawer_sel).get_attribute("data-swipe-direction") == "down", (
+            "Mobile ReferenceDrawer must use bottom sheet (down)"
+        )
+        page.get_by_role("button", name="Đóng sổ tay").click()
+        page.locator(drawer_sel).wait_for(state="detached", timeout=3000)
+        page.wait_for_timeout(60)
+        assert page.evaluate("() => document.activeElement?.getAttribute('data-testid')") == "open-reference-drawer-btn", (
+            f"Mobile ReferenceDrawer did not restore focus to trigger after close button (got {page.evaluate('() => document.activeElement?.outerHTML')})"
+        )
+
+        # 4. PHI1002 Dual-Coding image + text anchor + TipTap range selection + resize + reload
+        page.set_viewport_size({"width": 1440, "height": 900})
+        page.wait_for_timeout(160)
+        course_sel.click()
+        page.wait_for_timeout(160)
+        page.get_by_role("option", name=re.compile("CNXHKH|PHI1002", re.I)).click()
+        page.wait_for_timeout(280)
+
+        page.get_by_role("button", name=re.compile("Tóm tắt nhớ ảnh", re.I)).click()
+        page.wait_for_timeout(160)
+
+        # Wait for q1-b1 mnemonic image load + decode
+        q1_img_ok = page.wait_for_function(
+            """() => {
+                const img = document.querySelector('[data-testid="essay-summary-reading-q1-b1"] img');
+                return Boolean(img && img.complete && img.naturalWidth > 0 && img.src.includes('q1-b1.jpg'));
+            }""",
+            timeout=5000,
+        )
+        assert q1_img_ok, "PHI1002 q1-b1 mnemonic image did not load"
+
+        # Check block without artwork (cnxhkh-q03 -> q3-b1 keeps text anchor, 0 imgs)
+        lesson_sel.click()
+        page.wait_for_timeout(160)
+        page.get_by_role("option", name=re.compile(r"^Câu 3\b", re.I)).click()
+        page.wait_for_timeout(220)
+        page.get_by_role("button", name=re.compile("Tóm tắt nhớ ảnh", re.I)).click()
+        page.wait_for_timeout(160)
+        assert page.locator('[data-testid^="essay-summary-reading-"] img').count() == 0, (
+            "Text-anchor-only PHI1002 question unexpectedly rendered mnemonic images"
+        )
+        assert page.locator('[data-testid^="essay-summary-reading-"]').first.text_content()
+
+        # Return to Question 1, open Block 1 editor -> image hides, TipTap preserves range across Font/Size Selects
+        lesson_sel.click()
+        page.wait_for_timeout(160)
+        page.get_by_role("option", name=re.compile(r"^Câu 1\b", re.I)).click()
+        page.wait_for_timeout(220)
+        page.get_by_role("button", name=re.compile(r"Đã đọc xong", re.I)).first.click()
+        page.wait_for_timeout(200)
+        assert page.locator('[data-testid="essay-summary-reading-q1-b1"] img').count() == 0, (
+            "q1-b1 mnemonic image remained visible after opening editor"
+        )
+
+        editor_loc = page.locator('[aria-label^="Bài viết phần "]').first
+        editor_loc.wait_for(state="visible", timeout=3000)
+        editor_loc.click()
+        page.keyboard.type("Mở đầu Cụm từ cần tô đoạn cuối.")
+        page.keyboard.press("Enter")
+        page.keyboard.type("Khối hai giữ nguyên.")
+        page.wait_for_timeout(120)
+
+        # Select strictly 'Cụm từ cần tô' inside Paragraph 1 and store exact DOM reference
+        selected_ok = page.evaluate(
+            """() => {
+                const ed = document.querySelector('[aria-label^="Bài viết phần "]');
+                window.__lqPhiEditor = ed;
+                const p0 = ed?.querySelectorAll('p')[0];
+                const tn = p0?.firstChild;
+                if (!tn || !tn.textContent) return false;
+                const start = tn.textContent.indexOf('Cụm từ cần tô');
+                if (start < 0) return false;
+                const r = document.createRange();
+                r.setStart(tn, start);
+                r.setEnd(tn, start + 'Cụm từ cần tô'.length);
+                const sel = window.getSelection();
+                sel.removeAllRanges();
+                sel.addRange(r);
+                document.dispatchEvent(new Event('selectionchange'));
+                return true;
+            }"""
+        )
+        assert selected_ok, "Could not select substring inside PHI1002 TipTap editor"
+        page.wait_for_timeout(80)
+
+        page.get_by_label("Phông chữ").click()
+        page.wait_for_timeout(140)
+        page.get_by_role("option", name=re.compile("Trang trọng", re.I)).click()
+        page.wait_for_timeout(220)
+
+        page.get_by_label("Cỡ chữ").click()
+        page.wait_for_timeout(140)
+        page.get_by_role("option", name="19px").click()
+        page.wait_for_timeout(240)
+
+        range_audit = page.evaluate(
+            """() => {
+                const ed = document.querySelector('[aria-label^="Bài viết phần "]');
+                const ps = ed?.querySelectorAll('p') || [];
+                const p0Html = ps[0]?.innerHTML || '';
+                const p1Html = ps[1]?.innerHTML || '';
+                const sel = window.getSelection();
+                return {
+                    p0Html,
+                    p1Html,
+                    selInP0: Boolean(sel && sel.rangeCount > 0 && ps[0]?.contains(sel.anchorNode)),
+                    spans: [...(ps[0]?.querySelectorAll('span[style]') || [])].map(s => ({ text: s.textContent, style: s.getAttribute('style') })),
+                };
+            }"""
+        )
+        assert (
+            range_audit["selInP0"]
+            and "19px" in range_audit["p0Html"]
+            and "Georgia" in range_audit["p0Html"]
+            and "19px" not in range_audit["p1Html"]
+            and any("Cụm từ cần tô" in sp["text"] for sp in range_audit["spans"])
+        ), f"TipTap range preservation failed across Font/Size Liqui Selects: {range_audit}"
+
+        # Mobile 390px pane switch + resize back to desktop 1280px must preserve exact DOM editor + draft + selection
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.wait_for_timeout(160)
+        page.get_by_role("tab", name="Sơ đồ & Tổng điểm").click()
+        page.wait_for_timeout(200)
+        page.get_by_role("tab", name="Đọc & Viết theo phần").click()
+        page.wait_for_timeout(200)
+
+        if screenshot_dir:
+            page.get_by_role("button", name="Chế độ Tối").click()
+            page.wait_for_timeout(140)
+            page.screenshot(path=str(screenshot_dir / "task4-learn-phi-mobile-dark.png"))
+            page.get_by_role("button", name="Chế độ Sáng").click()
+            page.wait_for_timeout(120)
+
+        page.set_viewport_size({"width": 1280, "height": 800})
+        page.wait_for_timeout(160)
+        same_editor_and_draft = page.evaluate(
+            """() => {
+                const ed = document.querySelector('[aria-label^="Bài viết phần "]');
+                return {
+                    sameDom: ed === window.__lqPhiEditor,
+                    count: document.querySelectorAll('[aria-label^="Bài viết phần "]').length,
+                    html: ed?.innerHTML || '',
+                };
+            }"""
+        )
+        assert (
+            same_editor_and_draft["sameDom"]
+            and same_editor_and_draft["count"] == 1
+            and "Cụm từ cần tô" in same_editor_and_draft["html"]
+            and "19px" in same_editor_and_draft["html"]
+        ), f"Editor instance or draft lost across mobile tab & resize: {same_editor_and_draft}"
+
+        # Reload persists draft & formatting
+        page.reload(wait_until="networkidle")
+        page.wait_for_timeout(280)
+        reloaded_editor_html = page.locator('[aria-label^="Bài viết phần "]').first.evaluate("el => el.innerHTML")
+        assert "Cụm từ cần tô" in reloaded_editor_html and "19px" in reloaded_editor_html, (
+            f"Draft/formatting lost after reload: {reloaded_editor_html}"
+        )
+
+        # 5. Viewport horizontal overflow sweep on Learn (1440, 1024, 768, 390, 320)
+        overflow_report: dict[int, int] = {}
+        for vw, vh in ((1440, 900), (1024, 768), (768, 1024), (390, 844), (320, 568)):
+            page.set_viewport_size({"width": vw, "height": vh})
+            page.wait_for_timeout(160)
+            ov = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+            assert ov <= 0, f"Learn horizontal overflow at {vw}px: +{ov}px"
+            overflow_report[vw] = ov
+
+        # 6. Locked RichEssayEditor in Chromium (PHI1002 Luyện đề submit locks toolbar + Select)
+        page.set_viewport_size({"width": 1440, "height": 900})
+        page.wait_for_timeout(140)
+        page.get_by_role("tab", name="Luyện đề").click()
+        page.wait_for_timeout(240)
+        page.get_by_role("button", name=re.compile("Bắt đầu làm đề", re.I)).click()
+        page.wait_for_timeout(180)
+        page.get_by_role("button", name=re.compile("^Nộp bài", re.I)).click()
+        page.wait_for_timeout(180)
+        locked_check = page.evaluate(
+            """() => {
+                const ed = document.querySelector('[aria-label^="Bài làm Câu "]');
+                const fontTrigger = document.querySelector('[aria-label="Phông chữ"]');
+                const sizeTrigger = document.querySelector('[aria-label="Cỡ chữ"]');
+                const boldBtn = document.querySelector('[aria-label="In đậm"]');
+                return {
+                    ce: ed?.getAttribute('contenteditable'),
+                    fontDisabled: fontTrigger?.getAttribute('aria-disabled') === 'true' || fontTrigger?.hasAttribute('data-disabled'),
+                    sizeDisabled: sizeTrigger?.getAttribute('aria-disabled') === 'true' || sizeTrigger?.hasAttribute('data-disabled'),
+                    boldDisabled: Boolean(boldBtn?.hasAttribute('disabled')),
+                };
+            }"""
+        )
+        assert (
+            locked_check["ce"] == "false"
+            and locked_check["fontDisabled"]
+            and locked_check["sizeDisabled"]
+            and locked_check["boldDisabled"]
+        ), f"Locked RichEssayEditor did not disable controls in Chromium: {locked_check}"
+
+        assert not console_errors, f"Console errors during learn smoke: {console_errors}"
+        browser.close()
+
+    print(
+        json.dumps(
+            {
+                "drawerScrolled": scroll_metrics,
+                "tipTapRangeHtml": range_audit["p0Html"],
+                "overflowPx": overflow_report,
+                "lockedEditor": locked_check,
+            },
+            indent=2,
+            ensure_ascii=False,
+        )
+    )
+    print("LEARN_SMOKE_PASS")
+
+
 def run_prod_check(url: str) -> None:
     fixture_url = urljoin(url.rstrip("/") + "/", "?liqui-fixtures=1")
     with sync_playwright() as p:
@@ -1316,7 +1644,7 @@ def run_prod_check(url: str) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="http://127.0.0.1:5198")
-    parser.add_argument("--mode", choices=["baseline", "fixtures", "prod-check", "shell-smoke", "dashboard-smoke"], default="fixtures")
+    parser.add_argument("--mode", choices=["baseline", "fixtures", "prod-check", "shell-smoke", "dashboard-smoke", "learn-smoke"], default="fixtures")
     parser.add_argument("--dist", default="dist")
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("--screenshot-dir", default="")
@@ -1337,6 +1665,10 @@ def main() -> int:
         if args.mode == "dashboard-smoke":
             sdir = Path(args.screenshot_dir) if args.screenshot_dir else None
             run_dashboard_smoke(args.url, sdir)
+            return 0
+        if args.mode == "learn-smoke":
+            sdir = Path(args.screenshot_dir) if args.screenshot_dir else None
+            run_learn_smoke(args.url, sdir)
             return 0
         run_fixtures_smoke(args.url, repeat=args.repeat)
         return 0

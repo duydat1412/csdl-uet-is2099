@@ -40,6 +40,7 @@ export const LearnPage: React.FC<LearnPageProps> = ({
   const [predictionChoiceByStep, setPredictionChoiceByStep] = useState<Record<string, string>>({});
   const storyScrollRef = useRef<HTMLDivElement | null>(null);
   const stepRefs = useRef<Record<number, HTMLElement | null>>({});
+  const referenceButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const flatEntries = useMemo<FlatLessonEntry[]>(() => {
     const out: FlatLessonEntry[] = [];
@@ -124,6 +125,7 @@ export const LearnPage: React.FC<LearnPageProps> = ({
         nextLesson={nextLesson}
         onOpenReference={() => setReferenceOpen(true)}
         onJumpToStep={handleJumpToStep}
+        referenceButtonRef={referenceButtonRef}
       />
 
       {matchedEssayQuestion ? (
@@ -186,6 +188,7 @@ export const LearnPage: React.FC<LearnPageProps> = ({
       <ReferenceDrawer
         open={drawerVisible}
         course={course}
+        returnFocusRef={referenceButtonRef}
         onClose={() => {
           setReferenceOpen(false);
           onCloseExternalReference?.();

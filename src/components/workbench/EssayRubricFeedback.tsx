@@ -1,5 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, CheckCircle2, ClipboardCheck, Quote, Sparkles } from 'lucide-react';
+import {
+  BookmarkIcon,
+  CheckCircledIcon,
+  CheckIcon,
+  LightningBoltIcon,
+  ReaderIcon,
+} from '@radix-ui/react-icons';
+import { Button } from '@/components/ui/liqui/button';
+import { Surface } from '../common/Surface';
 import {
   getCriteriaForBlock,
   scoreBlockRubric,
@@ -151,7 +159,7 @@ export const EssayRubricFeedback: React.FC<EssayRubricFeedbackProps> = ({
           : 'Chưa chấm';
 
   return (
-    <div
+    <Surface
       className="rounded-2xl border p-4 space-y-4"
       style={{
         backgroundColor: 'var(--bg-surface)',
@@ -193,19 +201,16 @@ export const EssayRubricFeedback: React.FC<EssayRubricFeedbackProps> = ({
         </div>
 
         {onConfirmSelfGrade && (
-          <button
+          <Button
             type="button"
+            variant="glass"
+            size="sm"
             onClick={() => setSelfMode((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer"
-            style={{
-              backgroundColor: selfMode ? 'var(--accent-soft)' : 'var(--bg-subtle)',
-              borderColor: selfMode ? 'var(--accent-border)' : 'var(--border-subtle)',
-              color: selfMode ? 'var(--accent-primary)' : 'var(--text-primary)',
-            }}
+            className="cursor-pointer"
           >
-            <ClipboardCheck className="w-3.5 h-3.5" />
+            <CheckIcon className="w-3.5 h-3.5" aria-hidden />
             <span>{selfMode ? 'Đóng bảng tự chấm' : 'Tự chấm theo barem'}</span>
-          </button>
+          </Button>
         )}
       </div>
 
@@ -278,7 +283,7 @@ export const EssayRubricFeedback: React.FC<EssayRubricFeedbackProps> = ({
                       color: 'var(--text-secondary)',
                     }}
                   >
-                    <Quote className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                    <BookmarkIcon className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden />
                     <span>“{assessment.evidence}”</span>
                   </blockquote>
                 )}
@@ -291,7 +296,7 @@ export const EssayRubricFeedback: React.FC<EssayRubricFeedbackProps> = ({
                       className="inline-flex items-center gap-1 text-xs font-semibold cursor-pointer underline-offset-2 hover:underline"
                       style={{ color: 'var(--accent-primary)' }}
                     >
-                      <BookOpen className="w-3.5 h-3.5" />
+                      <ReaderIcon className="w-3.5 h-3.5" aria-hidden />
                       <span>Đọc lại khối liên quan</span>
                     </button>
                   </div>
@@ -312,7 +317,7 @@ export const EssayRubricFeedback: React.FC<EssayRubricFeedbackProps> = ({
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-xs font-bold flex items-center gap-1.5" style={{ color: 'var(--accent-primary)' }}>
-              <Sparkles className="w-3.5 h-3.5" />
+              <LightningBoltIcon className="w-3.5 h-3.5" aria-hidden />
               <span>Đối chiếu từng tiêu chí barem (tự chấm)</span>
             </div>
             <div className="text-xs font-bold tabular-nums">
@@ -379,18 +384,18 @@ export const EssayRubricFeedback: React.FC<EssayRubricFeedbackProps> = ({
           </div>
 
           <div className="flex justify-end">
-            <button
+            <Button
               type="button"
+              variant="accent"
               onClick={handleConfirmSelf}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
-              style={{ backgroundColor: 'var(--accent-primary)', color: '#FFFFFF' }}
+              className="cursor-pointer"
             >
-              <CheckCircle2 className="w-4 h-4" />
+              <CheckCircledIcon className="w-4 h-4" aria-hidden />
               <span>Xác nhận điểm tự chấm</span>
-            </button>
+            </Button>
           </div>
         </div>
       )}
-    </div>
+    </Surface>
   );
 };

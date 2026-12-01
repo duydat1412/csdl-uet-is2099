@@ -1,22 +1,33 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  BookOpen,
-  CheckCircle2,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Circle,
-  Focus,
-  Lock,
-  Monitor,
-  Moon,
-  Pause,
-  Play,
-  RotateCcw,
-  Sun,
-  Timer,
-  Unlock,
-} from 'lucide-react';
+  CheckCircledIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  DesktopIcon,
+  LockClosedIcon,
+  LockOpen1Icon,
+  MoonIcon,
+  PauseIcon,
+  PlayIcon,
+  ReaderIcon,
+  ResetIcon,
+  SunIcon,
+  TimerIcon,
+} from '@radix-ui/react-icons';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectGroupLabel,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/liqui/select';
+import { Switch, SwitchLabel } from '@/components/ui/liqui/switch';
+import { Toggle } from '@/components/ui/liqui/toggle';
+import { ToggleGroup } from '@/components/ui/liqui/toggle-group';
+import { Toolbar, ToolbarButton, ToolbarGroup, ToolbarSeparator } from '@/components/ui/liqui/toolbar';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/liqui/tooltip';
 import { LessonSpec, ModuleSpec } from '../../domain/types';
 import { useHub } from '../../platform/store/hubStore';
 import { ThemeMode, useProgress } from '../../store/progressStore';
@@ -31,6 +42,7 @@ export interface TopStudyBarProps {
   onJumpToStep: (stepIndex: number) => void;
   embedded?: boolean;
   courseLabel?: string;
+  referenceButtonRef?: React.RefObject<HTMLButtonElement | null>;
 }
 
 export const TopStudyBar: React.FC<TopStudyBarProps> = ({
@@ -43,6 +55,7 @@ export const TopStudyBar: React.FC<TopStudyBarProps> = ({
   onJumpToStep,
   embedded = false,
   courseLabel = 'UET · IS2099',
+  referenceButtonRef,
 }) => {
   const {
     state,
@@ -56,10 +69,8 @@ export const TopStudyBar: React.FC<TopStudyBarProps> = ({
   } = useProgress();
 
   const { state: hubState, toggleFocusMode } = useHub();
-  const [switcherOpen, setSwitcherOpen] = useState(false);
   const [sprintSeconds, setSprintSeconds] = useState(15 * 60);
   const [sprintRunning, setSprintRunning] = useState(false);
-  const popoverRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!sprintRunning) return;
@@ -89,390 +100,350 @@ export const TopStudyBar: React.FC<TopStudyBarProps> = ({
     ? currentLesson.steps.length - 1
     : getUnlockedStepIndex(currentLesson.id);
 
-  useEffect(() => {
-    if (!switcherOpen) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSwitcherOpen(false);
-    };
-    const handleClickOutside = (e: MouseEvent) => {
-      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
-        setSwitcherOpen(false);
-      }
-    };
-    document.addEventListener('keydown', handleKey);
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      document.removeEventListener('keydown', handleKey);
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [switcherOpen]);
-
   const themeOptions: Array<{ mode: ThemeMode; label: string; Icon: React.FC<{ className?: string }> }> = [
-    { mode: 'light', label: 'Giao diện Sáng', Icon: Sun },
-    { mode: 'dark', label: 'Giao diện Tối', Icon: Moon },
-    { mode: 'system', label: 'Theo hệ thống', Icon: Monitor },
+    { mode: 'light', label: 'Giao diện Sáng', Icon: SunIcon },
+    { mode: 'dark', label: 'Giao diện Tối', Icon: MoonIcon },
+    { mode: 'system', label: 'Theo hệ thống', Icon: DesktopIcon },
   ];
 
   return (
-    <div
-      className={`${embedded ? 'relative z-30 ios-frosted-panel' : 'sticky top-0 z-40'} h-12 w-full select-none border-b px-3 sm:px-4 flex items-center justify-between gap-2`}
-      style={
-        embedded
-          ? { borderColor: 'var(--border-subtle)' }
-          : {
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-subtle)',
-            }
-      }
-    >
-      {/* Left: Course tag + Lesson Switcher */}
-      <div className="relative flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1" ref={popoverRef}>
-        {!embedded && (
-          <span
-            className="hidden sm:inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold tracking-wide uppercase shrink-0"
-            style={{
-              backgroundColor: 'var(--accent-soft)',
-              color: 'var(--accent-primary)',
-              border: '1px solid var(--accent-border)',
-            }}
-          >
-            {courseLabel}
-          </span>
-        )}
-
-        <button
-          type="button"
-          onClick={() => setSwitcherOpen((o) => !o)}
-          aria-expanded={switcherOpen}
-          aria-haspopup="dialog"
-          className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-md text-xs sm:text-sm font-medium transition-colors min-w-0 max-w-full sm:max-w-[380px] md:max-w-[440px] cursor-pointer"
-          style={{
-            backgroundColor: switcherOpen ? 'var(--bg-subtle)' : 'transparent',
-            color: 'var(--text-primary)',
-            border: '1px solid var(--border-subtle)',
-          }}
-        >
-          <span
-            className="font-mono text-xs font-semibold shrink-0"
-            style={{ color: 'var(--accent-primary)' }}
-          >
-            {currentLesson.orderLabel}
-          </span>
-          <span className="truncate">{currentLesson.title}</span>
-          <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-70" />
-        </button>
-
-        {switcherOpen && (
-          <div
-            role="dialog"
-            aria-label={`Danh sách bài học ${courseLabel}`}
-            className="absolute left-0 top-11 w-[calc(100vw-1.5rem)] sm:w-[540px] max-h-[80vh] overflow-y-auto rounded-xl p-4 z-50"
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              border: '1px solid var(--border-strong)',
-              boxShadow: 'var(--shadow-lg)',
-            }}
-          >
-            <div
-              className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b"
-              style={{ borderColor: 'var(--border-subtle)' }}
-            >
-              <div>
-                <div className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-                  Lộ trình {courseLabel} · {modules.length} Chặng · {totalLessons} Bài
-                </div>
-                <div className="text-sm font-semibold mt-0.5">
-                  Đã hoàn thành {completedCount}/{totalLessons} bài học
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={toggleFreeNavigationMode}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer"
-                  style={{
-                    backgroundColor: state.freeNavigationMode ? 'var(--accent-soft)' : 'var(--bg-subtle)',
-                    color: state.freeNavigationMode ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                    border: `1px solid ${state.freeNavigationMode ? 'var(--accent-border)' : 'var(--border-subtle)'}`,
-                  }}
-                  title="Bật để xem tự do mọi bước không cần mở khóa tuần tự"
-                >
-                  {state.freeNavigationMode ? (
-                    <Unlock className="w-3.5 h-3.5" />
-                  ) : (
-                    <Lock className="w-3.5 h-3.5" />
-                  )}
-                  <span>{state.freeNavigationMode ? 'Ôn thi tự do: Bật' : 'Học dẫn dắt'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (window.confirm('Đặt lại tiến độ học tập về ban đầu?')) {
-                      resetProgress();
-                      setSwitcherOpen(false);
-                    }
-                  }}
-                  className="p-1.5 rounded-md transition-colors cursor-pointer"
-                  style={{
-                    color: 'var(--text-muted)',
-                    border: '1px solid var(--border-subtle)',
-                  }}
-                  title="Đặt lại tiến độ"
-                  aria-label="Đặt lại tiến độ"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              {modules.map((mod) => (
-                <div key={mod.id}>
-                  <div className="flex items-center justify-between mb-1.5 px-1">
-                    <span className="text-xs font-bold uppercase tracking-wide" style={{ color: 'var(--accent-primary)' }}>
-                      Chặng {mod.order}: {mod.title}
-                    </span>
-                    <span className="font-mono text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                      {mod.sourceFile}
-                    </span>
-                  </div>
-                  <div className="space-y-1">
-                    {mod.lessons.map((lesson) => {
-                      const isCurrent = lesson.id === currentLesson.id;
-                      const isDone = isLessonCompleted(lesson.id);
-                      return (
-                        <button
-                          key={lesson.id}
-                          type="button"
-                          onClick={() => {
-                            selectLesson(lesson.id);
-                            setSwitcherOpen(false);
-                          }}
-                          className="w-full text-left px-2.5 py-2 rounded-lg flex items-start justify-between gap-2 transition-colors cursor-pointer"
-                          style={{
-                            backgroundColor: isCurrent ? 'var(--accent-soft)' : 'transparent',
-                            border: isCurrent
-                              ? '1px solid var(--accent-border)'
-                              : '1px solid transparent',
-                          }}
-                        >
-                          <div className="flex items-start gap-2 min-w-0">
-                            {isDone ? (
-                              <CheckCircle2
-                                className="w-4 h-4 mt-0.5 shrink-0"
-                                style={{ color: 'var(--success-text)' }}
-                              />
-                            ) : (
-                              <Circle
-                                className="w-4 h-4 mt-0.5 shrink-0 opacity-45"
-                                style={{ color: isCurrent ? 'var(--accent-primary)' : 'var(--text-muted)' }}
-                              />
-                            )}
-                            <div className="min-w-0">
-                              <div className="text-xs sm:text-sm font-medium leading-snug">
-                                <span className="font-mono font-semibold mr-1.5" style={{ color: 'var(--accent-primary)' }}>
-                                  {lesson.orderLabel}
-                                </span>
-                                {lesson.title}
-                              </div>
-                              <div className="text-[11px] truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                                {lesson.slideRange} · ~{lesson.estimatedMinutes} phút
-                              </div>
-                            </div>
-                          </div>
-                          {isCurrent && (
-                            <span
-                              className="text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0"
-                              style={{
-                                backgroundColor: 'var(--accent-primary)',
-                                color: '#FFFFFF',
-                              }}
-                            >
-                              Đang học
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Center: Micro-step progress dots */}
-      <nav
-        aria-label="Tiến độ các bước trong bài học"
-        className="hidden lg:flex items-center gap-1.5 px-2"
+    <TooltipProvider delay={300}>
+      <div
+        data-testid="top-study-bar"
+        className={`${embedded ? 'relative z-30' : 'sticky top-0 z-40'} min-h-12 w-full select-none border-b px-2.5 sm:px-4 py-1.5 flex items-center justify-between gap-2`}
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-subtle)',
+        }}
       >
-        <span className="text-[11px] font-medium mr-1" style={{ color: 'var(--text-muted)' }}>
-          Chặng {currentModule.order} · Bước {Math.min(activeStepIdx + 1, currentLesson.steps.length)}/{currentLesson.steps.length}
-        </span>
-        {currentLesson.steps.map((step, idx) => {
-          const isUnlocked = idx <= unlockedIdx;
-          const isActive = idx === activeStepIdx;
-          return (
-            <button
-              key={step.id}
-              type="button"
-              disabled={!isUnlocked}
-              onClick={() => onJumpToStep(idx)}
-              title={`${idx + 1}. ${step.phaseLabel}: ${step.title}`}
-              aria-label={`Bước ${idx + 1}: ${step.title}`}
-              className="h-2 rounded-full transition-all cursor-pointer disabled:cursor-not-allowed"
+        {/* Left: Course badge (standalone only) + Grouped Lesson Select */}
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          {!embedded && (
+            <span
+              className="hidden sm:inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold tracking-wide uppercase shrink-0 tabular-nums"
               style={{
-                width: isActive ? '24px' : '10px',
-                backgroundColor: isActive
-                  ? 'var(--accent-primary)'
-                  : isUnlocked
-                    ? 'var(--border-strong)'
-                    : 'var(--border-subtle)',
-                opacity: isUnlocked ? 1 : 0.45,
+                backgroundColor: 'var(--accent-soft)',
+                color: 'var(--accent-primary)',
+                border: '1px solid var(--accent-border)',
               }}
+            >
+              {courseLabel}
+            </span>
+          )}
+
+          <Select
+            value={currentLesson.id}
+            onValueChange={(lessonId) => {
+              if (typeof lessonId === 'string' && lessonId) {
+                selectLesson(lessonId);
+              }
+            }}
+          >
+            <SelectTrigger
+              data-testid="lesson-switcher-select"
+              aria-label={`Chọn bài học · ${currentLesson.orderLabel} · ${currentLesson.title}`}
+              glass={{ radius: 18, blur: 1, refraction: 46, bezel: 12 }}
+              className="!min-w-0 w-auto max-w-full sm:max-w-[360px] md:max-w-[420px] min-h-[44px] sm:min-h-[36px] cursor-pointer"
+            >
+              <SelectValue className="flex items-center gap-1.5 min-w-0 text-xs sm:text-[13px] font-medium">
+                <span
+                  className="tabular-nums font-semibold shrink-0"
+                  style={{ color: 'var(--accent-primary)' }}
+                >
+                  {currentLesson.orderLabel}
+                </span>
+                <span className="truncate">{currentLesson.title}</span>
+              </SelectValue>
+            </SelectTrigger>
+
+            <SelectContent className="w-[min(calc(100vw-1.5rem),480px)] max-h-[75vh]">
+              <div
+                className="px-2.5 py-2 mb-1 border-b text-[11px] flex items-center justify-between gap-2"
+                style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+              >
+                <span className="font-semibold uppercase tracking-wide tabular-nums">
+                  {courseLabel} · {modules.length} chặng
+                </span>
+                <span className="tabular-nums font-medium">
+                  {completedCount}/{totalLessons} bài xong
+                </span>
+              </div>
+
+              {modules.map((mod) => (
+                <SelectGroup key={mod.id}>
+                  <SelectGroupLabel>
+                    Chặng {mod.order}: {mod.title}
+                  </SelectGroupLabel>
+                  {mod.lessons.map((lesson) => {
+                    const isDone = isLessonCompleted(lesson.id);
+                    return (
+                      <SelectItem
+                        key={lesson.id}
+                        value={lesson.id}
+                        label={`${lesson.orderLabel} · ${lesson.title}`}
+                      >
+                        <span className="inline-flex items-center gap-1.5 min-w-0">
+                          {isDone && (
+                            <CheckCircledIcon
+                              className="w-3.5 h-3.5 shrink-0"
+                              style={{ color: 'var(--success-text)' }}
+                              aria-hidden
+                            />
+                          )}
+                          <span
+                            className="tabular-nums font-semibold shrink-0"
+                            style={{ color: 'var(--accent-primary)' }}
+                          >
+                            {lesson.orderLabel}
+                          </span>{' '}
+                          <span className="truncate">{lesson.title}</span>
+                        </span>
+                      </SelectItem>
+                    );
+                  })}
+                </SelectGroup>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {/* Center: Micro-step progress dots */}
+        <nav
+          aria-label="Tiến độ các bước trong bài học"
+          className="hidden xl:flex items-center gap-1.5 px-2 shrink-0"
+        >
+          <span
+            className="text-[11px] font-medium mr-1 tabular-nums"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            Chặng {currentModule.order} · Bước {Math.min(activeStepIdx + 1, currentLesson.steps.length)}/{currentLesson.steps.length}
+          </span>
+          {currentLesson.steps.map((step, idx) => {
+            const isUnlocked = idx <= unlockedIdx;
+            const isActive = idx === activeStepIdx;
+            return (
+              <button
+                key={step.id}
+                type="button"
+                disabled={!isUnlocked}
+                onClick={() => onJumpToStep(idx)}
+                title={`${idx + 1}. ${step.phaseLabel}: ${step.title}`}
+                aria-label={`Bước ${idx + 1}: ${step.title}`}
+                aria-current={isActive ? 'step' : undefined}
+                className="h-2 rounded-full transition-all cursor-pointer disabled:cursor-not-allowed"
+                style={{
+                  width: isActive ? '24px' : '10px',
+                  backgroundColor: isActive
+                    ? 'var(--accent-primary)'
+                    : isUnlocked
+                      ? 'var(--border-strong)'
+                      : 'var(--border-subtle)',
+                  opacity: isUnlocked ? 1 : 0.45,
+                }}
+              />
+            );
+          })}
+        </nav>
+
+        {/* Right: Single Liqui Toolbar (Prev/Next + Sprint + FreeMode + Reset + Reference) & Focus Switch */}
+        <div className="flex items-center gap-2 shrink-0">
+          <Toolbar
+            aria-label="Công cụ học tập và Sổ tay"
+            glass={{ radius: 20, blur: 1, refraction: 48, bezel: 12 }}
+          >
+            <ToolbarGroup className="hidden md:flex">
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <ToolbarButton
+                      type="button"
+                      disabled={!prevLesson}
+                      onClick={() => prevLesson && selectLesson(prevLesson.id)}
+                      aria-label="Bài học trước"
+                      className="min-h-[32px] px-2 cursor-pointer"
+                    >
+                      <ChevronLeftIcon className="w-4 h-4" aria-hidden />
+                    </ToolbarButton>
+                  }
+                />
+                <TooltipContent>
+                  {prevLesson ? `Bài trước: ${prevLesson.title}` : 'Đây là bài đầu tiên'}
+                </TooltipContent>
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <ToolbarButton
+                      type="button"
+                      disabled={!nextLesson}
+                      onClick={() => nextLesson && selectLesson(nextLesson.id)}
+                      aria-label="Bài học tiếp theo"
+                      className="min-h-[32px] px-2 cursor-pointer"
+                    >
+                      <ChevronRightIcon className="w-4 h-4" aria-hidden />
+                    </ToolbarButton>
+                  }
+                />
+                <TooltipContent>
+                  {nextLesson ? `Bài tiếp: ${nextLesson.title}` : 'Đây là bài cuối cùng'}
+                </TooltipContent>
+              </Tooltip>
+            </ToolbarGroup>
+
+            <ToolbarSeparator orientation="vertical" className="hidden md:block" />
+
+            {/* Sprint 15:00 timer controls */}
+            <ToolbarGroup
+              className="hidden sm:flex items-center gap-1 px-1.5"
+              aria-label="Sprint Tập trung 15 phút"
+            >
+              <TimerIcon
+                className="w-4 h-4 shrink-0"
+                style={{ color: sprintRunning ? 'var(--accent-primary)' : 'var(--text-muted)' }}
+                aria-hidden
+              />
+              <span
+                className="text-xs font-semibold tabular-nums px-1"
+                style={{ color: sprintRunning ? 'var(--accent-primary)' : 'var(--text-primary)' }}
+              >
+                {sprintMm}:{sprintSs}
+              </span>
+              <ToolbarButton
+                type="button"
+                onClick={() => {
+                  if (sprintSeconds === 0) setSprintSeconds(15 * 60);
+                  setSprintRunning((r) => !r);
+                }}
+                aria-label={sprintRunning ? 'Tạm dừng Sprint 15 phút' : 'Bắt đầu Sprint 15 phút'}
+                className="min-h-[30px] px-1.5 cursor-pointer"
+              >
+                {sprintRunning ? <PauseIcon className="w-3.5 h-3.5" aria-hidden /> : <PlayIcon className="w-3.5 h-3.5" aria-hidden />}
+              </ToolbarButton>
+              <ToolbarButton
+                type="button"
+                onClick={() => {
+                  setSprintRunning(false);
+                  setSprintSeconds(15 * 60);
+                }}
+                aria-label="Đặt lại đồng hồ Sprint"
+                className="min-h-[30px] px-1.5 cursor-pointer"
+              >
+                <ResetIcon className="w-3.5 h-3.5" aria-hidden />
+              </ToolbarButton>
+            </ToolbarGroup>
+
+            <ToolbarSeparator orientation="vertical" className="hidden sm:block" />
+
+            <ToolbarGroup className="hidden lg:flex">
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Toggle
+                      pressed={state.freeNavigationMode}
+                      onPressedChange={() => toggleFreeNavigationMode()}
+                      aria-label={state.freeNavigationMode ? 'Ôn thi tự do: Bật' : 'Học dẫn dắt'}
+                      className="min-h-[30px] px-2 text-xs cursor-pointer"
+                    >
+                      {state.freeNavigationMode ? (
+                        <LockOpen1Icon className="w-3.5 h-3.5" aria-hidden />
+                      ) : (
+                        <LockClosedIcon className="w-3.5 h-3.5" aria-hidden />
+                      )}
+                      <span className="hidden 2xl:inline">
+                        {state.freeNavigationMode ? 'Tự do' : 'Dẫn dắt'}
+                      </span>
+                    </Toggle>
+                  }
+                />
+                <TooltipContent>
+                  {state.freeNavigationMode
+                    ? 'Ôn thi tự do đang bật (mở mọi bước)'
+                    : 'Bật để xem tự do mọi bước không cần mở khóa tuần tự'}
+                </TooltipContent>
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <ToolbarButton
+                      type="button"
+                      onClick={() => {
+                        if (window.confirm('Đặt lại tiến độ học tập về ban đầu?')) {
+                          resetProgress();
+                        }
+                      }}
+                      aria-label="Đặt lại tiến độ"
+                      className="min-h-[30px] px-2 cursor-pointer"
+                    >
+                      <ResetIcon className="w-3.5 h-3.5" aria-hidden />
+                    </ToolbarButton>
+                  }
+                />
+                <TooltipContent>Đặt lại tiến độ bài học</TooltipContent>
+              </Tooltip>
+            </ToolbarGroup>
+
+            <ToolbarSeparator orientation="vertical" className="hidden lg:block" />
+
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <ToolbarButton
+                    ref={referenceButtonRef}
+                    type="button"
+                    data-testid="open-reference-drawer-btn"
+                    onClick={onOpenReference}
+                    aria-label="Sổ tay Ký hiệu"
+                    className="min-h-[40px] sm:min-h-[32px] px-2.5 text-xs font-semibold cursor-pointer"
+                  >
+                    <ReaderIcon className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-primary)' }} aria-hidden />
+                    <span className="hidden sm:inline">Sổ tay Ký hiệu</span>
+                  </ToolbarButton>
+                }
+              />
+              <TooltipContent>Mở Sổ tay Ký hiệu &amp; Công thức</TooltipContent>
+            </Tooltip>
+          </Toolbar>
+
+          {/* Focus Tunnel Mode Switch (sibling to Toolbar to avoid nested glass) */}
+          <SwitchLabel
+            className="gap-1.5 cursor-pointer shrink-0 min-h-[44px] sm:min-h-[36px] px-1"
+            title="Focus Tunnel Mode (Alt+F): ẩn thanh nổi và thu gọn các bước đã xong"
+          >
+            <Switch
+              checked={hubState.focusMode}
+              onCheckedChange={() => toggleFocusMode()}
+              aria-label="Tập trung"
+              className="cursor-pointer"
             />
-          );
-        })}
-      </nav>
+            <span className="hidden md:inline text-xs font-semibold">Tập trung</span>
+          </SwitchLabel>
 
-      {/* Right: Prev/Next + Reference Sheet + Theme Switcher */}
-      <div className="flex items-center gap-1.5 shrink-0">
-        <div className="hidden md:flex items-center gap-1 mr-1">
-          <button
-            type="button"
-            disabled={!prevLesson}
-            onClick={() => prevLesson && selectLesson(prevLesson.id)}
-            title={prevLesson ? `Bài trước: ${prevLesson.title}` : 'Đây là bài đầu tiên'}
-            aria-label="Bài học trước"
-            className="p-1.5 rounded-md transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
-            style={{
-              border: '1px solid var(--border-subtle)',
-              color: 'var(--text-secondary)',
-            }}
-          >
-            <ChevronLeft className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            disabled={!nextLesson}
-            onClick={() => nextLesson && selectLesson(nextLesson.id)}
-            title={nextLesson ? `Bài tiếp: ${nextLesson.title}` : 'Đây là bài cuối cùng'}
-            aria-label="Bài học tiếp theo"
-            className="p-1.5 rounded-md transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
-            style={{
-              border: '1px solid var(--border-subtle)',
-              color: 'var(--text-secondary)',
-            }}
-          >
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        <div
-          className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-md border text-xs font-mono"
-          style={{
-            backgroundColor: sprintRunning ? 'var(--accent-soft)' : 'var(--bg-subtle)',
-            borderColor: sprintRunning ? 'var(--accent-border)' : 'var(--border-subtle)',
-            color: sprintRunning ? 'var(--accent-primary)' : 'var(--text-secondary)',
-          }}
-          title="Sprint Tập trung 15 phút"
-        >
-          <Timer className="w-3.5 h-3.5" />
-          <span>{sprintMm}:{sprintSs}</span>
-          <button
-            type="button"
-            onClick={() => {
-              if (sprintSeconds === 0) setSprintSeconds(15 * 60);
-              setSprintRunning((r) => !r);
-            }}
-            aria-label={sprintRunning ? 'Tạm dừng Sprint 15 phút' : 'Bắt đầu Sprint 15 phút'}
-            className="p-0.5 rounded hover:opacity-80 cursor-pointer"
-          >
-            {sprintRunning ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setSprintRunning(false);
-              setSprintSeconds(15 * 60);
-            }}
-            aria-label="Đặt lại đồng hồ Sprint"
-            className="p-0.5 rounded hover:opacity-80 cursor-pointer"
-          >
-            <RotateCcw className="w-3 h-3" />
-          </button>
-        </div>
-
-        <button
-          type="button"
-          onClick={toggleFocusMode}
-          aria-label="Tập trung"
-          aria-pressed={hubState.focusMode}
-          title="Focus Tunnel Mode (Alt+F): ẩn thanh nổi và thu gọn các bước đã xong"
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer"
-          style={{
-            backgroundColor: hubState.focusMode ? 'var(--accent-primary)' : 'var(--bg-subtle)',
-            color: hubState.focusMode ? '#FFFFFF' : 'var(--text-primary)',
-            border: `1px solid ${hubState.focusMode ? 'var(--accent-primary)' : 'var(--border-subtle)'}`,
-          }}
-        >
-          <Focus className="w-3.5 h-3.5" />
-          <span className="hidden md:inline">Tập trung</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onOpenReference}
-          aria-label="Sổ tay Ký hiệu"
-          title="Mở Sổ tay Ký hiệu & Công thức"
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer"
-          style={{
-            backgroundColor: 'var(--bg-subtle)',
-            color: 'var(--text-primary)',
-            border: '1px solid var(--border-subtle)',
-          }}
-        >
-          <BookOpen className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} />
-          <span className="hidden sm:inline">Sổ tay Ký hiệu</span>
-        </button>
-
-        {!embedded && (
-          <div
-            role="group"
-            aria-label="Chế độ giao diện Sáng Tối"
-            className="inline-flex items-center rounded-md p-0.5"
-            style={{
-              backgroundColor: 'var(--bg-subtle)',
-              border: '1px solid var(--border-subtle)',
-            }}
-          >
-            {themeOptions.map(({ mode, label, Icon }) => {
-              const active = state.theme === mode;
-              return (
-                <button
+          {!embedded && (
+            <ToggleGroup
+              aria-label="Chế độ giao diện Sáng Tối"
+              value={[state.theme]}
+              onValueChange={(values) => {
+                const next = values[0] as ThemeMode | undefined;
+                if (next) setTheme(next);
+              }}
+            >
+              {themeOptions.map(({ mode, label, Icon }) => (
+                <Toggle
                   key={mode}
-                  type="button"
-                  onClick={() => setTheme(mode)}
+                  value={mode}
                   title={label}
                   aria-label={label}
-                  aria-pressed={active}
-                  className="p-1 rounded transition-colors cursor-pointer"
-                  style={{
-                    backgroundColor: active ? 'var(--bg-surface)' : 'transparent',
-                    color: active ? 'var(--accent-primary)' : 'var(--text-muted)',
-                    boxShadow: active ? 'var(--shadow-sm)' : 'none',
-                  }}
+                  className="min-h-[30px] px-2 cursor-pointer"
                 >
-                  <Icon className="w-3.5 h-3.5" />
-                </button>
-              );
-            })}
-          </div>
-        )}
+                  <Icon className="w-3.5 h-3.5" aria-hidden />
+                </Toggle>
+              ))}
+            </ToggleGroup>
+          )}
+        </div>
       </div>
-    </div>
+    </TooltipProvider>
   );
 };

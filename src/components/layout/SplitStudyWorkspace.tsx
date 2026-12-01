@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { BookOpenText, FlaskConical } from 'lucide-react';
+import { Component1Icon, ReaderIcon } from '@radix-ui/react-icons';
+import { Tabs, TabsIndicator, TabsList, TabsTab } from '@/components/ui/liqui/tabs';
 
 export interface SplitStudyWorkspaceProps {
   storyPane: React.ReactNode;
@@ -35,50 +36,56 @@ export const SplitStudyWorkspace: React.FC<SplitStudyWorkspaceProps> = ({
 
   return (
     <div className="relative z-10 w-full h-[calc(100vh-9.6rem)] md:h-[calc(100vh-9.0rem)] lg:h-[calc(100vh-6.9rem)] flex flex-col lg:flex-row overflow-hidden">
-      {/* Mobile / Tablet Sticky Tab Bar (< 1024px) */}
+      {/* Mobile / Tablet Liqui Tabs (< 1024px) — swaps CSS visibility only, keeping single subtree mounted */}
       <div
-        className="lg:hidden shrink-0 flex border-b px-2 pt-1.5 gap-1"
+        className="lg:hidden shrink-0 border-b px-2.5 py-1.5"
         style={{
           backgroundColor: 'var(--bg-surface)',
           borderColor: 'var(--border-subtle)',
         }}
       >
-        <button
-          type="button"
-          onClick={() => setMobileTab('story')}
-          className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer"
-          style={{
-            borderBottomColor: mobileTab === 'story' ? 'var(--accent-primary)' : 'transparent',
-            color: mobileTab === 'story' ? 'var(--accent-primary)' : 'var(--text-secondary)',
+        <Tabs
+          value={mobileTab}
+          onValueChange={(next) => {
+            if (next === 'story' || next === 'workbench') {
+              setMobileTab(next);
+            }
           }}
         >
-          <BookOpenText className="w-3.5 h-3.5" />
-          <span>{storyTabLabel}</span>
-        </button>
+          <TabsList aria-label="Chuyển giữa bài giảng và bàn thực hành" className="w-full">
+            <TabsTab
+              value="story"
+              aria-controls="split-study-story-pane"
+              className="min-h-[44px] py-2 cursor-pointer"
+            >
+              <ReaderIcon className="w-3.5 h-3.5 shrink-0" aria-hidden />
+              <span>{storyTabLabel}</span>
+            </TabsTab>
 
-        <button
-          type="button"
-          onClick={() => setMobileTab('workbench')}
-          className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer"
-          style={{
-            borderBottomColor: mobileTab === 'workbench' ? 'var(--accent-primary)' : 'transparent',
-            color: mobileTab === 'workbench' ? 'var(--accent-primary)' : 'var(--text-secondary)',
-          }}
-        >
-          <FlaskConical className="w-3.5 h-3.5" />
-          <span>{workbenchTabLabel}</span>
-          {hasActiveChallenge && (
-            <span
-              className="w-2 h-2 rounded-full"
-              style={{ backgroundColor: 'var(--accent-primary)' }}
-              aria-hidden="true"
-            />
-          )}
-        </button>
+            <TabsTab
+              value="workbench"
+              aria-controls="split-study-workbench-pane"
+              className="min-h-[44px] py-2 cursor-pointer"
+            >
+              <Component1Icon className="w-3.5 h-3.5 shrink-0" aria-hidden />
+              <span>{workbenchTabLabel}</span>
+              {hasActiveChallenge && (
+                <span
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{ backgroundColor: 'var(--accent-primary)' }}
+                  aria-hidden="true"
+                />
+              )}
+            </TabsTab>
+
+            <TabsIndicator />
+          </TabsList>
+        </Tabs>
       </div>
 
       {/* Left Pane (45% on desktop): Guided Interactive Story */}
       <main
+        id="split-study-story-pane"
         ref={storyScrollRef}
         className={`${
           mobileTab === 'story' ? 'flex' : 'hidden'
@@ -95,6 +102,7 @@ export const SplitStudyWorkspace: React.FC<SplitStudyWorkspaceProps> = ({
 
       {/* Right Pane (55% on desktop): Sticky Live Workbench */}
       <section
+        id="split-study-workbench-pane"
         aria-label="Bàn thực hành tương tác trực tiếp"
         className={`${
           mobileTab === 'workbench' ? 'flex' : 'hidden'
