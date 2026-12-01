@@ -1,6 +1,6 @@
-import { createGradeEssayHandler } from '../server/essay/gradeEssay';
-import { assessWithGroq } from '../server/essay/groq';
-import { findCnxhkhQuestionById } from '../src/courses/cnxhkh/questions';
+import { createGradeEssayHandler } from '../server/essay/gradeEssay.js';
+import { assessWithGroq } from '../server/essay/groq.js';
+import { findCnxhkhQuestionById } from '../src/courses/cnxhkh/questions.js';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;

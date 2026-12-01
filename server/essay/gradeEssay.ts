@@ -5,7 +5,7 @@ import {
   normalizeUnicodeText,
   scoreBlockRubric,
   scoreRubric,
-} from '../../src/domain/essay/rubric';
+} from '../../src/domain/essay/rubric.js';
 import type {
   CriterionAssessment,
   EssayGrade,
