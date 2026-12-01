@@ -9,15 +9,13 @@ import { HubProvider, useHub } from './platform/store/hubStore';
 import { hasEssayExam, HubRouteId } from './platform/types';
 import { ChangelogModal } from './platform/ui/ChangelogModal';
 import { CommandPalette, CommandPaletteAction } from './platform/ui/CommandPalette';
-import { FloatingGlassDock } from './platform/ui/FloatingGlassDock';
-import { HubKonstaShell } from './platform/ui/GlassPrimitives';
-import { SceneTransition } from './platform/ui/SceneTransition';
+import { LiquiAppShell } from './platform/ui/LiquiAppShell';
 import { APP_VERSION } from './platform/version';
 import { isThemeDark, ProgressProvider, useProgress } from './store/progressStore';
 
 const StudyHubShellInner: React.FC = () => {
   const { state: hubState, navigate, selectCourse, toggleFocusMode } = useHub();
-  const { state: progressState, selectLesson } = useProgress();
+  const { state: progressState, selectLesson, setTheme } = useProgress();
   const activeCourse = useMemo(
     () => findCourseById(hubState.activeCourseId),
     [hubState.activeCourseId],
@@ -175,48 +173,48 @@ const StudyHubShellInner: React.FC = () => {
   }, [activeCourse, hubState.focusMode, navigate, selectCourse, selectLesson, toggleFocusMode]);
 
   return (
-    <HubKonstaShell isDark={isDark}>
-      {hubState.activeRoute !== 'home' &&
-        !(hubState.focusMode && hubState.activeRoute === 'learn') && (
-          <FloatingGlassDock
-            courses={ALL_COURSES}
-            activeCourse={activeCourse}
-            onOpenCommandPalette={() => setCommandOpen(true)}
-            onOpenChangelog={() => setChangelogOpen(true)}
-          />
-        )}
-
-      <SceneTransition sceneKey={`${hubState.activeRoute}-${activeCourse.id}`} className="flex-1 w-full">
-        {hubState.activeRoute === 'home' && (
-          <HomePage
-            courses={ALL_COURSES}
-            activeCourse={activeCourse}
-            isDark={isDark}
-            onOpenChangelog={() => setChangelogOpen(true)}
-            onOpenCommandPalette={() => setCommandOpen(true)}
-          />
-        )}
-
-        {hubState.activeRoute === 'dashboard' && (
-          <DashboardPage courses={ALL_COURSES} activeCourse={activeCourse} />
-        )}
-
-        {hubState.activeRoute === 'learn' && (
-          <LearnPage
-            course={activeCourse}
-            externalReferenceOpen={externalRefOpen}
-            onCloseExternalReference={() => setExternalRefOpen(false)}
-          />
-        )}
-
-        {hubState.activeRoute === 'labs' && (
-          <LabsPage course={activeCourse} onGoLearn={() => navigate('learn')} />
-        )}
-
-        {hubState.activeRoute === 'exams' && (
-          <ExamArenaPage course={activeCourse} onGoLearn={() => navigate('learn')} />
-        )}
-      </SceneTransition>
+    <>
+      <LiquiAppShell
+        route={hubState.activeRoute}
+        activeCourse={activeCourse}
+        courses={ALL_COURSES}
+        focusMode={hubState.focusMode}
+        theme={progressState.theme}
+        streakCount={hubState.streak.currentStreak}
+        onNavigate={navigate}
+        onSelectCourse={selectCourse}
+        onThemeChange={setTheme}
+        onOpenSearch={() => setCommandOpen(true)}
+        onOpenChangelog={() => setChangelogOpen(true)}
+        renderScene={(sceneRoute) => {
+          switch (sceneRoute) {
+            case 'home':
+              return (
+                <HomePage
+                  courses={ALL_COURSES}
+                  activeCourse={activeCourse}
+                  isDark={isDark}
+                  onOpenChangelog={() => setChangelogOpen(true)}
+                  onOpenCommandPalette={() => setCommandOpen(true)}
+                />
+              );
+            case 'dashboard':
+              return <DashboardPage courses={ALL_COURSES} activeCourse={activeCourse} />;
+            case 'learn':
+              return (
+                <LearnPage
+                  course={activeCourse}
+                  externalReferenceOpen={externalRefOpen}
+                  onCloseExternalReference={() => setExternalRefOpen(false)}
+                />
+              );
+            case 'labs':
+              return <LabsPage course={activeCourse} onGoLearn={() => navigate('learn')} />;
+            case 'exams':
+              return <ExamArenaPage course={activeCourse} onGoLearn={() => navigate('learn')} />;
+          }
+        }}
+      />
 
       <CommandPalette
         open={commandOpen}
@@ -228,7 +226,7 @@ const StudyHubShellInner: React.FC = () => {
         open={changelogOpen}
         onClose={() => setChangelogOpen(false)}
       />
-    </HubKonstaShell>
+    </>
   );
 };
 

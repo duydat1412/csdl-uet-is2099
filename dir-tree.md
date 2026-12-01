@@ -6,11 +6,12 @@
 - `AGENTS.md` — Onboarding state, non-obvious conventions, gotchas, and context pointers.
 - `dir-tree.md` — This file index.
 - `.agents/skills/studyhub-lesson-design/SKILL.md` — Repo skill for lesson design, source/answer verification and written rubrics.
-- `index.html` — HTML shell & page `<title>` version badge (`Beta v1.7`).
+- `index.html` — HTML shell, `/branding/studyhub-favicon.png` icon, & page `<title>` version badge (`Beta v1.7`).
 - `package.json`, `tsconfig.json`, `vite.config.ts` — Scripts, TypeScript (`src/`, `server/`, `api/`), Vite/Vitest config & local `/api/grade-essay` dev middleware.
 - `components.json` — shadcn CLI paths and Liqui UI, Skiper UI, VengeanceUI registries.
 - `.gitignore`, `.vercelignore` — Keep `materials/` binaries out of git & Vercel builds.
 - `api/grade-essay.ts` — Vercel Serverless Node Function delegating to `server/essay/gradeEssay.ts`.
+- `public/branding/` — `studyhub-logo.webp` (desktop wordmark) and `studyhub-favicon.png` (compact narrow/favicon mark).
 - `public/assets/cnxhkh/` — `q1-b1.jpg`..`q2-b3.jpg` (7 AI Dual-Coding ADHD mnemonic illustrations).
 - `scripts/liqui-smoke.py` — Chromium Playwright smoke, contrast, reduced-prefs & production harness (`--mode baseline|fixtures|prod-check`).
 - `server/essay/` — `gradeEssay.ts` (+ `.test.ts`), `groq.ts` (Groq Chat Completions Structured Outputs adapter).
@@ -33,7 +34,7 @@
   - `LabsPage.tsx` — Free-play workbench selector (`course.labs`, incl. `essay-recall`).
   - `ExamArenaPage.tsx` — Timed 90m MCQ + Written rubric grader & delegation to `EssayExamArena`.
   - `EssayExamArena.tsx` (+ `.test.tsx`) — Random 2/9 60m essay arena (`exam` / `guided`), Groq + self-grading, one-time save.
-- `src/platform/ui/` — `ChangelogModal.tsx`, `CommandPalette.tsx`, `FloatingGlassDock.tsx`, `GlassPrimitives.tsx`, `LiquiFixturesPage.tsx` (dev fixture `?liqui-fixtures=1`), `SceneTransition.tsx`.
+- `src/platform/ui/` — `ChangelogModal.tsx`, `CommandPalette.tsx`, `FloatingGlassDock.tsx`, `GlassPrimitives.tsx`, `LiquiAppShell.tsx` (`liqui-shell.css`), `LiquiFixturesPage.tsx` (dev fixture `?liqui-fixtures=1`), `SceneTransition.tsx`.
 - `src/platform/platformApp.test.tsx` — End-to-end shell, Focus Mode, ReferenceDrawer, Labs & Exam integration tests.
 
 ## 3. Shared UI Components (`src/components/`)

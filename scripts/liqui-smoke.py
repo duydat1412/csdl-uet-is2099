@@ -274,6 +274,28 @@ def tabbar_lens_moves(page: Any) -> None:
     distinct_xs = sorted(set(xs))
     assert len(distinct_xs) >= 3, f"TabBar spring pill teleported instead of sliding cleanly: xs={xs}"
 
+    # Plan 2.2: Resize 320 -> 1440 and rapid clicks must keep pill aligned on active tab
+    page.set_viewport_size({"width": 320, "height": 640})
+    page.wait_for_timeout(160)
+    tb1.click()
+    page.wait_for_timeout(20)
+    page.get_by_test_id("fixture-tabbar-2").click()
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.wait_for_timeout(380)
+    aligned = page.evaluate(
+        """() => {
+            const pill = document.querySelector('[data-testid="fixture-tabbar"] [data-liqui-lens="pill"]');
+            const activeTab = document.querySelector('[data-testid="fixture-tabbar"] [role="tab"][data-active]');
+            if (!pill || !activeTab) return null;
+            const pr = pill.getBoundingClientRect();
+            const tr = activeTab.getBoundingClientRect();
+            return { diffX: Math.abs(pr.x - tr.x), diffW: Math.abs(pr.width - tr.width) };
+        }"""
+    )
+    assert aligned is not None and aligned["diffX"] <= 6 and aligned["diffW"] <= 8, (
+        f"TabBar pill misaligned after 320->1440 resize & rapid click: {aligned}"
+    )
+
 
 def toolbar_roving_focus(page: Any) -> None:
     btn1 = page.get_by_test_id("fixture-toolbar-btn-1")
@@ -648,6 +670,163 @@ def run_fixtures_smoke(url: str, repeat: int = 1) -> None:
     print(f"FIXTURES_SMOKE_PASS (runs={repeat})")
 
 
+def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
+    if screenshot_dir:
+        screenshot_dir.mkdir(parents=True, exist_ok=True)
+    with sync_playwright() as p:
+        browser = launch_chromium(p)
+        context = browser.new_context(viewport={"width": 1440, "height": 900})
+        page = context.new_page()
+        console_errors: list[str] = []
+        page.on("pageerror", lambda err: console_errors.append(str(err)))
+        page.on(
+            "console",
+            lambda msg: console_errors.append(f"{msg.text} ({msg.location})")
+            if msg.type == "error" and "favicon.ico" not in str(msg.location)
+            else None,
+        )
+
+        page.goto(url, wait_until="networkidle")
+        assert page.locator('[data-testid="liqui-app-shell"]').count() == 1, "Missing LiquiAppShell root"
+
+        # 1. Head favicon + Desktop brand image verification
+        favicon_href = page.evaluate("() => document.querySelector('link[rel=\"icon\"]')?.getAttribute('href')")
+        assert favicon_href == "/branding/studyhub-favicon.png", f"Unexpected favicon href: {favicon_href}"
+
+        desktop_brand = page.evaluate(
+            """() => {
+                const img = document.querySelector('.lq-shell__brand-art img');
+                return img ? { currentSrc: img.currentSrc, complete: img.complete, nw: img.naturalWidth, nh: img.naturalHeight, w: img.getBoundingClientRect().width } : null;
+            }"""
+        )
+        assert desktop_brand and desktop_brand["complete"] and desktop_brand["nw"] > 0 and "studyhub-logo.webp" in desktop_brand["currentSrc"], (
+            f"Desktop brand logo invalid: {desktop_brand}"
+        )
+
+        # 2. Home Aurora active on desktop + BlurFade once
+        aurora_desktop = page.evaluate(
+            "() => { const b = document.querySelector('[data-testid=\"home-hero-aurora\"] [data-aurora-blob]'); return b ? getComputedStyle(b).animationName : 'missing'; }"
+        )
+        assert "aurora-shift" in aurora_desktop, f"Home Aurora did not animate on desktop: {aurora_desktop}"
+
+        page.wait_for_timeout(320)
+        bf_op1 = page.evaluate("() => parseFloat(getComputedStyle(document.querySelector('[data-testid=\"home-showcase-blurfade\"]')).opacity)")
+        page.get_by_role("button", name="Chuẩn hóa BCNF").click()
+        bf_op2 = page.evaluate("() => parseFloat(getComputedStyle(document.querySelector('[data-testid=\"home-showcase-blurfade\"]')).opacity)")
+        assert bf_op1 >= 0.99 and bf_op2 >= 0.99, f"BlurFade re-triggered animation on tab switch: {bf_op1} -> {bf_op2}"
+
+        if screenshot_dir:
+            page.screenshot(path=str(screenshot_dir / "task2-home-desktop-light.png"))
+
+        # 3. TabBar aria-controls + full unclipped tabs + spring lens movement across routes
+        tab_controls_ok = page.evaluate(
+            """() => {
+                const bar = document.querySelector('.lq-shell__nav .liqui-glass');
+                const barClip = bar ? getComputedStyle(bar).clipPath : '';
+                const barRect = bar ? bar.getBoundingClientRect() : null;
+                const tabs = [...document.querySelectorAll('.lq-shell__nav [role="tab"]')];
+                if (!barRect || (barClip && barClip !== 'none')) return { ok: false, reason: 'clipped bar: ' + barClip };
+                const allFit = tabs.every(t => {
+                    const tr = t.getBoundingClientRect();
+                    const cid = t.getAttribute('aria-controls');
+                    return cid && document.getElementById(cid) !== null && tr.right <= barRect.right + 1 && tr.left >= barRect.left - 1;
+                });
+                return { ok: tabs.length === 5 && allFit, tabs: tabs.map(t => t.textContent?.trim()) };
+            }"""
+        )
+        assert tab_controls_ok.get("ok"), f"Shell TabBar aria-controls or tab bounds invalid: {tab_controls_ok}"
+
+        pill_sel = '.lq-shell__nav [data-liqui-lens="pill"]'
+        before_pill = snapshot_element(page, pill_sel)
+        assert before_pill.get("present"), f"Shell TabBar pill hidden on desktop: {before_pill}"
+        page.get_by_role("tab", name="Phòng Lab").click()
+        pill_samples = sample_style_trajectory(page, pill_sel, duration_ms=360, interval_ms=12)
+        distinct_xs = sorted({round(s["x"], 1) for s in pill_samples if s.get("present") and s.get("x") is not None})
+        assert len(distinct_xs) >= 3, f"Shell TabBar pill did not slide through intermediate positions: xs={distinct_xs}"
+
+        page.keyboard.press("Alt+1")
+        page.wait_for_timeout(280)
+
+        # 4. Global Course Select open -> select MAT1052 -> Escape focus return check
+        course_trigger = page.get_by_test_id("global-course-select")
+        course_trigger.focus()
+        course_trigger.click()
+        page.wait_for_timeout(180)
+        page.get_by_role("option", name=re.compile("Xác suất Thống kê", re.I)).click()
+        page.wait_for_timeout(180)
+        assert "MAT1052" in (course_trigger.text_content() or ""), "Global course select did not update trigger label"
+
+        course_trigger.focus()
+        course_trigger.click()
+        page.wait_for_timeout(150)
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(180)
+        assert page.evaluate("() => document.activeElement?.getAttribute('data-testid')") == "global-course-select", (
+            "Course Select did not restore focus after Escape"
+        )
+
+        # 5. Command Palette focus, arrow, Enter, Ctrl+K, Escape
+        search_btn = page.get_by_test_id("shell-search-trigger")
+        search_btn.click()
+        dlg = page.get_by_role("dialog", name=re.compile("Tìm kiếm nhanh STUDYHUB", re.I))
+        dlg.wait_for(state="visible", timeout=3000)
+        inp = dlg.get_by_role("textbox")
+        inp.fill("Study Streak")
+        inp.press("Enter")
+        dlg.wait_for(state="detached", timeout=3000)
+        page.wait_for_timeout(200)
+        assert page.get_by_text(re.compile("Study Streak Toàn Hub", re.I)).is_visible(), "CommandPalette Enter did not navigate to Dashboard"
+
+        page.keyboard.press("Control+k")
+        dlg2 = page.get_by_role("dialog", name=re.compile("Tìm kiếm nhanh STUDYHUB", re.I))
+        dlg2.wait_for(state="visible", timeout=3000)
+        page.keyboard.press("Escape")
+        dlg2.wait_for(state="detached", timeout=3000)
+
+        # 6. Changelog Dialog open + Escape focus return
+        ver_btn = page.get_by_role("button", name=re.compile("Xem nhật ký cập nhật", re.I)).first
+        ver_btn.focus()
+        ver_btn.click()
+        cl_dlg = page.get_by_role("dialog", name=re.compile("Nhật ký Cập nhật", re.I))
+        cl_dlg.wait_for(state="visible", timeout=3000)
+        page.keyboard.press("Escape")
+        cl_dlg.wait_for(state="detached", timeout=3000)
+
+        # 7. Theme ToggleGroup + reload persistence + dark desktop capture
+        page.get_by_role("button", name="Chế độ Tối").click()
+        page.wait_for_timeout(120)
+        assert page.evaluate("() => document.documentElement.classList.contains('dark')"), "Dark class not applied"
+        if screenshot_dir:
+            page.screenshot(path=str(screenshot_dir / "task2-dashboard-desktop-dark.png"))
+        page.reload(wait_until="networkidle")
+        assert page.evaluate("() => document.documentElement.classList.contains('dark')"), "Dark theme did not persist across reload"
+
+        # Switch back to Home for responsive & narrow brand check across viewports
+        page.keyboard.press("Alt+1")
+        page.wait_for_timeout(260)
+        overflow_report: dict[int, int] = {}
+        for vw, vh in ((1440, 900), (1024, 768), (768, 1024), (390, 844), (320, 568)):
+            page.set_viewport_size({"width": vw, "height": vh})
+            page.wait_for_timeout(160)
+            ov = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+            overflow_report[vw] = ov
+            assert ov <= 0, f"Horizontal overflow detected at {vw}px: +{ov}px"
+            if vw in (768, 390, 320):
+                narrow_brand = page.evaluate(
+                    "() => { const img = document.querySelector('.lq-shell__brand-art img'); return img ? { src: img.currentSrc, w: img.getBoundingClientRect().width, h: img.getBoundingClientRect().height } : null; }"
+                )
+                assert narrow_brand and "studyhub-favicon.png" in narrow_brand["src"], (
+                    f"Narrow viewport {vw}px did not switch brand to favicon: {narrow_brand}"
+                )
+            if vw == 390 and screenshot_dir:
+                page.screenshot(path=str(screenshot_dir / "task2-home-mobile-dark.png"))
+
+        assert not console_errors, f"Console errors during shell smoke: {console_errors}"
+        browser.close()
+    print(json.dumps({"overflowPx": overflow_report}, indent=2))
+    print("SHELL_SMOKE_PASS")
+
+
 def run_prod_check(url: str) -> None:
     fixture_url = urljoin(url.rstrip("/") + "/", "?liqui-fixtures=1")
     with sync_playwright() as p:
@@ -678,9 +857,10 @@ def run_prod_check(url: str) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="http://127.0.0.1:5198")
-    parser.add_argument("--mode", choices=["baseline", "fixtures", "prod-check"], default="fixtures")
+    parser.add_argument("--mode", choices=["baseline", "fixtures", "prod-check", "shell-smoke"], default="fixtures")
     parser.add_argument("--dist", default="dist")
     parser.add_argument("--repeat", type=int, default=1)
+    parser.add_argument("--screenshot-dir", default="")
     args = parser.parse_args()
 
     try:
@@ -690,6 +870,10 @@ def main() -> int:
             return 0
         if args.mode == "prod-check":
             run_prod_check(args.url)
+            return 0
+        if args.mode == "shell-smoke":
+            sdir = Path(args.screenshot_dir) if args.screenshot_dir else None
+            run_shell_smoke(args.url, sdir)
             return 0
         run_fixtures_smoke(args.url, repeat=args.repeat)
         return 0

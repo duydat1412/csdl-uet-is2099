@@ -430,7 +430,25 @@ export interface TabBarProps extends BaseTabs.Root.Props {
    * optics.
    */
   lens?: boolean | LensOptics;
+  /** Optional leading chrome rendered beside the pill bar inside a shared header. */
+  chromeStart?: React.ReactNode;
+  /** Optional trailing chrome (toolbar, theme controls) rendered beside the pill bar. */
+  chromeEnd?: React.ReactNode;
+  /** Hides the header bar visually while keeping mounted `panels` intact (e.g. Focus Tunnel Mode). */
+  chromeHidden?: boolean;
+  /** Optional outer sticky `<header>` classes when `chromeStart`/`chromeEnd`/`panels` are used. */
+  chromeClassName?: string;
+  /** Optional inner layout classes inside the header container. */
+  chromeInnerClassName?: string;
+  /** Optional `<nav>` wrapper classes around the tab strip. */
+  navClassName?: string;
+  /** Accessible label for the tablist / nav landmark. */
+  listAriaLabel?: string;
+  /** Optional scene panels rendered inside the same `BaseTabs.Root` so `aria-controls` IDs resolve cleanly. */
+  panels?: React.ReactNode;
 }
+
+export const TabBarPanel = BaseTabs.Panel;
 
 /**
  * Splits the search button out of the run of tabs.
@@ -447,7 +465,21 @@ function splitSearch(children: React.ReactNode) {
   return { items: all.filter((c) => !search.includes(c)), search };
 }
 
-export function TabBar({ glass, lens, className, children, ...props }: TabBarProps) {
+export function TabBar({
+  glass,
+  lens,
+  chromeStart,
+  chromeEnd,
+  chromeHidden = false,
+  chromeClassName,
+  chromeInnerClassName,
+  navClassName,
+  listAriaLabel,
+  panels,
+  className,
+  children,
+  ...props
+}: TabBarProps) {
   const { items, search } = splitSearch(children);
   const searchProps = React.isValidElement<TabBarSearchProps>(search[0])
     ? search[0].props
@@ -497,6 +529,13 @@ export function TabBar({ glass, lens, className, children, ...props }: TabBarPro
    * gesture drifted apart in the middle of it.
    */
   const paintField = React.useCallback(() => {
+    if (!searchProps) {
+      if (barRef.current) {
+        barRef.current.style.clipPath = '';
+        barRef.current.style.opacity = '';
+      }
+      return;
+    }
     const field = fieldRef.current;
     const t = expand.value;
     /** The button's own footprint, which is where the field starts and ends. */
@@ -558,7 +597,7 @@ export function TabBar({ glass, lens, className, children, ...props }: TabBarPro
       // before it can become one.
       wipe(barRef.current, barWidth.current, 0, barWidth.current - eaten, Math.min(hidden / 80, 1));
     }
-  }, [expand]);
+  }, [expand, searchProps]);
 
   const paintFieldRef = React.useRef(paintField);
   paintFieldRef.current = paintField;
@@ -607,6 +646,7 @@ export function TabBar({ glass, lens, className, children, ...props }: TabBarPro
   }, []);
 
   React.useEffect(() => {
+    if (chromeHidden) return;
     const row = rowRef.current;
     if (!row) return;
     const measureRow = () => {
@@ -629,11 +669,21 @@ export function TabBar({ glass, lens, className, children, ...props }: TabBarPro
     });
     resize.observe(row);
     for (const tab of row.querySelectorAll('[role="tab"]')) resize.observe(tab);
+    let activeFonts = true;
+    if (typeof document !== 'undefined' && 'fonts' in document && document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (!activeFonts) return;
+        measureRow();
+        paintField();
+        settle();
+      });
+    }
     return () => {
+      activeFonts = false;
       observer.disconnect();
       resize.disconnect();
     };
-  }, [paintField, settle]);
+  }, [paintField, settle, chromeHidden]);
 
   const release = React.useCallback(() => {
     window.removeEventListener('pointerup', release);
@@ -671,121 +721,145 @@ export function TabBar({ glass, lens, className, children, ...props }: TabBarPro
     window.addEventListener('pointercancel', release);
   };
 
-  return (
-    <BaseTabs.Root {...props}>
-      {/* The row is not the tablist. The tablist is the bar, and the trigger
-          beside it is a button — putting both under one `role="tablist"` would
-          tell a screen reader the search button is a tab that is never
-          selected. */}
-      <div
-        ref={rowRef}
-        onPointerDown={onPointerDown}
-        className={cn('relative inline-flex max-w-full items-center gap-2 select-none', className)}
+  const barRow = (
+    <div
+      ref={rowRef}
+      onPointerDown={onPointerDown}
+      className={cn('relative inline-flex max-w-full items-center gap-2 select-none', className)}
+    >
+      <LiquiGlass
+        {...BAR_GLASS}
+        {...glass}
+        ref={barRef}
+        inert={open || undefined}
+        className={cn('min-w-0 max-w-full', WIPE)}
+        contentClassName="p-[6px]"
       >
+        {/* `isolate` keeps the pill's stacking inside the bar. It is safe next
+            to `backdrop-filter`: isolation does not make an element a backdrop
+            root in Chromium, so the pill still reaches the page. */}
+        <BaseTabs.List
+          aria-label={listAriaLabel}
+          className="relative isolate flex items-stretch"
+        >
+          <Pill ref={pill} height={ITEM_H} lens={lens} />
+          {items}
+        </BaseTabs.List>
+      </LiquiGlass>
+
+      {search.length > 0 && (
         <LiquiGlass
           {...BAR_GLASS}
           {...glass}
-          ref={barRef}
+          ref={capsuleRef}
           inert={open || undefined}
-          className={cn('min-w-0', WIPE)}
+          className={WIPE}
           contentClassName="p-[6px]"
         >
-          {/* `isolate` keeps the pill's stacking inside the bar. It is safe next
-              to `backdrop-filter`: isolation does not make an element a backdrop
-              root in Chromium, so the pill still reaches the page. */}
-          <BaseTabs.List className="relative isolate flex items-stretch">
-            <Pill ref={pill} height={ITEM_H} lens={lens} />
-            {items}
-          </BaseTabs.List>
+          <div
+            className="relative isolate flex items-stretch"
+            data-tabbar-search
+            onClickCapture={() => setOpen(true)}
+            ref={(node) => {
+              triggerRef.current = node?.querySelector('button') ?? null;
+            }}
+          >
+            <Pill ref={searchPill} height={ITEM_H} lens={lens} />
+            {search}
+          </div>
         </LiquiGlass>
+      )}
 
-        {search.length > 0 && (
-          <LiquiGlass
-            {...BAR_GLASS}
-            {...glass}
-            ref={capsuleRef}
-            inert={open || undefined}
-            className={WIPE}
-            contentClassName="p-[6px]"
+      {/* The field the trigger expands into: one more fixed-size surface,
+          laid over the whole row and revealed by a clip. It is in the layout
+          the whole time so the kernel measures it once. */}
+      {searchProps && (
+        <LiquiGlass
+          ref={fieldRef}
+          {...FIELD_GLASS}
+          {...glass}
+          style={{ visibility: 'hidden', opacity: 0 }}
+          className={cn('absolute inset-0', WIPE)}
+          contentClassName="flex h-full items-center gap-2 px-4"
+        >
+          {/* Carried in on the reveal. Without this the icon and the
+              placeholder are simply *there* the moment the clip uncovers
+              them, which reads as a cross-fade rather than as one thing
+              growing out of another. */}
+          <span
+            ref={contentRef}
+            className="flex min-w-0 flex-1 items-center gap-2"
+            style={{ translate: `${ITEM_H}px 0` }}
           >
-            <div
-              className="relative isolate flex items-stretch"
-              data-tabbar-search
-              onClickCapture={() => setOpen(true)}
-              ref={(node) => {
-                triggerRef.current = node?.querySelector('button') ?? null;
-              }}
-            >
-              <Pill ref={searchPill} height={ITEM_H} lens={lens} />
-              {search}
-            </div>
-          </LiquiGlass>
-        )}
-
-        {/* The field the trigger expands into: one more fixed-size surface,
-            laid over the whole row and revealed by a clip. It is in the layout
-            the whole time so the kernel measures it once. */}
-        {searchProps && (
-          <LiquiGlass
-            ref={fieldRef}
-            {...FIELD_GLASS}
-            {...glass}
-            style={{ visibility: 'hidden', opacity: 0 }}
-            className={cn('absolute inset-0', WIPE)}
-            contentClassName="flex h-full items-center gap-2 px-4"
-          >
-            {/* Carried in on the reveal. Without this the icon and the
-                placeholder are simply *there* the moment the clip uncovers
-                them, which reads as a cross-fade rather than as one thing
-                growing out of another. */}
-            <span
-              ref={contentRef}
-              className="flex min-w-0 flex-1 items-center gap-2"
-              style={{ translate: `${ITEM_H}px 0` }}
-            >
-            <span className="shrink-0 text-[var(--lq-text-dim)] [&_svg]:size-[19px]">
-              {searchProps.icon}
-            </span>
-            <input
-              ref={inputRef}
-              type="search"
-              value={searchProps.query}
-              onChange={(event) => searchProps.onQueryChange?.(event.target.value)}
-              placeholder={searchProps.placeholder ?? 'Search'}
-              aria-label={
-                typeof searchProps.children === 'string' ? searchProps.children : 'Search'
+          <span className="shrink-0 text-[var(--lq-text-dim)] [&_svg]:size-[19px]">
+            {searchProps.icon}
+          </span>
+          <input
+            ref={inputRef}
+            type="search"
+            value={searchProps.query}
+            onChange={(event) => searchProps.onQueryChange?.(event.target.value)}
+            placeholder={searchProps.placeholder ?? 'Search'}
+            aria-label={
+              typeof searchProps.children === 'string' ? searchProps.children : 'Search'
+            }
+            // Escape is the way out of a transient mode, and the trigger takes
+            // the focus back so the next Tab lands where it did before.
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.stopPropagation();
+                setOpen(false);
               }
-              // Escape is the way out of a transient mode, and the trigger takes
-              // the focus back so the next Tab lands where it did before.
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') {
-                  event.stopPropagation();
-                  setOpen(false);
-                }
-              }}
-              className={cn(
-                'min-w-0 flex-1 border-none bg-transparent font-[inherit] text-[15px]',
-                'text-[var(--lq-text)] outline-none placeholder:text-[var(--lq-text-dim)]',
-                '[&::-webkit-search-cancel-button]:hidden',
-              )}
-            />
-            </span>
-            <button
-              ref={cancelRef}
-              type="button"
-              onClick={() => setOpen(false)}
-              style={{ opacity: 0 }}
-              className={cn(
-                'shrink-0 cursor-default rounded-full border-none bg-transparent px-1',
-                'font-[inherit] text-[14px] font-medium text-[var(--lq-accent)] outline-none',
-                'focus-visible:shadow-[0_0_0_2px_var(--lq-accent)]',
-              )}
-            >
-              Cancel
-            </button>
-          </LiquiGlass>
-        )}
-      </div>
+            }}
+            className={cn(
+              'min-w-0 flex-1 border-none bg-transparent font-[inherit] text-[15px]',
+              'text-[var(--lq-text)] outline-none placeholder:text-[var(--lq-text-dim)]',
+              '[&::-webkit-search-cancel-button]:hidden',
+            )}
+          />
+          </span>
+          <button
+            ref={cancelRef}
+            type="button"
+            onClick={() => setOpen(false)}
+            style={{ opacity: 0 }}
+            className={cn(
+              'shrink-0 cursor-default rounded-full border-none bg-transparent px-1',
+              'font-[inherit] text-[14px] font-medium text-[var(--lq-accent)] outline-none',
+              'focus-visible:shadow-[0_0_0_2px_var(--lq-accent)]',
+            )}
+          >
+            Cancel
+          </button>
+        </LiquiGlass>
+      )}
+    </div>
+  );
+
+  const hasShellCompose =
+    chromeStart !== undefined ||
+    chromeEnd !== undefined ||
+    chromeClassName !== undefined ||
+    panels !== undefined;
+
+  if (!hasShellCompose) {
+    return <BaseTabs.Root {...props}>{barRow}</BaseTabs.Root>;
+  }
+
+  return (
+    <BaseTabs.Root {...props}>
+      {!chromeHidden && (
+        <header className={chromeClassName}>
+          <div className={chromeInnerClassName}>
+            {chromeStart}
+            <nav aria-label={listAriaLabel} className={navClassName}>
+              {barRow}
+            </nav>
+            {chromeEnd}
+          </div>
+        </header>
+      )}
+      {panels}
     </BaseTabs.Root>
   );
 }

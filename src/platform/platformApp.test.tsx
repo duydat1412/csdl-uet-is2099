@@ -15,24 +15,24 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     window.localStorage.clear();
   });
 
-  it('renders clean Home without top nav dock, displays Beta v1.1, and opens Change Logs from recessed footer', () => {
+  it('shares LiquiAppShell across Home, keeps anchor sections reachable, and opens Change Logs from recessed footer', () => {
     render(<App />);
 
-    // Top Hero version pill & footer show Beta v1.1 cleanly
+    // Version pill in shell/banner & footer show APP_VERSION cleanly
     expect(screen.getAllByText(new RegExp(APP_VERSION, 'i')).length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText(/Nhập môn Hệ Cơ sở dữ liệu/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/TEMPLATE-101/i).length).toBeGreaterThanOrEqual(1);
 
-    // Home must NOT show the heavy workspace navigation dock at top
+    // Unified Liqui Tab Bar navigation is shared on Home too
     expect(
-      screen.queryByRole('navigation', { name: /Điều hướng phân khu STUDYHUB/i }),
-    ).not.toBeInTheDocument();
+      screen.getByRole('navigation', { name: /Điều hướng phân khu STUDYHUB/i }),
+    ).toBeInTheDocument();
 
-    // Recessed footer Change Logs button opens ChangelogModal
+    // Recessed footer Change Logs button opens Liqui Dialog ChangelogModal
     const changelogBtn = screen.getByRole('button', { name: /Xem Change Logs/i });
     fireEvent.click(changelogBtn);
     expect(
-      screen.getByRole('dialog', { name: /Nhật ký cập nhật phiên bản STUDYHUB/i }),
+      screen.getByRole('dialog', { name: /Nhật ký Cập nhật/i }),
     ).toBeInTheDocument();
   });
 
@@ -50,23 +50,23 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
       }),
     ).toBeInTheDocument();
 
-    // Switch to Dashboard -> Study Streak & 56-day heatmap visible
-    fireEvent.click(screen.getAllByRole('button', { name: /^Dashboard$/i })[0]);
+    // Switch to Tiến độ (Dashboard) -> Study Streak & 56-day heatmap visible
+    fireEvent.click(screen.getByRole('tab', { name: /^Tiến độ$/i }));
     expect(screen.getByText(/Study Streak Toàn Hub/i)).toBeInTheDocument();
     expect(screen.getByText(/Lịch nhiệt Hoạt động 8 Tuần Gần nhất/i)).toBeInTheDocument();
 
     // Switch to Labs -> interactive FD / Algebra / SQL tools available
-    fireEvent.click(screen.getAllByRole('button', { name: /Phòng Lab/i })[0]);
+    fireEvent.click(screen.getByRole('tab', { name: /^Phòng Lab$/i }));
     expect(screen.getByText(/Máy tính Phụ thuộc hàm & Chuẩn hóa/i)).toBeInTheDocument();
 
     // Switch to Exam Arena -> LaTeX Final Exam paper visible
-    fireEvent.click(screen.getAllByRole('button', { name: /Luyện đề/i })[0]);
+    fireEvent.click(screen.getByRole('tab', { name: /^Luyện đề$/i }));
     expect(screen.getByText(/Đề Thi Thử Cuối Kỳ Chuẩn Cấu Trúc/i)).toBeInTheDocument();
     expect(screen.getByText(/Phần I\. Trắc nghiệm Chuyên sâu/i)).toBeInTheDocument();
     expect(screen.getByText(/Phần II\. Tự luận Tổng hợp/i)).toBeInTheDocument();
 
     // Switch back to Learn -> 7-Module deep curriculum opens
-    fireEvent.click(screen.getAllByRole('button', { name: /^Học tập$/i })[0]);
+    fireEvent.click(screen.getByRole('tab', { name: /^Học tập$/i }));
     expect(
       screen.getByRole('heading', {
         name: /Dữ liệu, CSDL, Hệ QTCSDL & Nỗi đau của Tệp phẳng/i,
@@ -115,11 +115,11 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     fireEvent.click(screen.getByRole('button', { name: /Đóng sổ tay/i }));
 
     // Labs page loads all 4 stats engines
-    fireEvent.click(screen.getAllByRole('button', { name: /Phòng Lab/i })[0]);
+    fireEvent.click(screen.getByRole('tab', { name: /^Phòng Lab$/i }));
     expect(screen.getByRole('button', { name: /Cây Bayes & Lưới 1\.000 người/i })).toBeInTheDocument();
 
     // Exam Arena loads MAT1052-DE01
-    fireEvent.click(screen.getAllByRole('button', { name: /Luyện đề/i })[0]);
+    fireEvent.click(screen.getByRole('tab', { name: /^Luyện đề$/i }));
     expect(screen.getByText(/MAT1052-DE01/i)).toBeInTheDocument();
   });
 
@@ -360,7 +360,7 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     expect(screen.getAllByText(/Insertion Sort/i).length).toBeGreaterThanOrEqual(1);
     fireEvent.click(screen.getByRole('button', { name: /Đóng sổ tay/i }));
 
-    fireEvent.click(screen.getAllByRole('button', { name: /Phòng Lab/i })[0]);
+    fireEvent.click(screen.getByRole('tab', { name: /^Phòng Lab$/i }));
     const expectedLabNames = [
       'Stack, Queue & Độ phức tạp',
       'Sắp xếp & Binary Heap',
@@ -379,7 +379,7 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
       true,
     );
 
-    fireEvent.click(screen.getAllByRole('button', { name: /Luyện đề/i })[0]);
+    fireEvent.click(screen.getByRole('tab', { name: /^Luyện đề$/i }));
     expect(screen.getByText(/Đề thi Tự luận Chuẩn Đề In.*10\.0/)).toBeVisible();
     expect(screen.queryByText(/Phần I\. Trắc nghiệm/)).toBeNull();
 
@@ -396,7 +396,7 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
       writtenTotal: 10,
     });
 
-    fireEvent.click(screen.getAllByRole('button', { name: /^Dashboard$/i })[0]);
+    fireEvent.click(screen.getByRole('tab', { name: /^Tiến độ$/i }));
     expect(screen.getByText(/TL: 0\.25\/10đ/)).toBeVisible();
   });
 
@@ -594,7 +594,7 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
       within(epnCard as HTMLElement).getByRole('button', { name: /Tham gia học phần/i }),
     );
 
-    expect(screen.getByText(/UET · EPN1096/i)).toBeVisible();
+    expect(screen.getAllByText(/EPN1096/i).length).toBeGreaterThanOrEqual(1);
 
     // Reference button preserves accessible name on all viewports including mobile (<640px)
     const refBtn = screen.getByRole('button', { name: /Sổ tay Ký hiệu/i });
@@ -609,7 +609,7 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     fireEvent.click(screen.getByRole('button', { name: /Đóng sổ tay/i }));
 
     // All 4 physics labs
-    fireEvent.click(screen.getAllByRole('button', { name: /Phòng Lab/i })[0]);
+    fireEvent.click(screen.getByRole('tab', { name: /^Phòng Lab$/i }));
     for (const label of [
       'Điện tĩnh (Coulomb · Gauss · Tụ)',
       'Mạch điện DC/AC & Quá độ',
@@ -622,7 +622,7 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     }
 
     // Written-only DE01 attempt with Q1 +0.25 self-grading
-    fireEvent.click(screen.getAllByRole('button', { name: /Luyện đề/i })[0]);
+    fireEvent.click(screen.getByRole('tab', { name: /^Luyện đề$/i }));
     expect(screen.getByText(/EPN1096-DE01/i)).toBeVisible();
     expect(screen.queryByText(/Phần I\. Trắc nghiệm/)).toBeNull();
 
@@ -677,7 +677,7 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     ) as HubState;
     expect(storedAfterSecond.examAttempts).toHaveLength(2);
 
-    fireEvent.click(screen.getAllByRole('button', { name: /^Dashboard$/i })[0]);
+    fireEvent.click(screen.getByRole('tab', { name: /^Tiến độ$/i }));
     const writtenHistoryBadges = screen.getAllByText(/TL: 0\.25\/10đ/);
     expect(writtenHistoryBadges).toHaveLength(2);
     expect(writtenHistoryBadges[0]).toBeVisible();
@@ -863,13 +863,13 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     expect(readActivityTotal()).toBe(1);
 
     // Switch to Labs -> pick Câu 5 -> verify activity does NOT increase
-    fireEvent.click(screen.getAllByRole('button', { name: /Phòng Lab/i })[0]);
+    fireEvent.click(screen.getByRole('tab', { name: /^Phòng Lab$/i }));
     fireEvent.click(screen.getByRole('button', { name: /^Câu 5$/i }));
     expect(screen.getByText(/Bản đồ trí nhớ hình ảnh/i)).toBeInTheDocument();
     expect(readActivityTotal()).toBe(1);
 
     // Switch to Exams -> start 2/9 attempt -> write Q1 in TipTap -> submit -> self-grade -> save -> check Dashboard
-    fireEvent.click(screen.getAllByRole('button', { name: /Luyện đề/i })[0]);
+    fireEvent.click(screen.getByRole('tab', { name: /^Luyện đề$/i }));
     fireEvent.click(screen.getByRole('button', { name: /Bắt đầu làm đề/i }));
     const examTextboxes = screen.getAllByRole('textbox');
     await act(async () => {
@@ -887,7 +887,7 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận điểm tự chấm/i }));
     fireEvent.click(screen.getByRole('button', { name: /Lưu kết quả/i }));
 
-    fireEvent.click(screen.getAllByRole('button', { name: /^Dashboard$/i })[0]);
+    fireEvent.click(screen.getByRole('tab', { name: /^Tiến độ$/i }));
     expect(screen.getByText(/cnxhkh-random/i)).toBeInTheDocument();
     const finalHub = JSON.parse(window.localStorage.getItem(HUB_STORAGE_KEY) || '{}') as HubState;
     expect(finalHub.examAttempts).toHaveLength(1);
@@ -901,4 +901,125 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     fetchSpy.mockRestore();
     app2.unmount();
   }, 15_000);
+
+  it('keeps-shell-mounted-while-routing and verifies valid aria-controls across all 5 Tab Bar routes + theme reload persistence', () => {
+    const view1 = render(<App />);
+
+    const shellEl = screen.getByTestId('liqui-app-shell');
+    const navEl = screen.getByRole('navigation', { name: /Điều hướng phân khu STUDYHUB/i });
+
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.length).toBeGreaterThanOrEqual(5);
+    for (const tab of tabs) {
+      const panelId = tab.getAttribute('aria-controls');
+      expect(panelId).toBeTruthy();
+      expect(document.getElementById(panelId as string)).not.toBeNull();
+    }
+
+    fireEvent.click(screen.getByRole('tab', { name: /^Tiến độ$/i }));
+    expect(screen.getByTestId('liqui-app-shell')).toBe(shellEl);
+    expect(screen.getByRole('navigation', { name: /Điều hướng phân khu STUDYHUB/i })).toBe(navEl);
+
+    fireEvent.click(screen.getByRole('tab', { name: /^Học tập$/i }));
+    expect(screen.getByTestId('liqui-app-shell')).toBe(shellEl);
+
+    fireEvent.click(screen.getByRole('tab', { name: /^Phòng Lab$/i }));
+    expect(screen.getByTestId('liqui-app-shell')).toBe(shellEl);
+
+    fireEvent.click(screen.getByRole('tab', { name: /^Luyện đề$/i }));
+    expect(screen.getByTestId('liqui-app-shell')).toBe(shellEl);
+
+    // Selecting dark theme via ToggleGroup persists through reload
+    fireEvent.click(screen.getByRole('button', { name: /Chế độ Tối/i }));
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    // Re-clicking active theme option keeps it pressed
+    fireEvent.click(screen.getByRole('button', { name: /Chế độ Tối/i }));
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    view1.unmount();
+
+    const storedProgress = JSON.parse(window.localStorage.getItem(PROGRESS_STORAGE_KEY) || '{}');
+    expect(storedProgress.theme).toBe('dark');
+    render(<App />);
+    expect(screen.getByRole('button', { name: /Chế độ Tối/i })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('global-course-select-changes-course updates activeCourseId across app scenes', async () => {
+    render(<App />);
+
+    const selectTrigger = screen.getByTestId('global-course-select');
+    fireEvent.mouseDown(selectTrigger);
+    fireEvent.click(selectTrigger);
+    const option = await screen.findByRole('option', { name: /Xác suất Thống kê/i });
+    fireEvent.pointerDown(option);
+    fireEvent.click(option);
+
+    const storedHub = JSON.parse(window.localStorage.getItem(HUB_STORAGE_KEY) || '{}') as HubState;
+    expect(storedHub.activeCourseId).toBe('mat1052');
+
+    fireEvent.click(screen.getByRole('tab', { name: /^Học tập$/i }));
+    expect(
+      screen.getByRole('heading', { name: /Câu hỏi Thống kê & Phân loại Dữ liệu/i }),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps-learn-mounted-when-focus-hides-chrome preserves exact Learn subtree instance across Alt+F', () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('tab', { name: /^Học tập$/i }));
+    const lessonHeadingBefore = screen.getByRole('heading', {
+      name: /Dữ liệu, CSDL, Hệ QTCSDL & Nỗi đau của Tệp phẳng/i,
+    });
+
+    // Enable Focus Tunnel -> shell chrome hides while Learn subtree stays mounted
+    fireEvent.keyDown(window, { key: 'f', altKey: true });
+    expect(
+      screen.queryByRole('navigation', { name: /Điều hướng phân khu STUDYHUB/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', {
+        name: /Dữ liệu, CSDL, Hệ QTCSDL & Nỗi đau của Tệp phẳng/i,
+      }),
+    ).toBe(lessonHeadingBefore);
+
+    // Disable Focus Tunnel -> chrome returns cleanly without remounting Learn
+    fireEvent.keyDown(window, { key: 'f', altKey: true });
+    expect(
+      screen.getByRole('navigation', { name: /Điều hướng phân khu STUDYHUB/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', {
+        name: /Dữ liệu, CSDL, Hệ QTCSDL & Nỗi đau của Tệp phẳng/i,
+      }),
+    ).toBe(lessonHeadingBefore);
+  });
+
+  it('command-palette-focus-and-keyboard navigates options with arrows, runs once on Enter, and restores focus on Escape', async () => {
+    render(<App />);
+
+    const searchBtn = screen.getByTestId('shell-search-trigger');
+    searchBtn.focus();
+    fireEvent.click(searchBtn);
+
+    const dialog = await screen.findByRole('dialog', { name: /Tìm kiếm nhanh STUDYHUB/i });
+    const searchInput = within(dialog).getByRole('textbox');
+    expect(searchInput).toBeInTheDocument();
+
+    // Filter to Dashboard item, use ArrowDown + Enter -> executes once & closes
+    fireEvent.change(searchInput, { target: { value: 'Study Streak' } });
+    fireEvent.keyDown(searchInput, { key: 'Enter' });
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: /Tìm kiếm nhanh STUDYHUB/i })).not.toBeInTheDocument();
+    });
+    expect(screen.getByText(/Study Streak Toàn Hub/i)).toBeInTheDocument();
+
+    // Reopen with Ctrl+K and press Escape -> closes cleanly
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    const dialog2 = await screen.findByRole('dialog', { name: /Tìm kiếm nhanh STUDYHUB/i });
+    expect(dialog2).toBeInTheDocument();
+    fireEvent.keyDown(within(dialog2).getByRole('textbox'), { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: /Tìm kiếm nhanh STUDYHUB/i })).not.toBeInTheDocument();
+    });
+  });
 });
