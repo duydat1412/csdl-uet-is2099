@@ -17,6 +17,7 @@ export interface EssayBlock {
   fullReading?: string;
   highlights: string[];
   mnemonic: string;
+  mnemonicImage?: string;
   keywords: string[];
 }
 

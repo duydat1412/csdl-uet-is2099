@@ -137,6 +137,26 @@ function renderHighlightedSegments(
   return nodes;
 }
 
+function renderMnemonicImageBox(block: EssayBlock) {
+  if (!block.mnemonicImage) return null;
+  return (
+    <div
+      className="rounded-lg overflow-hidden border"
+      style={{
+        backgroundColor: '#FAF8F3',
+        borderColor: 'var(--coach-border)',
+      }}
+    >
+      <img
+        src={block.mnemonicImage}
+        alt={`Minh họa nhớ ảnh: ${block.mnemonic}`}
+        loading="lazy"
+        className="w-full max-h-56 object-contain mx-auto block"
+      />
+    </div>
+  );
+}
+
 function getBlockDraft(draft: EssayPracticeDraft, blockId: string): EssayBlockDraft {
   return draft.blocks[blockId] ?? createInitialBlockDraft();
 }
@@ -682,15 +702,18 @@ export const EssayRecallWorkspace: React.FC<EssayRecallWorkspaceProps> = ({
                       </p>
 
                       <div
-                        className="rounded-xl p-2.5 border text-xs flex items-start gap-2"
+                        className="rounded-xl p-2.5 border text-xs space-y-2.5"
                         style={{
                           backgroundColor: 'var(--coach-bg)',
                           borderColor: 'var(--coach-border)',
                           color: 'var(--coach-text)',
                         }}
                       >
-                        <Lightbulb className="w-4 h-4 mt-0.5 shrink-0" />
-                        <span>{block.mnemonic}</span>
+                        {renderMnemonicImageBox(block)}
+                        <div className="flex items-start gap-2">
+                          <Lightbulb className="w-4 h-4 mt-0.5 shrink-0" />
+                          <span>{block.mnemonic}</span>
+                        </div>
                       </div>
                     </div>
                   )}
@@ -789,7 +812,7 @@ export const EssayRecallWorkspace: React.FC<EssayRecallWorkspaceProps> = ({
                   {/* 3-second transient peek */}
                   {isPeeking && (
                     <div
-                      className="rounded-xl p-3 border space-y-1.5 text-xs"
+                      className="rounded-xl p-3 border space-y-2 text-xs"
                       style={{
                         backgroundColor: 'var(--coach-bg)',
                         borderColor: 'var(--coach-border)',
@@ -804,6 +827,7 @@ export const EssayRecallWorkspace: React.FC<EssayRecallWorkspaceProps> = ({
                           <p>{block.reading}</p>
                         )}
                       </div>
+                      {renderMnemonicImageBox(block)}
                       <p className="italic">{block.mnemonic}</p>
                     </div>
                   )}

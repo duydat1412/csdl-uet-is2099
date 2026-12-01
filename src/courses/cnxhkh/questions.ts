@@ -33,6 +33,7 @@ export const CNXHKH_QUESTIONS: readonly EssayQuestion[] = [
         ],
         mnemonic:
           'Ảnh neo: Đòn bẩy Kinh tế — Không tư hữu riêng nên đẩy bánh răng Công nghiệp hóa + Lực lượng sản xuất tiến thẳng.',
+        mnemonicImage: '/assets/cnxhkh/q1-b1.jpg',
         keywords: [
           'Tổng quát: xóa bóc lột, xây CSCN văn minh',
           'Đại biểu QHSX mới, không lợi ích tư hữu',
@@ -57,6 +58,7 @@ export const CNXHKH_QUESTIONS: readonly EssayQuestion[] = [
         ],
         mnemonic:
           'Ảnh neo: Hai cánh song song — Cánh Chính trị dựng Nhà nước của dân; Cánh Văn hóa thắp đèn Mác - Lênin dựng con người mới.',
+        mnemonicImage: '/assets/cnxhkh/q1-b2.jpg',
         keywords: [
           'Cách mạng chính trị, thiết lập Nhà nước kiểu mới',
           'Xây dựng nền dân chủ XHCN, công cụ cải tạo XH',
@@ -81,6 +83,7 @@ export const CNXHKH_QUESTIONS: readonly EssayQuestion[] = [
         ],
         mnemonic:
           'Ảnh neo: Hai cột Khách quan tự sinh từ nhà máy — Cột Kinh tế (con đẻ đại công nghiệp) + Cột Chính trị (vô sản bị bóc lột nhưng kỷ luật cao).',
+        mnemonicImage: '/assets/cnxhkh/q1-b3.jpg',
         keywords: [
           'Địa vị kinh tế: con đẻ đại công nghiệp, đại diện LLSX hiện đại',
           'Không TLSX, bán sức lao động -> lợi ích đối lập GCTS',
@@ -104,6 +107,7 @@ export const CNXHKH_QUESTIONS: readonly EssayQuestion[] = [
         ],
         mnemonic:
           'Ảnh neo: Tam giác Chủ quan — Gốc là Số lượng & Chất lượng GCCN; Đỉnh chói là Đảng Cộng sản; Cạnh đáy là Liên minh Công - Nông.',
+        mnemonicImage: '/assets/cnxhkh/q1-b4.jpg',
         keywords: [
           'Phát triển số lượng + chất lượng (chính trị, KH-CN)',
           'Đảng Cộng sản = nhân tố chủ quan quan trọng nhất',
@@ -210,6 +214,7 @@ export const CNXHKH_QUESTIONS: readonly EssayQuestion[] = [
         ],
         mnemonic:
           'Ảnh neo: Sinh ra SỚM hơn tư sản VN -> Bị áp bức kép nên sớm giác ngộ, gắn máu thịt với Dân tộc.',
+        mnemonicImage: '/assets/cnxhkh/q2-b1.jpg',
         keywords: [
           'Ra đời trước GCTS (đầu TK XX, thuộc địa nửa PK)',
           'Đối kháng trực tiếp thực dân Pháp, phát triển chậm',
@@ -233,6 +238,7 @@ export const CNXHKH_QUESTIONS: readonly EssayQuestion[] = [
         ],
         mnemonic:
           'Ảnh neo: Công nhân 4.0 — Mũ bảo hộ gắn chip Tri thức, trụ cột ở Kinh tế Nhà nước, chìa khóa là Chỉnh đốn Đảng.',
+        mnemonicImage: '/assets/cnxhkh/q2-b2.jpg',
         keywords: [
           'Tăng số lượng/chất lượng, đi đầu CNH-HĐH & KT tri thức',
           'Đa dạng nghề; khu vực nhà nước nòng cốt',
@@ -256,6 +262,7 @@ export const CNXHKH_QUESTIONS: readonly EssayQuestion[] = [
         ],
         mnemonic:
           'Ảnh neo: Tay phải cầm Cờ lê CNH-HĐH (Kinh tế); Tay trái giữ Khiên chống "tự diễn biến" bảo vệ Đảng (Chính trị).',
+        mnemonicImage: '/assets/cnxhkh/q2-b3.jpg',
         keywords: [
           'Kinh tế: nhân lực KTTT ĐH XHCN, đi đầu CNH-HĐH',
           'Liên minh công - nông - trí thức, hội nhập bền vững',

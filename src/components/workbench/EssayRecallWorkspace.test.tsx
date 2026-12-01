@@ -5,6 +5,7 @@ import { getCriteriaForBlock } from '../../domain/essay/rubric';
 import type { EssayQuestion } from '../../domain/essay/types';
 import { EssayRecallWorkspace } from './EssayRecallWorkspace';
 
+const Q1 = CNXHKH_QUESTIONS.find((q) => q.id === 'cnxhkh-q01')!;
 const Q5 = CNXHKH_QUESTIONS.find((q) => q.id === 'cnxhkh-q05')!;
 const Q7 = CNXHKH_QUESTIONS.find((q) => q.id === 'cnxhkh-q07')!; // Q7 has LaTeX $\frac{3}{4}$ in q7-b3
 const Q_ALT: EssayQuestion = {
@@ -87,6 +88,18 @@ describe('EssayRecallWorkspace v1.7 dual-view & per-block recall', () => {
     expect(summaryBtn).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId(`essay-summary-reading-${Q7.blocks[0].id}`)).toBeInTheDocument();
     expect(screen.getByText(Q7.blocks[0].mnemonic)).toBeInTheDocument();
+  });
+
+  it('renders real Dual-Coding mnemonicImage inside Tóm tắt nhớ ảnh for blocks with artwork and hides it when writing opens', () => {
+    render(<EssayRecallWorkspace question={Q1} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Tóm tắt nhớ ảnh/i }));
+    const img = screen.getByAltText(new RegExp(Q1.blocks[0].mnemonic.slice(0, 24)));
+    expect(img).toHaveAttribute('src', Q1.blocks[0].mnemonicImage);
+
+    // Clicking Đã đọc xong · Mở box viết hides the reading + illustration to prevent leakage
+    fireEvent.click(screen.getAllByRole('button', { name: /Đã đọc xong · Mở box viết/i })[0]);
+    expect(screen.queryByAltText(new RegExp(Q1.blocks[0].mnemonic.slice(0, 24)))).not.toBeInTheDocument();
   });
 
   it('collapses only the chosen block reading, opens TipTap editor beneath it, and keeps other blocks readable', async () => {

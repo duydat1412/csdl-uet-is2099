@@ -11,6 +11,7 @@
 - `components.json` — shadcn CLI paths and the Skiper UI and VengeanceUI registries.
 - `.gitignore`, `.vercelignore` — Keep `materials/` binaries out of git & Vercel builds.
 - `api/grade-essay.ts` — Vercel Serverless Node Function delegating to `server/essay/gradeEssay.ts`.
+- `public/assets/cnxhkh/` — `q1-b1.jpg`..`q2-b3.jpg` (7 AI Dual-Coding ADHD mnemonic illustrations).
 - `server/essay/` — `gradeEssay.ts` (+ `.test.ts`), `groq.ts` (Groq Chat Completions Structured Outputs adapter).
 
 ## 2. Platform Core (`src/platform/`, `src/store/`, `src/styles/`)
@@ -85,6 +86,7 @@
   - `2026-11-26-int2210-dsa-design.md` (`INT2210 / CS1058` DSA Circle 1 — spec locked)
   - `2026-11-26-epn1096-physics2-design.md` (`EPN1096` Physics II · Ch. 1–17, solver and written assessment design)
   - `2026-11-30-phi1002-cnxhkh-design.md` (`PHI1002` 9-question recall, Groq rubric and randomized essay exam)
+  - `2026-12-01-studyhub-liqui-rollout-design.md` (Liqui component and motion decisions across all five scenes)
 - `docs/superpowers/plans/`
   - `2026-11-18-db-interactive-learning-mvp.md`
   - `2026-11-18-studyhub-beta-v1-multi-course-plan.md`
@@ -92,6 +94,7 @@
   - `2026-11-26-int2210-dsa-plan.md` (`INT2210 / CS1058` DSA implementation through Beta v1.5)
   - `2026-11-26-epn1096-physics2-plan.md` (`EPN1096` implementation through Beta v1.6, with Antigravity handoff)
   - `2026-11-30-phi1002-cnxhkh-plan.md` (`PHI1002` implementation, verification and Antigravity handoff)
+  - `2026-12-01-studyhub-liqui-rollout-plan.md` (staged Liqui rollout, QA gates and Antigravity handoff)
 - `docs/superpowers/reports/`
   - `2026-11-27-epn1096-fixbug-report.md` (`EPN1096` bug repro steps and fix verification)
 
