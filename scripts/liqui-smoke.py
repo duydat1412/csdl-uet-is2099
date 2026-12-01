@@ -703,22 +703,43 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
             f"Desktop brand logo invalid: {desktop_brand}"
         )
 
-        # 2. Home Aurora active on desktop + BlurFade once
+        # 2. Home Aurora active (CSS tokens) on desktop + deterministic BlurFade wait -> stable across mode switches
         aurora_desktop = page.evaluate(
-            "() => { const b = document.querySelector('[data-testid=\"home-hero-aurora\"] [data-aurora-blob]'); return b ? getComputedStyle(b).animationName : 'missing'; }"
+            """() => {
+                const b = document.querySelector('[data-testid="home-hero-aurora"] [data-aurora-blob]');
+                if (!b) return null;
+                const cs = getComputedStyle(b);
+                return { anim: cs.animationName, bg: cs.backgroundImage };
+            }"""
         )
-        assert "aurora-shift" in aurora_desktop, f"Home Aurora did not animate on desktop: {aurora_desktop}"
+        assert aurora_desktop and "aurora-shift" in aurora_desktop["anim"], f"Home Aurora did not animate on desktop: {aurora_desktop}"
 
-        page.wait_for_timeout(520)
-        bf_op1 = page.evaluate("() => parseFloat(getComputedStyle(document.querySelector('[data-testid=\"home-showcase-blurfade\"]')).opacity)")
+        page.wait_for_function(
+            "() => parseFloat(getComputedStyle(document.querySelector('[data-testid=\"home-showcase-blurfade\"]')).opacity) >= 0.999",
+            timeout=4000,
+        )
+        page.evaluate("() => { window.__bfNode = document.querySelector('[data-testid=\"home-showcase-blurfade\"]'); }")
         page.get_by_role("button", name="Chuẩn hóa BCNF").click()
-        bf_op2 = page.evaluate("() => parseFloat(getComputedStyle(document.querySelector('[data-testid=\"home-showcase-blurfade\"]')).opacity)")
-        assert bf_op1 >= 0.99 and bf_op2 >= 0.99, f"BlurFade re-triggered animation on tab switch: {bf_op1} -> {bf_op2}"
+        bf_traj = sample_style_trajectory(page, '[data-testid="home-showcase-blurfade"]', duration_ms=260, interval_ms=16)
+        assert all(s.get("present") and s.get("opacity", 0) >= 0.999 for s in bf_traj), (
+            f"BlurFade re-triggered animation on showcase switch: {bf_traj}"
+        )
+        assert page.evaluate("() => window.__bfNode === document.querySelector('[data-testid=\"home-showcase-blurfade\"]')"), (
+            "BlurFade replaced its wrapper node on showcase switch"
+        )
+
+        # Home catalog course code must use Be Vietnam Pro (not JetBrains Mono)
+        course_font = page.evaluate(
+            "() => { const el = document.querySelector('#course-catalog span'); return el ? getComputedStyle(el).fontFamily : ''; }"
+        )
+        assert "JetBrains Mono" not in course_font and "Be Vietnam Pro" in course_font, (
+            f"Home catalog course code used unexpected font: {course_font}"
+        )
 
         if screenshot_dir:
             page.screenshot(path=str(screenshot_dir / "task2-home-desktop-light.png"))
 
-        # 3. TabBar aria-controls + full unclipped tabs + spring lens movement across routes
+        # 3. TabBar aria-controls + full unclipped tabs + spring lens movement + Route SceneTransition enter/exit
         tab_controls_ok = page.evaluate(
             """() => {
                 const bar = document.querySelector('.lq-shell__nav .liqui-glass');
@@ -740,12 +761,25 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         before_pill = snapshot_element(page, pill_sel)
         assert before_pill.get("present"), f"Shell TabBar pill hidden on desktop: {before_pill}"
         page.get_by_role("tab", name="Phòng Lab").click()
+        scene_traj = sample_style_trajectory(page, '[data-testid="scene-transition-frame"]', duration_ms=420, interval_ms=14)
+        pill_xs_or_scene = [
+            (round(s.get("opacity", 1), 3), s.get("transform"))
+            for s in scene_traj
+            if s.get("present")
+        ]
+        assert any(op < 0.99 or (tr and tr != "none") for op, tr in pill_xs_or_scene), (
+            f"Route switch lacked Motion enter/exit interpolation frames: {pill_xs_or_scene[:15]}"
+        )
+
+        page.keyboard.press("Alt+1")
+        page.wait_for_timeout(420)
+        page.get_by_role("tab", name="Phòng Lab").click()
         pill_samples = sample_style_trajectory(page, pill_sel, duration_ms=360, interval_ms=12)
         distinct_xs = sorted({round(s["x"], 1) for s in pill_samples if s.get("present") and s.get("x") is not None})
         assert len(distinct_xs) >= 3, f"Shell TabBar pill did not slide through intermediate positions: xs={distinct_xs}"
 
         page.keyboard.press("Alt+1")
-        page.wait_for_timeout(280)
+        page.wait_for_timeout(420)
 
         # 4. Global Course Select open -> select MAT1052 -> Escape focus return check
         course_trigger = page.get_by_test_id("global-course-select")
@@ -765,23 +799,79 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
             "Course Select did not restore focus after Escape"
         )
 
-        # 5. Command Palette focus, arrow, Enter, Ctrl+K, Escape
+        # 5. Command Palette scroll sync, aria-activedescendant, Footer/Focus-Tunnel focus recovery & Escape
         search_btn = page.get_by_test_id("shell-search-trigger")
         search_btn.click()
         dlg = page.get_by_role("dialog", name=re.compile("Tìm kiếm nhanh STUDYHUB", re.I))
         dlg.wait_for(state="visible", timeout=3000)
-        inp = dlg.get_by_role("textbox")
+        inp = dlg.get_by_role("combobox")
+        inp.press("ArrowUp")
+        page.wait_for_timeout(80)
+        cp_up = page.evaluate(
+            """() => {
+                const inp = document.activeElement;
+                const ad = inp?.getAttribute('aria-activedescendant');
+                const opt = ad ? document.getElementById(ad) : null;
+                const sc = document.querySelector('[data-testid="command-palette-scroll"]');
+                if (!opt || !sc) return null;
+                const sr = sc.getBoundingClientRect();
+                const or = opt.getBoundingClientRect();
+                return { ad, scrollTop: sc.scrollTop, optTop: or.top, optBot: or.bottom, scTop: sr.top, scBot: sr.bottom };
+            }"""
+        )
+        assert cp_up and cp_up["ad"] and cp_up["scrollTop"] > 0 and cp_up["optBot"] <= cp_up["scBot"] + 2 and cp_up["optTop"] >= cp_up["scTop"] - 2, (
+            f"CommandPalette ArrowUp failed ARIA/scroll sync: {cp_up}"
+        )
+
         inp.fill("Study Streak")
         inp.press("Enter")
         dlg.wait_for(state="detached", timeout=3000)
-        page.wait_for_timeout(200)
+        page.wait_for_timeout(440)
         assert page.get_by_text(re.compile("Study Streak Toàn Hub", re.I)).is_visible(), "CommandPalette Enter did not navigate to Dashboard"
+
+        # Footer trigger -> switch to Dashboard -> focus MUST NOT land on BODY
+        page.keyboard.press("Alt+1")
+        page.wait_for_timeout(440)
+        footer_search = page.get_by_role("button", name="Tìm kiếm toàn Hub")
+        footer_search.scroll_into_view_if_needed()
+        footer_search.click()
+        dlg_ft = page.get_by_role("dialog", name=re.compile("Tìm kiếm nhanh STUDYHUB", re.I))
+        dlg_ft.wait_for(state="visible", timeout=3000)
+        dlg_ft.get_by_role("combobox").fill("Study Streak")
+        dlg_ft.get_by_role("combobox").press("Enter")
+        dlg_ft.wait_for(state="detached", timeout=3000)
+        page.wait_for_timeout(440)
+        active_tag_after_footer = page.evaluate("() => document.activeElement?.tagName")
+        assert active_tag_after_footer and active_tag_after_footer != "BODY", (
+            f"Focus dropped to BODY after Footer CommandPalette navigation: {active_tag_after_footer}"
+        )
+
+        # Learn -> Focus Tunnel toggle via CommandPalette hides trigger -> focus MUST NOT land on BODY
+        page.keyboard.press("Alt+3")
+        page.wait_for_timeout(440)
+        page.get_by_test_id("shell-search-trigger").click()
+        dlg_ftm = page.get_by_role("dialog", name=re.compile("Tìm kiếm nhanh STUDYHUB", re.I))
+        dlg_ftm.wait_for(state="visible", timeout=3000)
+        dlg_ftm.get_by_role("combobox").fill("Focus Tunnel")
+        dlg_ftm.get_by_role("combobox").press("Enter")
+        dlg_ftm.wait_for(state="detached", timeout=3000)
+        page.wait_for_timeout(240)
+        active_tag_after_focus = page.evaluate("() => document.activeElement?.tagName")
+        assert active_tag_after_focus and active_tag_after_focus != "BODY", (
+            f"Focus dropped to BODY after Focus Tunnel toggled via CommandPalette: {active_tag_after_focus}"
+        )
+        page.keyboard.press("Alt+f")
+        page.wait_for_timeout(160)
 
         page.keyboard.press("Control+k")
         dlg2 = page.get_by_role("dialog", name=re.compile("Tìm kiếm nhanh STUDYHUB", re.I))
         dlg2.wait_for(state="visible", timeout=3000)
         page.keyboard.press("Escape")
         dlg2.wait_for(state="detached", timeout=3000)
+
+        # Return to Dashboard for dark toggle screenshot
+        page.keyboard.press("Alt+2")
+        page.wait_for_timeout(440)
 
         # 6. Changelog Dialog open + Escape focus return
         ver_btn = page.get_by_role("button", name=re.compile("Xem nhật ký cập nhật", re.I)).first
@@ -801,16 +891,42 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         page.reload(wait_until="networkidle")
         assert page.evaluate("() => document.documentElement.classList.contains('dark')"), "Dark theme did not persist across reload"
 
-        # Switch back to Home for responsive & narrow brand check across viewports
+        # 8. Header clipping + elementFromPoint hit-test across 320..1440 (incl. 820, 821, 900, 980, 1024), mobile 44x44 & Home 320px anchor offset
         page.keyboard.press("Alt+1")
-        page.wait_for_timeout(260)
-        overflow_report: dict[int, int] = {}
-        for vw, vh in ((1440, 900), (1024, 768), (768, 1024), (390, 844), (320, 568)):
+        page.wait_for_timeout(440)
+        overflow_report: dict[int, dict[str, Any]] = {}
+        for vw, vh in ((1440, 900), (1120, 800), (1024, 768), (980, 800), (900, 800), (821, 800), (820, 800), (768, 1024), (390, 844), (320, 568)):
             page.set_viewport_size({"width": vw, "height": vh})
             page.wait_for_timeout(160)
             ov = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
-            overflow_report[vw] = ov
+            hdr_audit = page.evaluate(
+                """() => {
+                    const controls = [...document.querySelectorAll('.lq-shell__header button, .lq-shell__header [role="combobox"], .lq-shell__header [role="tab"]')];
+                    const clipped = [];
+                    const blocked = [];
+                    for (const el of controls) {
+                        const cs = getComputedStyle(el);
+                        if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+                        const r = el.getBoundingClientRect();
+                        if (r.width === 0 || r.height === 0) continue;
+                        if (r.left < -0.5 || r.right > window.innerWidth + 0.5) {
+                            clipped.push({ label: el.getAttribute('aria-label') || el.textContent?.trim(), left: r.left, right: r.right, vw: window.innerWidth });
+                        }
+                        const cx = Math.min(Math.max(r.left + r.width / 2, 1), window.innerWidth - 1);
+                        const cy = Math.min(Math.max(r.top + r.height / 2, 1), window.innerHeight - 1);
+                        const hit = document.elementFromPoint(cx, cy);
+                        if (!hit || (!el.contains(hit) && !hit.contains(el))) {
+                            blocked.push({ label: el.getAttribute('aria-label') || el.textContent?.trim(), hitTag: hit?.tagName });
+                        }
+                    }
+                    return { count: controls.length, clipped, blocked };
+                }"""
+            )
             assert ov <= 0, f"Horizontal overflow detected at {vw}px: +{ov}px"
+            assert not hdr_audit["clipped"], f"Header control clipped outside {vw}px viewport: {hdr_audit['clipped']}"
+            assert not hdr_audit["blocked"], f"Header control failed hit-test at {vw}px: {hdr_audit['blocked']}"
+            overflow_report[vw] = {"overflowPx": ov, "headerControlsOk": hdr_audit["count"]}
+
             if vw in (768, 390, 320):
                 narrow_brand = page.evaluate(
                     "() => { const img = document.querySelector('.lq-shell__brand-art img'); return img ? { src: img.currentSrc, w: img.getBoundingClientRect().width, h: img.getBoundingClientRect().height } : null; }"
@@ -818,7 +934,49 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
                 assert narrow_brand and "studyhub-favicon.png" in narrow_brand["src"], (
                     f"Narrow viewport {vw}px did not switch brand to favicon: {narrow_brand}"
                 )
+            if vw == 320:
+                mobile_targets = page.evaluate(
+                    """() => {
+                        const ids = ['[data-testid="shell-search-trigger"]', '.lq-shell__brand-btn', '[data-testid="global-course-select"]', '.lq-shell__streak-btn', '[data-testid="home-primary-cta"]'];
+                        const tabs = [...document.querySelectorAll('.lq-shell__nav [role="tab"]')];
+                        const boxes = ids.map(sel => {
+                            const el = document.querySelector(sel);
+                            const r = el?.getBoundingClientRect();
+                            return { sel, w: r ? Math.round(r.width) : 0, h: r ? Math.round(r.height) : 0 };
+                        });
+                        const tabBoxes = tabs.map(el => {
+                            const r = el.getBoundingClientRect();
+                            return { label: el.textContent?.trim(), w: Math.round(r.width), h: Math.round(r.height) };
+                        });
+                        return { boxes, tabBoxes };
+                    }"""
+                )
+                for b in mobile_targets["boxes"]:
+                    assert b["w"] >= 44 and b["h"] >= 44, f"320px primary target {b['sel']} smaller than 44x44: {b}"
+                for tb in mobile_targets["tabBoxes"]:
+                    assert tb["h"] >= 44, f"320px TabBar tab smaller than 44px height: {tb}"
+
+                # Home mobile 320px anchors (Phương pháp + Học phần) must clear sticky header cleanly
+                for btn_label, sec_sel in (("Phương pháp ↓", "#methodology h2"), ("Học phần ↓", "#course-catalog h2")):
+                    page.evaluate("() => window.scrollTo(0, 0)")
+                    page.wait_for_timeout(80)
+                    page.get_by_role("button", name=btn_label).click()
+                    page.wait_for_timeout(450)
+                    anchor_box = page.evaluate(
+                        """(s) => {
+                            const h = document.querySelector(s)?.getBoundingClientRect();
+                            const hdr = document.querySelector('.lq-shell__header')?.getBoundingClientRect();
+                            return h && hdr ? { hTop: h.top, hdrBottom: hdr.bottom } : null;
+                        }""",
+                        sec_sel,
+                    )
+                    assert anchor_box and anchor_box["hTop"] >= anchor_box["hdrBottom"] - 1, (
+                        f"320px Home anchor {sec_sel} covered by sticky header: {anchor_box}"
+                    )
+
             if vw == 390 and screenshot_dir:
+                page.evaluate("() => window.scrollTo(0, 0)")
+                page.wait_for_timeout(80)
                 page.screenshot(path=str(screenshot_dir / "task2-home-mobile-dark.png"))
 
         assert not console_errors, f"Console errors during shell smoke: {console_errors}"
@@ -861,10 +1019,14 @@ def run_dashboard_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         page.reload(wait_until="networkidle")
         page.wait_for_timeout(240)
 
-        # 1. Hero DotPattern static & non-interactive
+        # 1. Hero DotPattern static & non-interactive + Hero Progress Orbit ring
         dot = page.get_by_test_id("dashboard-hero-dotpattern")
         dot.wait_for(state="attached", timeout=4000)
         assert dot.evaluate("el => getComputedStyle(el).pointerEvents") == "none", "DotPattern intercepted pointers"
+
+        orbit = page.get_by_test_id("dashboard-hero-orbit")
+        orbit.wait_for(state="visible", timeout=4000)
+        assert "%" in (orbit.text_content() or ""), "Dashboard Hero progress orbit missing percentage"
 
         # 2. AlertDialog Cancel preserves streak, Confirm resets once
         reset_btn = page.get_by_role("button", name="Đặt lại Streak")
@@ -929,25 +1091,55 @@ def run_dashboard_smoke(url: str, screenshot_dir: Path | None = None) -> None:
             "ArrowLeft did not focus previous Dashboard course tab"
         )
 
-        # 5. Tablet (768) + Mobile (390 & 320) horizontal tab scroll & zero page overflow
+        # 5. Tablet (768) + Mobile (390 & 320) horizontal tab scroll & zero hidden card clipping
         page.get_by_role("button", name="Chế độ Tối").click()
         overflow_report: dict[int, int] = {}
         for vw, vh in ((1440, 900), (1024, 768), (768, 1024), (390, 844), (320, 568)):
             page.set_viewport_size({"width": vw, "height": vh})
-            page.wait_for_timeout(140)
+            page.evaluate("() => window.scrollTo(0, 0)")
+            page.wait_for_timeout(160)
             ov = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+            cards_fit = page.evaluate(
+                """() => {
+                    const sels = ['[data-testid="dashboard-hero-spotlight"]', '[data-testid="dashboard-heatmap-card"]', '[data-testid="dashboard-history-card"]', '[data-testid="dashboard-tabs-scroll"]'];
+                    return sels.map(s => {
+                        const r = document.querySelector(s)?.getBoundingClientRect();
+                        return { s, right: r ? Math.round(r.right) : 0, vw: window.innerWidth };
+                    });
+                }"""
+            )
             overflow_report[vw] = ov
             assert ov <= 0, f"Dashboard overflow at {vw}px: +{ov}px"
+            for cf in cards_fit:
+                assert cf["right"] <= cf["vw"] + 1, f"Dashboard card {cf['s']} clipped past right edge at {vw}px: {cf}"
             if vw == 390 and screenshot_dir:
                 page.screenshot(path=str(screenshot_dir / "task3-dashboard-mobile-dark.png"))
 
         tab_rail_ok = page.evaluate(
             """() => {
                 const sc = document.querySelector('[data-testid="dashboard-tabs-scroll"]');
-                return sc ? { sw: sc.scrollWidth, cw: sc.clientWidth } : null;
+                const tabs = [...(sc?.querySelectorAll('[role="tab"]') || [])];
+                const box = tabs.map(t => ({ w: Math.round(t.getBoundingClientRect().width), h: Math.round(t.getBoundingClientRect().height) }));
+                return sc ? { sw: sc.scrollWidth, cw: sc.clientWidth, vw: window.innerWidth, tabs: box } : null;
             }"""
         )
-        assert tab_rail_ok and tab_rail_ok["sw"] >= tab_rail_ok["cw"], f"320px Dashboard tab rail missing scroll geometry: {tab_rail_ok}"
+        assert tab_rail_ok and tab_rail_ok["cw"] <= 320 and tab_rail_ok["sw"] > tab_rail_ok["cw"], (
+            f"320px Dashboard tab rail missing horizontal scroll geometry: {tab_rail_ok}"
+        )
+        assert all(t["h"] >= 44 for t in tab_rail_ok["tabs"]), f"320px Dashboard course tabs below 44px touch target height: {tab_rail_ok}"
+        tab_widths = [t["w"] for t in tab_rail_ok["tabs"]]
+        assert max(tab_widths) - min(tab_widths) <= 2, f"Dashboard course tabs unequal widths: {tab_widths}"
+
+        # Also switch global course from header AFTER selecting local tab -> viewed tab resets cleanly
+        page.set_viewport_size({"width": 1440, "height": 900})
+        page.wait_for_timeout(120)
+        page.get_by_test_id("global-course-select").click()
+        page.wait_for_timeout(160)
+        page.get_by_role("option", name=re.compile("Xác suất Thống kê", re.I)).click()
+        page.wait_for_timeout(440)
+        assert "Xác suất" in (page.locator("h2", has_text="Tiến độ từng Chặng").text_content() or ""), (
+            "Global course switch did not resync local Dashboard progress tab"
+        )
 
         # 6. Real reduced motion collapses TabsIndicator transitionDuration to 0s
         cdp = context.new_cdp_session(page)

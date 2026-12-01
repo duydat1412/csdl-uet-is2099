@@ -40,8 +40,8 @@ export const CourseProgressTabs: React.FC<CourseProgressTabsProps> = ({
   if (!viewedCourse) return null;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="space-y-4 w-full min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
         <h2 className="text-sm sm:text-base font-bold">
           Tiến độ từng Chặng — {viewedCourse.shortTitle}
         </h2>
@@ -49,6 +49,7 @@ export const CourseProgressTabs: React.FC<CourseProgressTabsProps> = ({
 
       <Tabs
         value={viewedCourse.id}
+        className="w-full min-w-0"
         onValueChange={(nextId) => {
           if (typeof nextId === 'string' && nextId) {
             setViewedCourseId(nextId);
@@ -57,7 +58,7 @@ export const CourseProgressTabs: React.FC<CourseProgressTabsProps> = ({
       >
         <div
           data-testid="dashboard-tabs-scroll"
-          className="w-full max-w-full overflow-x-auto pb-1"
+          className="w-full max-w-full overflow-x-auto pb-1 min-w-0"
         >
           <TabsList className="min-w-max sm:min-w-0 w-full">
             {selectableCourses.map((course) => {
@@ -68,7 +69,7 @@ export const CourseProgressTabs: React.FC<CourseProgressTabsProps> = ({
                   value={course.id}
                   aria-label={`${course.code} · ${course.shortTitle}`}
                   title={`${course.code} · ${course.shortTitle}`}
-                  className="min-w-[78px] sm:min-w-0 flex-1 shrink-0 px-2.5 text-xs cursor-pointer"
+                  className="min-w-[84px] sm:min-w-0 flex-1 shrink-0 min-h-[44px] py-2.5 sm:min-h-[38px] sm:py-2 px-2.5 text-xs cursor-pointer"
                 >
                   {shortCode}
                 </TabsTab>
@@ -79,7 +80,7 @@ export const CourseProgressTabs: React.FC<CourseProgressTabsProps> = ({
         </div>
 
         {/* Stacked CSS Grid reserves the tallest course panel height while keeping inactive panels inert & hidden from a11y */}
-        <div data-course-progress-grid className="grid grid-cols-1">
+        <div data-course-progress-grid className="grid grid-cols-1 min-w-0">
           {selectableCourses.map((course) => {
             const isActive = course.id === viewedCourse.id;
             return (

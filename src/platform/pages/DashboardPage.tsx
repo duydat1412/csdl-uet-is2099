@@ -86,7 +86,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
   return (
     <div
-      className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 pb-20"
+      className="w-full min-w-0 mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 pb-20"
       style={{ '--font-mono': 'var(--font-sans)', fontVariantNumeric: 'tabular-nums' } as React.CSSProperties}
     >
       {/* Header Row */}
@@ -132,61 +132,83 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </AlertDialog>
       </div>
 
-      {/* Single-Next-Action Spotlight Hero with static GlinUI DotPattern backdrop */}
+      {/* Single-Next-Action Spotlight Hero with static GlinUI DotPattern backdrop & progress orbit */}
       {nextSpotlightLesson && (
         <Surface
           data-testid="dashboard-hero-spotlight"
-          className="relative overflow-hidden p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          className="relative overflow-hidden p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-5"
         >
           <DotPattern
             data-testid="dashboard-hero-dotpattern"
             gap={20}
             dotOpacity={0.22}
           />
-          <div className="relative z-10 space-y-1 min-w-0">
-            <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--accent-primary)' }}>
-              Hành động duy nhất tiếp theo · ~{nextSpotlightLesson.estimatedMinutes} phút
+          <div className="relative z-10 space-y-3 min-w-0 flex-1">
+            <div className="space-y-1">
+              <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--accent-primary)' }}>
+                Hành động duy nhất tiếp theo · ~{nextSpotlightLesson.estimatedMinutes} phút
+              </div>
+              <div className="text-base sm:text-lg font-bold leading-snug truncate">
+                <span className="mr-1.5 font-bold" style={{ color: 'var(--accent-primary)' }}>
+                  {nextSpotlightLesson.orderLabel}
+                </span>
+                {nextSpotlightLesson.title}
+              </div>
+              <p className="text-xs sm:text-sm truncate" style={{ color: 'var(--text-secondary)' }}>
+                {activeCourse.code} · {nextSpotlightLesson.slideRange}
+              </p>
             </div>
-            <div className="text-base sm:text-lg font-bold leading-snug truncate">
-              <span className="mr-1.5 font-bold" style={{ color: 'var(--accent-primary)' }}>
-                {nextSpotlightLesson.orderLabel}
-              </span>
-              {nextSpotlightLesson.title}
-            </div>
-            <p className="text-xs sm:text-sm truncate" style={{ color: 'var(--text-secondary)' }}>
-              {activeCourse.code} · {nextSpotlightLesson.slideRange}
-            </p>
-          </div>
-          <div className="relative z-10 flex flex-wrap items-center gap-2.5 shrink-0">
-            <Button
-              variant="accent"
-              size="md"
-              glass={{ radius: 14 }}
-              onClick={() => {
-                selectLesson(nextSpotlightLesson.id);
-                navigate('learn');
-              }}
-              className="min-h-[44px] cursor-pointer"
-            >
-              <span>Vào học ngay bước tiếp theo</span>
-              <ArrowRightIcon className="w-4 h-4" aria-hidden />
-            </Button>
-            {(activeCourse.exams.length > 0 || hasEssayExam(activeCourse)) && (
+
+            <div className="flex flex-wrap items-center gap-2.5">
               <Button
-                variant="glass"
+                variant="accent"
                 size="md"
                 glass={{ radius: 14 }}
-                onClick={() => navigate('exams')}
+                onClick={() => {
+                  selectLesson(nextSpotlightLesson.id);
+                  navigate('learn');
+                }}
                 className="min-h-[44px] cursor-pointer"
               >
-                <ClipboardIcon className="w-4 h-4" aria-hidden />
-                <span>
-                  {hasEssayExam(activeCourse)
-                    ? `Luyện đề ${activeCourse.essayStudy!.exam.durationMinutes}p`
-                    : 'Thi thử 90p'}
-                </span>
+                <span>Vào học ngay bước tiếp theo</span>
+                <ArrowRightIcon className="w-4 h-4" aria-hidden />
               </Button>
-            )}
+              {(activeCourse.exams.length > 0 || hasEssayExam(activeCourse)) && (
+                <Button
+                  variant="glass"
+                  size="md"
+                  glass={{ radius: 14 }}
+                  onClick={() => navigate('exams')}
+                  className="min-h-[44px] cursor-pointer"
+                >
+                  <ClipboardIcon className="w-4 h-4" aria-hidden />
+                  <span>
+                    {hasEssayExam(activeCourse)
+                      ? `Luyện đề ${activeCourse.essayStudy!.exam.durationMinutes}p`
+                      : 'Thi thử 90p'}
+                  </span>
+                </Button>
+              )}
+            </div>
+          </div>
+
+          <div className="relative z-10 flex items-center justify-center shrink-0">
+            <div
+              data-testid="dashboard-hero-orbit"
+              className="lq-dash-hero__orbit"
+              style={{ '--course-progress': `${overallCoursePct}%` } as React.CSSProperties}
+            >
+              <span aria-hidden="true" className="lq-dash-hero__orbit-dot" />
+              <div className="lq-dash-hero__orbit-label">
+                <strong>
+                  {overallCoursePct}
+                  <span>%</span>
+                </strong>
+                <span>
+                  {completedLessonsCount}/{courseLessons.length} bài đã học
+                </span>
+              </div>
+            </div>
           </div>
         </Surface>
       )}

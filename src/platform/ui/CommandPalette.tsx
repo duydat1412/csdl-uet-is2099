@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { MagnifyingGlassIcon } from '@radix-ui/react-icons';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/liqui/dialog';
 import { Input } from '@/components/ui/liqui/input';
@@ -19,9 +19,12 @@ export interface CommandPaletteProps {
 }
 
 export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, actions }) => {
+  const listId = useId();
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
   const executedRef = useRef(false);
 
   const filtered = useMemo(() => {
@@ -40,9 +43,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, a
     if (!open) {
       setQuery('');
       setActiveIndex(0);
-      executedRef.current = false;
       return;
     }
+    triggerRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     executedRef.current = false;
     setActiveIndex(0);
     const id = window.setTimeout(() => {
@@ -58,23 +62,65 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, a
     });
   }, [filtered.length]);
 
+  useEffect(() => {
+    if (!open || filtered.length === 0) return;
+    const container = scrollRef.current;
+    const activeOption = container?.querySelector<HTMLElement>(`[data-option-index="${activeIndex}"]`);
+    if (activeOption && typeof activeOption.scrollIntoView === 'function') {
+      activeOption.scrollIntoView({ block: 'nearest' });
+    }
+  }, [open, activeIndex, filtered.length]);
+
+  const pickSceneFocusTarget = (): HTMLElement | null => {
+    const target =
+      document.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden]) h1') ??
+      document.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden]) button:not([disabled])') ??
+      document.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden])') ??
+      document.querySelector<HTMLElement>('.lq-shell__nav [role="tab"][data-active]') ??
+      document.querySelector<HTMLElement>('h1');
+    if (target && !target.hasAttribute('tabindex')) {
+      target.setAttribute('tabindex', '-1');
+    }
+    return target;
+  };
+
+  const resolveFinalFocus = (): boolean | HTMLElement | null => {
+    const trigger = triggerRef.current;
+    if (!executedRef.current && trigger && trigger.isConnected) {
+      return trigger;
+    }
+    return pickSceneFocusTarget() ?? true;
+  };
+
   const runAction = (action: CommandPaletteAction | undefined) => {
     if (!action || executedRef.current) return;
     executedRef.current = true;
     action.onSelect();
     onClose();
+    window.setTimeout(() => {
+      const current = document.activeElement;
+      if (!current || current === document.body || !current.isConnected) {
+        pickSceneFocusTarget()?.focus({ preventScroll: true });
+      }
+    }, 260);
   };
+
+  const activeOptionId =
+    filtered.length > 0 && filtered[activeIndex] ? `${listId}-opt-${activeIndex}` : undefined;
 
   return (
     <Dialog
       open={open}
       onOpenChange={(nextOpen) => {
-        if (!nextOpen) onClose();
+        if (!nextOpen) {
+          onClose();
+        }
       }}
     >
       <DialogContent
         aria-label="Tìm kiếm nhanh STUDYHUB"
         initialFocus={inputRef}
+        finalFocus={resolveFinalFocus}
         className="lq-shell-dialog !top-[12vh] !translate-y-0 w-[min(38rem,calc(100vw-2rem))]"
         glass={{ elevated: true, radius: 24, blur: 1, refraction: 90, bezel: 22 }}
       >
@@ -82,6 +128,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, a
         <div className="-mx-2 -my-1 space-y-3">
           <Input
             ref={inputRef}
+            role="combobox"
+            aria-expanded={open && filtered.length > 0}
+            aria-controls={listId}
+            aria-activedescendant={activeOptionId}
             aria-label="Tìm nhanh bài học, công thức, phòng Lab, đề thi"
             placeholder="Tìm nhanh bài học, công thức, phòng Lab, đề thi cuối kỳ, Change Logs..."
             value={query}
@@ -116,13 +166,18 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, a
             }
           />
 
-          <Surface className="max-h-[54vh] overflow-y-auto p-1.5 space-y-1">
+          <Surface
+            ref={scrollRef}
+            data-testid="command-palette-scroll"
+            className="max-h-[54vh] overflow-y-auto p-1.5 space-y-1"
+          >
             {filtered.length === 0 ? (
               <div className="px-4 py-8 text-center text-xs sm:text-sm" style={{ color: 'var(--text-muted)' }}>
                 Không tìm thấy mục phù hợp với &ldquo;{query}&rdquo;.
               </div>
             ) : (
               <div
+                id={listId}
                 role="listbox"
                 aria-label="Kết quả tìm kiếm nhanh"
                 className="space-y-1"
@@ -132,6 +187,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, a
                   return (
                     <button
                       key={item.id}
+                      id={`${listId}-opt-${idx}`}
+                      data-option-index={idx}
                       type="button"
                       role="option"
                       aria-selected={isActive}

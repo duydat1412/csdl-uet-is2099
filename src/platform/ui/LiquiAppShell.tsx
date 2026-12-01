@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   DashboardIcon,
   DesktopIcon,
@@ -21,7 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/liqui/select';
-import { TabBar, TabBarItem, TabBarPanel } from '@/components/ui/liqui/tab-bar';
+import { TabBar, TabBarItem } from '@/components/ui/liqui/tab-bar';
 import { Toggle } from '@/components/ui/liqui/toggle';
 import { ToggleGroup } from '@/components/ui/liqui/toggle-group';
 import { Toolbar, ToolbarButton, ToolbarGroup } from '@/components/ui/liqui/toolbar';
@@ -97,6 +97,16 @@ export const LiquiAppShell: React.FC<LiquiAppShellProps> = ({
   const shortCode = activeCourse.code.replace(/^UET · /, '').split(' / ')[0];
   const hideChrome = focusMode && route === 'learn';
 
+  const prevRouteRef = useRef<HubRouteId>(route);
+  const [exitingRoute, setExitingRoute] = useState<HubRouteId | null>(null);
+
+  useEffect(() => {
+    if (prevRouteRef.current !== route) {
+      setExitingRoute(prevRouteRef.current);
+      prevRouteRef.current = route;
+    }
+  }, [route]);
+
   const chromeStart = (
     <div className="lq-shell__identity">
       <LiquiGlass
@@ -133,7 +143,7 @@ export const LiquiAppShell: React.FC<LiquiAppShellProps> = ({
           data-testid="global-course-select"
           aria-label={`Chọn môn học · ${activeCourse.code} · ${activeCourse.shortTitle}`}
           glass={{ radius: 22, blur: 1, refraction: 44, bezel: 12 }}
-          className="!min-w-0 max-w-[140px] sm:max-w-[220px] min-h-[44px] cursor-pointer"
+          className="!min-w-0 max-w-[104px] sm:max-w-[220px] min-h-[44px] cursor-pointer"
         >
           <SelectValue className="flex items-center gap-1.5 min-w-0 text-[12px]">
             <span
@@ -205,7 +215,7 @@ export const LiquiAppShell: React.FC<LiquiAppShellProps> = ({
             type="button"
             onClick={() => onNavigate('dashboard')}
             aria-label={`Chuỗi học: ${streakCount} ngày – mở Tiến độ`}
-            className="min-h-[36px] text-[12px] font-semibold cursor-pointer"
+            className="lq-shell__streak-btn min-h-[36px] text-[12px] font-semibold cursor-pointer"
             style={{ color: 'var(--warning-text)' }}
           >
             <LightningBoltIcon className="w-4 h-4" aria-hidden />
@@ -217,7 +227,7 @@ export const LiquiAppShell: React.FC<LiquiAppShellProps> = ({
             data-testid="shell-search-trigger"
             onClick={onOpenSearch}
             aria-label="Tìm kiếm nhanh (Ctrl+K)"
-            className="min-h-[36px] text-[12px] font-semibold cursor-pointer"
+            className="lq-shell__search-btn min-h-[36px] text-[12px] font-semibold cursor-pointer"
           >
             <MagnifyingGlassIcon className="w-4 h-4" aria-hidden />
             <kbd className="lq-shell__search-kbd text-[11px] opacity-75 font-sans">Ctrl K</kbd>
@@ -251,15 +261,35 @@ export const LiquiAppShell: React.FC<LiquiAppShellProps> = ({
     </div>
   );
 
-  const panels = DESTINATIONS.map(({ id }) => (
-    <TabBarPanel key={id} value={id} keepMounted className="w-full flex-1 flex flex-col">
-      {route === id ? (
-        <SceneTransition sceneKey={`${route}-${activeCourse.id}`} className="flex-1 w-full">
-          {renderScene(id)}
-        </SceneTransition>
-      ) : null}
-    </TabBarPanel>
-  ));
+  const panels = (
+    <>
+      <SceneTransition
+        sceneKey={`${route}-${activeCourse.id}`}
+        onExitComplete={() => setExitingRoute(null)}
+        className="w-full flex-1 flex flex-col"
+      >
+        <div
+          id={`lq-scene-panel-${route}`}
+          role="tabpanel"
+          aria-labelledby={`lq-scene-tab-${route}`}
+          tabIndex={-1}
+          className="w-full flex-1 flex flex-col outline-none"
+        >
+          {renderScene(route)}
+        </div>
+      </SceneTransition>
+
+      {DESTINATIONS.filter(({ id }) => id !== route && id !== exitingRoute).map(({ id }) => (
+        <div
+          key={id}
+          id={`lq-scene-panel-${id}`}
+          role="tabpanel"
+          aria-labelledby={`lq-scene-tab-${id}`}
+          hidden
+        />
+      ))}
+    </>
+  );
 
   return (
     <div
@@ -292,7 +322,9 @@ export const LiquiAppShell: React.FC<LiquiAppShellProps> = ({
         {DESTINATIONS.map(({ id, label, shortLabel, Icon }) => (
           <TabBarItem
             key={id}
+            id={`lq-scene-tab-${id}`}
             value={id}
+            aria-controls={`lq-scene-panel-${id}`}
             aria-label={label}
             icon={<Icon className="w-[18px] h-[18px]" aria-hidden />}
             className="lq-shell__tabbar-item cursor-pointer min-h-[44px]"

@@ -70,8 +70,22 @@ export const HomePage: React.FC<HomePageProps> = ({
     navigate(target);
   };
 
+  const scrollToSection = (sectionId: string) => {
+    const target = document.getElementById(sectionId);
+    if (!target) return;
+    const headerEl = document.querySelector<HTMLElement>('.lq-shell__header');
+    const headerHeight = headerEl ? Math.ceil(headerEl.getBoundingClientRect().height) : 0;
+    const offset = headerHeight + 16;
+    target.style.scrollMarginTop = `${offset}px`;
+    const reduced =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const targetTop = Math.max(0, window.scrollY + target.getBoundingClientRect().top - offset);
+    window.scrollTo?.({ top: targetTop, behavior: reduced ? 'auto' : 'smooth' });
+  };
+
   return (
-    <div className="w-full min-h-screen flex flex-col justify-between" style={{ fontVariantNumeric: 'tabular-nums' }}>
+    <div className="w-full min-w-0 min-h-screen flex flex-col justify-between" style={{ fontVariantNumeric: 'tabular-nums' }}>
       <div className="w-full mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 pt-4 pb-24 space-y-16 sm:space-y-20">
         {/* Quiet Announcement Banner Strip (Release Version & Change Logs) */}
         <div
@@ -104,7 +118,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             data-testid="home-hero-aurora"
             blobCount={2}
             duration={18}
-            colors={isDark ? ['#2563eb', '#0ea5e9'] : ['#3b82f6', '#38bdf8']}
+            colors={['var(--lq-aurora-a)', 'var(--lq-aurora-b)']}
             intensity={isDark ? 0.24 : 0.28}
           />
 
@@ -157,9 +171,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
                 <button
                   type="button"
-                  onClick={() =>
-                    document.getElementById('methodology')?.scrollIntoView?.({ behavior: 'smooth' })
-                  }
+                  onClick={() => scrollToSection('methodology')}
                   className="bg-transparent border-0 px-2 py-2 min-h-[44px] text-sm font-medium cursor-pointer hover:underline"
                   style={{ color: 'var(--text-secondary)' }}
                 >
@@ -168,9 +180,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
                 <button
                   type="button"
-                  onClick={() =>
-                    document.getElementById('course-catalog')?.scrollIntoView?.({ behavior: 'smooth' })
-                  }
+                  onClick={() => scrollToSection('course-catalog')}
                   className="bg-transparent border-0 px-2 py-2 min-h-[44px] text-sm font-medium cursor-pointer hover:underline"
                   style={{ color: 'var(--text-secondary)' }}
                 >
@@ -302,7 +312,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-mono" style={{ color: 'var(--text-muted)' }}>
+                      <span className="font-semibold tabular-nums" style={{ color: 'var(--text-muted)' }}>
                         {course.code} · {course.faculty}
                       </span>
                       <span style={{ color: 'var(--text-muted)' }}>{statusLabel}</span>
@@ -510,9 +520,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <li>
                   <button
                     type="button"
-                    onClick={() =>
-                      document.getElementById('course-catalog')?.scrollIntoView?.({ behavior: 'smooth' })
-                    }
+                    onClick={() => scrollToSection('course-catalog')}
                     className="opacity-85 hover:opacity-100 hover:underline transition-opacity cursor-pointer text-left"
                   >
                     INT2210 · CTDL &amp; Giải thuật

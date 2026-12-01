@@ -1001,8 +1001,17 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     fireEvent.click(searchBtn);
 
     const dialog = await screen.findByRole('dialog', { name: /Tìm kiếm nhanh STUDYHUB/i });
-    const searchInput = within(dialog).getByRole('textbox');
+    const searchInput = within(dialog).getByRole('combobox');
     expect(searchInput).toBeInTheDocument();
+    expect(searchInput).toHaveAttribute('aria-controls');
+    const firstActiveId = searchInput.getAttribute('aria-activedescendant');
+    expect(firstActiveId).toBeTruthy();
+
+    // ArrowUp wraps to last option and updates aria-activedescendant
+    fireEvent.keyDown(searchInput, { key: 'ArrowUp' });
+    const wrappedActiveId = searchInput.getAttribute('aria-activedescendant');
+    expect(wrappedActiveId).toBeTruthy();
+    expect(wrappedActiveId).not.toBe(firstActiveId);
 
     // Filter to Dashboard item, use ArrowDown + Enter -> executes once & closes
     fireEvent.change(searchInput, { target: { value: 'Study Streak' } });
@@ -1013,11 +1022,23 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     });
     expect(screen.getByText(/Study Streak Toàn Hub/i)).toBeInTheDocument();
 
+    // Reopen from Home footer trigger -> execute Dashboard -> focus must NOT stay on document.body
+    fireEvent.click(screen.getByRole('tab', { name: /^Trang chủ$/i }));
+    const footerSearch = screen.getByRole('button', { name: /Tìm kiếm toàn Hub/i });
+    footerSearch.focus();
+    fireEvent.click(footerSearch);
+    const footerDlg = await screen.findByRole('dialog', { name: /Tìm kiếm nhanh STUDYHUB/i });
+    const footerInput = within(footerDlg).getByRole('combobox');
+    fireEvent.change(footerInput, { target: { value: 'Study Streak' } });
+    fireEvent.keyDown(footerInput, { key: 'Enter' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Tìm kiếm nhanh STUDYHUB/i })).not.toBeInTheDocument());
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+
     // Reopen with Ctrl+K and press Escape -> closes cleanly
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
     const dialog2 = await screen.findByRole('dialog', { name: /Tìm kiếm nhanh STUDYHUB/i });
     expect(dialog2).toBeInTheDocument();
-    fireEvent.keyDown(within(dialog2).getByRole('textbox'), { key: 'Escape' });
+    fireEvent.keyDown(within(dialog2).getByRole('combobox'), { key: 'Escape' });
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: /Tìm kiếm nhanh STUDYHUB/i })).not.toBeInTheDocument();
     });
@@ -1032,6 +1053,9 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     expect(storedBefore.activeCourseId).toBe('is2099');
 
     const spotlightCardBefore = screen.getByTestId('dashboard-hero-spotlight');
+    const orbitBefore = screen.getByTestId('dashboard-hero-orbit');
+    expect(orbitBefore).toHaveTextContent(/%/);
+    expect(orbitBefore).toHaveTextContent(/0\/31 bài đã học/i);
     const heatmapCardBefore = screen.getByTestId('dashboard-heatmap-card');
     const historyCardBefore = screen.getByTestId('dashboard-history-card');
 
