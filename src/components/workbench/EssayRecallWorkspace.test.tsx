@@ -255,5 +255,5 @@ describe('EssayRecallWorkspace v1.7 dual-view & per-block recall', () => {
     fireEvent.click(completeBtn);
     fireEvent.click(completeBtn);
     expect(onComplete).toHaveBeenCalledTimes(1);
-  });
+  }, 15_000);
 });

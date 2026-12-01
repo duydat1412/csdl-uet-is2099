@@ -1,0 +1,42 @@
+/* GlinUI decorative animations adapted from GLINCKER/glinui@62134ef for Tailwind CSS v4 */
+
+@keyframes aurora-shift {
+  0% {
+    transform: translate(-50%, -50%) translate(0, 0) rotate(0deg) scale(1);
+  }
+  33% {
+    transform: translate(-50%, -50%) translate(30px, -50px) rotate(120deg) scale(1.1);
+  }
+  66% {
+    transform: translate(-50%, -50%) translate(-20px, 20px) rotate(240deg) scale(0.9);
+  }
+  100% {
+    transform: translate(-50%, -50%) translate(0, 0) rotate(360deg) scale(1);
+  }
+}
+
+.animate-aurora-shift {
+  animation: aurora-shift var(--aurora-duration, 18s) ease-in-out infinite;
+}
+
+/* Keep Aurora static on narrow viewports (<768px) and reduced motion */
+@media (max-width: 767px), (prefers-reduced-motion: reduce) {
+  .animate-aurora-shift {
+    animation: none !important;
+  }
+}
+
+/* Hide or solidify decorative overlays when reduced transparency is requested */
+@media (prefers-reduced-transparency: reduce) {
+  [data-glin-aurora] {
+    display: none !important;
+  }
+  [data-glin-dot-pattern] {
+    display: none !important;
+  }
+}
+
+.reduce-transparency [data-glin-aurora],
+.reduce-transparency [data-glin-dot-pattern] {
+  display: none !important;
+}

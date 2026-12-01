@@ -8,16 +8,19 @@
 - `.agents/skills/studyhub-lesson-design/SKILL.md` — Repo skill for lesson design, source/answer verification and written rubrics.
 - `index.html` — HTML shell & page `<title>` version badge (`Beta v1.7`).
 - `package.json`, `tsconfig.json`, `vite.config.ts` — Scripts, TypeScript (`src/`, `server/`, `api/`), Vite/Vitest config & local `/api/grade-essay` dev middleware.
-- `components.json` — shadcn CLI paths and the Skiper UI and VengeanceUI registries.
+- `components.json` — shadcn CLI paths and Liqui UI, Skiper UI, VengeanceUI registries.
 - `.gitignore`, `.vercelignore` — Keep `materials/` binaries out of git & Vercel builds.
 - `api/grade-essay.ts` — Vercel Serverless Node Function delegating to `server/essay/gradeEssay.ts`.
 - `public/assets/cnxhkh/` — `q1-b1.jpg`..`q2-b3.jpg` (7 AI Dual-Coding ADHD mnemonic illustrations).
+- `scripts/liqui-smoke.py` — Chromium Playwright smoke & performance harness (`--mode baseline|fixtures`).
 - `server/essay/` — `gradeEssay.ts` (+ `.test.ts`), `groq.ts` (Groq Chat Completions Structured Outputs adapter).
 
 ## 2. Platform Core (`src/platform/`, `src/store/`, `src/styles/`)
 - `src/App.tsx` — Root shell, global shortcuts (`Ctrl/Cmd+K`, `Alt+1..5`, `Alt+F`), Focus Tunnel dock hiding.
 - `src/main.tsx`, `src/testSetup.ts`, `src/vite-env.d.ts`
 - `src/styles/design-system.css` — Light/Dark glass tokens, `--coach-*` (formative), `--error-*` (exam/runtime).
+- `src/styles/liqui-theme.css` — Liqui `--lq-*` token mappings, portal styling, reduced-transparency/motion fallbacks.
+- `src/styles/glin-decor.css` — Tailwind v4 `aurora-shift` keyframes & mobile/reduced-mode rules for GlinUI decor.
 - `src/platform/types.ts` — `HubRouteId`, `LabToolDescriptor`, `ExamPaperSpec`, `ReferenceTabSpec`, `CourseManifest`, `hasEssayExam`.
 - `src/platform/version.ts` — `APP_VERSION` (`Beta v1.7`) & `CHANGELOG_ENTRIES`.
 - `src/platform/essay/` — `gradeEssayClient.ts`, `practiceDraft.ts`, `examAttemptStorage.ts`.
@@ -30,11 +33,13 @@
   - `LabsPage.tsx` — Free-play workbench selector (`course.labs`, incl. `essay-recall`).
   - `ExamArenaPage.tsx` — Timed 90m MCQ + Written rubric grader & delegation to `EssayExamArena`.
   - `EssayExamArena.tsx` (+ `.test.tsx`) — Random 2/9 60m essay arena (`exam` / `guided`), Groq + self-grading, one-time save.
-- `src/platform/ui/` — `ChangelogModal.tsx`, `CommandPalette.tsx`, `FloatingGlassDock.tsx`, `GlassPrimitives.tsx`, `SceneTransition.tsx`.
+- `src/platform/ui/` — `ChangelogModal.tsx`, `CommandPalette.tsx`, `FloatingGlassDock.tsx`, `GlassPrimitives.tsx`, `LiquiFixturesPage.tsx` (dev fixture `?liqui-fixtures=1`), `SceneTransition.tsx`.
 - `src/platform/platformApp.test.tsx` — End-to-end shell, Focus Mode, ReferenceDrawer, Labs & Exam integration tests.
 
 ## 3. Shared UI Components (`src/components/`)
-- `src/components/common/` — `MathFormula.tsx` (+ `.test.tsx`), `RichText.tsx` (Markdown + KaTeX `strict: 'ignore'`).
+- `src/components/common/` — `MathFormula.tsx` (+ `.test.tsx`), `RichText.tsx` (Markdown + KaTeX `strict: 'ignore'`), `Surface.tsx` (flat readable panel).
+- `src/components/ui/liqui/` — 22 official Liqui registry modules + `lens.tsx` + `foundations.test.tsx` + `README.md` (`@liqui-design/glass@0.8.0`).
+- `src/components/ui/glin/` — `aurora-background.tsx`, `dot-pattern.tsx`, `blur-fade.tsx`, `LICENSE`, `README.md` (`glinui@62134ef`).
 - `src/components/ui/skiper-ui/skiper40.tsx` — Skiper UI CssLink variants for Vite. [Skiper UI source](https://skiper-ui.com/v1/skiper40)
 - `src/components/ui/vengeance-ui/` — `animated-button.tsx` uses STUDYHUB theme tokens and Motion. `LICENSE` preserves the upstream MIT notice. [VengeanceUI source](https://github.com/Ashutoshx7/VengeanceUI)
 - `src/lib/utils.ts` — `cn` merges conditional Tailwind classes for registry components.

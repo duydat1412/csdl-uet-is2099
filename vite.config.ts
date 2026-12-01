@@ -139,5 +139,10 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/testSetup.ts'],
     css: false,
+    server: {
+      deps: {
+        inline: ['@liqui-design/glass'],
+      },
+    },
   },
 });

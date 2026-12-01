@@ -83,4 +83,20 @@ if (typeof window !== 'undefined') {
       textProto.getBoundingClientRect = emptyRect;
     }
   }
+
+  // JSDOM omits CSS.supports and ResizeObserver used by Liqui Glass & Base UI controls.
+  const globalCss = (globalThis as { CSS?: { supports?: (...args: string[]) => boolean } }).CSS ?? {};
+  if (typeof globalCss.supports !== 'function') {
+    (globalThis as { CSS: { supports: (...args: string[]) => boolean } }).CSS = {
+      ...globalCss,
+      supports: () => false,
+    };
+  }
+  if (typeof globalThis.ResizeObserver === 'undefined') {
+    globalThis.ResizeObserver = class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+  }
 }
