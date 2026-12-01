@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Sparkles } from 'lucide-react';
+import { Surface } from '@/components/common/Surface';
+import { Tabs, TabsIndicator, TabsList, TabsTab } from '@/components/ui/liqui/tabs';
 import { solveOptics } from '../../domain/physics/optics';
 import { OpticsInput, PHYSICS_CONSTANTS } from '../../domain/physics/types';
 import { RichText } from '../common/RichText';
@@ -80,13 +82,10 @@ export const PhysicsOpticsWorkbench: React.FC<PhysicsOpticsWorkbenchProps> = ({
   };
 
   return (
-    <div
-      className="rounded-2xl p-4 border space-y-3.5"
-      style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-    >
+    <Surface className="p-4 space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-start gap-2">
-          <Sparkles className="w-4 h-4 mt-1 shrink-0" style={{ color: 'var(--accent-primary)' }} />
+          <Sparkles className="w-4 h-4 mt-1 shrink-0" style={{ color: 'var(--accent-primary)' }} aria-hidden />
           <div>
             <h2 className="text-sm sm:text-base font-bold">{title}</h2>
             {caption && (
@@ -97,36 +96,38 @@ export const PhysicsOpticsWorkbench: React.FC<PhysicsOpticsWorkbenchProps> = ({
           </div>
         </div>
 
-        <div
-          className="inline-flex flex-wrap rounded-lg p-0.5 border text-xs"
-          style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}
+        <Tabs
+          value={localInput.model}
+          onValueChange={(nextModel) => {
+            if (
+              nextModel === 'snell' ||
+              nextModel === 'young' ||
+              nextModel === 'thin-film' ||
+              nextModel === 'single-slit' ||
+              nextModel === 'photoelectric'
+            ) {
+              switchModel(nextModel);
+            }
+          }}
+          className="w-full sm:w-auto max-w-full min-w-0 overflow-x-auto"
         >
-          {(
-            [
-              ['snell', 'Snell'],
-              ['young', 'Khe Young'],
-              ['thin-film', 'Màng mỏng'],
-              ['single-slit', 'Một khe'],
-              ['photoelectric', 'Quang điện'],
-            ] as const
-          ).map(([id, label]) => {
-            const active = localInput.model === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => switchModel(id)}
-                className="px-2.5 py-1 rounded-md font-semibold cursor-pointer transition-colors"
-                style={{
-                  backgroundColor: active ? 'var(--accent-primary)' : 'transparent',
-                  color: active ? '#FFFFFF' : 'var(--text-secondary)',
-                }}
-              >
+          <TabsList className="w-max">
+            {(
+              [
+                ['snell', 'Snell'],
+                ['young', 'Khe Young'],
+                ['thin-film', 'Màng mỏng'],
+                ['single-slit', 'Một khe'],
+                ['photoelectric', 'Quang điện'],
+              ] as const
+            ).map(([id, label]) => (
+              <TabsTab key={id} value={id} className="text-xs px-2.5 py-1 cursor-pointer">
                 {label}
-              </button>
-            );
-          })}
-        </div>
+              </TabsTab>
+            ))}
+            <TabsIndicator />
+          </TabsList>
+        </Tabs>
       </div>
 
       {/* Model Inputs */}
@@ -491,6 +492,6 @@ export const PhysicsOpticsWorkbench: React.FC<PhysicsOpticsWorkbenchProps> = ({
           </div>
         </div>
       )}
-    </div>
+    </Surface>
   );
 };

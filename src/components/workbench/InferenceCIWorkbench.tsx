@@ -1,5 +1,24 @@
 import React, { useMemo, useState } from 'react';
 import { CheckCircle2, ShieldAlert, Table } from 'lucide-react';
+import { Surface } from '@/components/common/Surface';
+import { Button } from '@/components/ui/liqui/button';
+import { Checkbox, CheckboxLabel } from '@/components/ui/liqui/checkbox';
+import {
+  NumberField,
+  NumberFieldDecrement,
+  NumberFieldGroup,
+  NumberFieldIncrement,
+  NumberFieldInput,
+} from '@/components/ui/liqui/number-field';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/liqui/select';
+import { Slider, SliderControl, SliderThumb, SliderTrack } from '@/components/ui/liqui/slider';
+import { Tabs, TabsIndicator, TabsList, TabsTab } from '@/components/ui/liqui/tabs';
 import {
   computeChiSquareIndependence,
   computeOneMeanInference,
@@ -99,10 +118,7 @@ export const InferenceCIWorkbench: React.FC<InferenceCIWorkbenchProps> = ({
 
   return (
     <div className="space-y-4">
-      <div
-        className="rounded-2xl p-4 border space-y-3"
-        style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-      >
+      <Surface className="p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm sm:text-base font-bold">{title}</h2>
@@ -113,89 +129,130 @@ export const InferenceCIWorkbench: React.FC<InferenceCIWorkbenchProps> = ({
             )}
           </div>
 
-          <div className="flex flex-wrap gap-1 p-0.5 rounded-lg border text-xs" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
-            {(
-              [
-                { id: 'ci', label: 'Khoảng Tin cậy' },
-                { id: 'hypothesis', label: 'Kiểm định Z/t' },
-                { id: 'power', label: 'Sai lầm α / β' },
-                { id: 'chisq', label: 'Kiểm định χ² 2×2' },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setMode(tab.id)}
-                className="px-2.5 py-1 rounded-md font-semibold cursor-pointer transition-colors"
-                style={{
-                  backgroundColor: mode === tab.id ? 'var(--bg-surface)' : 'transparent',
-                  color: mode === tab.id ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                }}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+          <Tabs
+            value={mode}
+            onValueChange={(nextMode) => {
+              if (
+                nextMode === 'ci' ||
+                nextMode === 'hypothesis' ||
+                nextMode === 'power' ||
+                nextMode === 'chisq'
+              ) {
+                setMode(nextMode);
+              }
+            }}
+            className="w-full sm:w-auto max-w-full min-w-0 overflow-x-auto"
+          >
+            <TabsList className="w-max">
+              {(
+                [
+                  { id: 'ci', label: 'Khoảng Tin cậy' },
+                  { id: 'hypothesis', label: 'Kiểm định Z/t' },
+                  { id: 'power', label: 'Sai lầm α / β' },
+                  { id: 'chisq', label: 'Kiểm định χ² 2×2' },
+                ] as const
+              ).map((tab) => (
+                <TabsTab key={tab.id} value={tab.id} className="text-xs px-2.5 py-1 cursor-pointer">
+                  {tab.label}
+                </TabsTab>
+              ))}
+              <TabsIndicator />
+            </TabsList>
+          </Tabs>
         </div>
 
         {(mode === 'ci' || mode === 'hypothesis') && (
           <div className="space-y-3 text-xs">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <label className="p-2 rounded-lg border space-y-0.5" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
-                <span className="font-semibold">Trung bình mẫu x̄</span>
-                <input type="number" step={0.5} value={sampleMean} onChange={(e) => setSampleMean(Number(e.target.value) || 0)} className="w-full px-2 py-0.5 rounded border font-mono" style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }} />
-              </label>
-              <label className="p-2 rounded-lg border space-y-0.5" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
-                <span className="font-semibold">Giả thuyết μ₀</span>
-                <input type="number" step={0.5} value={mu0} onChange={(e) => setMu0(Number(e.target.value) || 0)} className="w-full px-2 py-0.5 rounded border font-mono" style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }} />
-              </label>
-              <label className="p-2 rounded-lg border space-y-0.5" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
-                <span className="font-semibold">{knownSigma ? 'Độ lệch σ' : 'Độ lệch mẫu s'}</span>
-                <input type="number" min={0.1} step={0.5} value={sampleS} onChange={(e) => setSampleS(Math.max(0.1, Number(e.target.value) || 1))} className="w-full px-2 py-0.5 rounded border font-mono" style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }} />
-              </label>
-              <label className="p-2 rounded-lg border space-y-0.5" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
-                <span className="font-semibold">Cỡ mẫu n</span>
-                <input type="number" min={2} max={500} value={sampleN} onChange={(e) => setSampleN(Math.max(2, Number(e.target.value) || 2))} className="w-full px-2 py-0.5 rounded border font-mono" style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }} />
-              </label>
+              <div className="p-2 rounded-lg border space-y-1" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
+                <span className="font-semibold block">Trung bình mẫu x̄</span>
+                <NumberField value={sampleMean} step={0.5} onValueChange={(v) => { if (typeof v === 'number' && Number.isFinite(v)) setSampleMean(v); }}>
+                  <NumberFieldGroup className="w-full">
+                    <NumberFieldDecrement aria-label="Giảm x̄" />
+                    <NumberFieldInput aria-label="Trung bình mẫu x̄" />
+                    <NumberFieldIncrement aria-label="Tăng x̄" />
+                  </NumberFieldGroup>
+                </NumberField>
+              </div>
+              <div className="p-2 rounded-lg border space-y-1" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
+                <span className="font-semibold block">Giả thuyết μ₀</span>
+                <NumberField value={mu0} step={0.5} onValueChange={(v) => { if (typeof v === 'number' && Number.isFinite(v)) setMu0(v); }}>
+                  <NumberFieldGroup className="w-full">
+                    <NumberFieldDecrement aria-label="Giảm μ₀" />
+                    <NumberFieldInput aria-label="Giả thuyết μ₀" />
+                    <NumberFieldIncrement aria-label="Tăng μ₀" />
+                  </NumberFieldGroup>
+                </NumberField>
+              </div>
+              <div className="p-2 rounded-lg border space-y-1" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
+                <span className="font-semibold block">{knownSigma ? 'Độ lệch σ' : 'Độ lệch mẫu s'}</span>
+                <NumberField value={sampleS} min={0.1} step={0.5} onValueChange={(v) => { if (typeof v === 'number' && Number.isFinite(v)) setSampleS(Math.max(0.1, v)); }}>
+                  <NumberFieldGroup className="w-full">
+                    <NumberFieldDecrement aria-label="Giảm độ lệch" />
+                    <NumberFieldInput aria-label={knownSigma ? 'Độ lệch σ' : 'Độ lệch mẫu s'} />
+                    <NumberFieldIncrement aria-label="Tăng độ lệch" />
+                  </NumberFieldGroup>
+                </NumberField>
+              </div>
+              <div className="p-2 rounded-lg border space-y-1" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
+                <span className="font-semibold block">Cỡ mẫu n</span>
+                <NumberField value={sampleN} min={2} max={500} step={1} onValueChange={(v) => { if (typeof v === 'number' && Number.isFinite(v)) setSampleN(Math.max(2, Math.round(v))); }}>
+                  <NumberFieldGroup className="w-full">
+                    <NumberFieldDecrement aria-label="Giảm n" />
+                    <NumberFieldInput aria-label="Cỡ mẫu n" />
+                    <NumberFieldIncrement aria-label="Tăng n" />
+                  </NumberFieldGroup>
+                </NumberField>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
               <div className="inline-flex items-center gap-1">
                 <span className="font-semibold">Độ tin cậy:</span>
                 {[0.9, 0.95, 0.99].map((lvl) => (
-                  <button
+                  <Button
                     key={lvl}
                     type="button"
+                    variant={confLevel === lvl ? 'accent' : 'glass'}
+                    size="sm"
                     onClick={() => setConfLevel(lvl)}
-                    className="px-2 py-0.5 rounded border font-mono cursor-pointer"
-                    style={{
-                      backgroundColor: confLevel === lvl ? 'var(--accent-primary)' : 'var(--bg-subtle)',
-                      color: confLevel === lvl ? '#FFFFFF' : 'var(--text-primary)',
-                      borderColor: confLevel === lvl ? 'var(--accent-primary)' : 'var(--border-subtle)',
-                    }}
+                    className="font-mono text-xs cursor-pointer"
                   >
                     {Math.round(lvl * 100)}%
-                  </button>
+                  </Button>
                 ))}
               </div>
 
               {mode === 'hypothesis' && (
-                <select
+                <Select
                   value={alternative}
-                  onChange={(e) => setAlternative(e.target.value as 'two-sided' | 'greater' | 'less')}
-                  className="px-2 py-1 rounded border font-mono"
-                  style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}
+                  onValueChange={(val) => {
+                    if (val === 'two-sided' || val === 'greater' || val === 'less') {
+                      setAlternative(val);
+                    }
+                  }}
                 >
-                  <option value="two-sided">Hₐ: μ ≠ μ₀ (2 đuôi)</option>
-                  <option value="greater">Hₐ: μ &gt; μ₀ (đuôi phải)</option>
-                  <option value="less">Hₐ: μ &lt; μ₀ (đuôi trái)</option>
-                </select>
+                  <SelectTrigger aria-label="Giả thuyết đối Hₐ" className="min-w-[200px] cursor-pointer">
+                    <SelectValue>
+                      {alternative === 'two-sided'
+                        ? 'Hₐ: μ ≠ μ₀ (2 đuôi)'
+                        : alternative === 'greater'
+                          ? 'Hₐ: μ > μ₀ (đuôi phải)'
+                          : 'Hₐ: μ < μ₀ (đuôi trái)'}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="two-sided">Hₐ: μ ≠ μ₀ (2 đuôi)</SelectItem>
+                    <SelectItem value="greater">Hₐ: μ &gt; μ₀ (đuôi phải)</SelectItem>
+                    <SelectItem value="less">Hₐ: μ &lt; μ₀ (đuôi trái)</SelectItem>
+                  </SelectContent>
+                </Select>
               )}
 
-              <label className="inline-flex items-center gap-1.5 font-semibold cursor-pointer">
-                <input type="checkbox" checked={knownSigma} onChange={(e) => setKnownSigma(e.target.checked)} />
+              <CheckboxLabel className="text-xs font-semibold cursor-pointer">
+                <Checkbox checked={knownSigma} onCheckedChange={(c) => setKnownSigma(Boolean(c))} />
                 <span>Biết trước σ (dùng Z)</span>
-              </label>
+              </CheckboxLabel>
             </div>
 
             {mode === 'ci' ? (
@@ -276,21 +333,25 @@ export const InferenceCIWorkbench: React.FC<InferenceCIWorkbenchProps> = ({
         {mode === 'power' && (
           <div className="space-y-3 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <label className="p-2.5 rounded-lg border space-y-1" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
+              <div className="p-2.5 rounded-lg border space-y-1.5" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
                 <div className="flex justify-between font-semibold">
                   <span>Mức ý nghĩa α (Sai lầm Loại I)</span>
-                  <span className="font-mono">{alpha.toFixed(2)}</span>
+                  <span className="font-mono tabular-nums">{alpha.toFixed(2)}</span>
                 </div>
-                <input type="range" min={0.01} max={0.15} step={0.01} value={alpha} onChange={(e) => setAlpha(Number(e.target.value))} className="w-full" />
-              </label>
+                <Slider min={0.01} max={0.15} step={0.01} value={alpha} onValueChange={(v) => { if (typeof v === 'number') setAlpha(v); }}>
+                  <SliderControl><SliderTrack><SliderThumb aria-label="Mức ý nghĩa α" /></SliderTrack></SliderControl>
+                </Slider>
+              </div>
 
-              <label className="p-2.5 rounded-lg border space-y-1" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
+              <div className="p-2.5 rounded-lg border space-y-1.5" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
                 <div className="flex justify-between font-semibold">
                   <span>Độ lớn hiệu ứng chuẩn hóa (Δ/SE)</span>
-                  <span className="font-mono">{effectD.toFixed(1)}</span>
+                  <span className="font-mono tabular-nums">{effectD.toFixed(1)}</span>
                 </div>
-                <input type="range" min={0.5} max={4.5} step={0.1} value={effectD} onChange={(e) => setEffectD(Number(e.target.value))} className="w-full" />
-              </label>
+                <Slider min={0.5} max={4.5} step={0.1} value={effectD} onValueChange={(v) => { if (typeof v === 'number') setEffectD(v); }}>
+                  <SliderControl><SliderTrack><SliderThumb aria-label="Độ lớn hiệu ứng chuẩn hóa" /></SliderTrack></SliderControl>
+                </Slider>
+              </div>
             </div>
 
             <div className="p-3 rounded-xl border flex flex-wrap justify-between gap-2 font-mono" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
@@ -335,7 +396,7 @@ export const InferenceCIWorkbench: React.FC<InferenceCIWorkbenchProps> = ({
             </div>
           </div>
         )}
-      </div>
+      </Surface>
 
       {challenge && onSaveAnswer && onSolved && (
         <NumericStepChallenger

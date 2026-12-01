@@ -1,13 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  AlertCircle,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Code2,
-  Play,
-  RotateCcw,
-} from 'lucide-react';
+  CheckCircledIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  CodeIcon,
+  ExclamationTriangleIcon,
+  PlayIcon,
+  ResetIcon,
+} from '@radix-ui/react-icons';
+import { Surface } from '@/components/common/Surface';
+import { Button } from '@/components/ui/liqui/button';
 import { UET_DATASETS } from '../../domain/datasets/uetDatasets';
 import { compareSqlResults, evaluateSqlQuery } from '../../domain/sql/sqlEngine';
 import { SQLChallenge } from '../../domain/types';
@@ -155,14 +157,14 @@ export const SQLWorkbench: React.FC<SQLWorkbenchProps> = ({
   return (
     <div className="space-y-3.5">
       {/* Dataset Browser */}
-      <div className="rounded-2xl ios-frosted-panel overflow-hidden">
+      <Surface className="overflow-hidden">
         <div
           className="px-3.5 py-2.5 border-b flex flex-wrap items-center justify-between gap-2"
           style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-subtle)' }}
         >
           <div className="min-w-0 flex-1">
             <div className="text-xs font-bold flex items-start gap-1.5 leading-snug">
-              <Code2 className="w-3.5 h-3.5 shrink-0 mt-0.5" style={{ color: 'var(--accent-primary)' }} />
+              <CodeIcon className="w-3.5 h-3.5 shrink-0 mt-0.5" style={{ color: 'var(--accent-primary)' }} aria-hidden />
               <span className="break-words">{title || db.title}</span>
             </div>
             {caption && (
@@ -171,15 +173,20 @@ export const SQLWorkbench: React.FC<SQLWorkbenchProps> = ({
               </div>
             )}
           </div>
-          <button
+          <Button
             type="button"
+            variant="glass"
+            size="sm"
             onClick={() => setSourceOpen((o) => !o)}
-            className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg border cursor-pointer shrink-0"
-            style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+            className="text-xs font-semibold cursor-pointer shrink-0"
           >
             <span>{sourceOpen ? 'Ẩn bảng nguồn' : 'Xem bảng nguồn'}</span>
-            {sourceOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-          </button>
+            {sourceOpen ? (
+              <ChevronUpIcon className="w-3.5 h-3.5" aria-hidden />
+            ) : (
+              <ChevronDownIcon className="w-3.5 h-3.5" aria-hidden />
+            )}
+          </Button>
         </div>
 
         <div className="px-3.5 py-2 flex flex-wrap gap-1.5 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
@@ -228,10 +235,10 @@ export const SQLWorkbench: React.FC<SQLWorkbenchProps> = ({
             />
           </div>
         )}
-      </div>
+      </Surface>
 
       {/* SQL Query Editor */}
-      <div className="rounded-2xl ios-frosted-panel p-3.5 space-y-3">
+      <Surface className="p-3.5 space-y-3">
         <div className="flex flex-wrap gap-1">
           {SQL_SNIPPETS.map((sn) => (
             <button
@@ -283,32 +290,34 @@ export const SQLWorkbench: React.FC<SQLWorkbenchProps> = ({
           </span>
 
           <div className="flex items-center gap-2">
-            <button
+            <Button
               type="button"
+              variant="glass"
+              size="sm"
               onClick={() => {
                 const reset = challenge?.starterSql ?? initialSql ?? '';
                 setSql(reset);
                 setGradeMessage(null);
               }}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer"
-              style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}
+              className="text-xs font-medium cursor-pointer"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <ResetIcon className="w-3.5 h-3.5" aria-hidden />
               <span>Khôi phục</span>
-            </button>
+            </Button>
 
-            <button
+            <Button
               type="button"
+              variant="accent"
+              size="sm"
               onClick={handleRun}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold cursor-pointer"
-              style={{ backgroundColor: 'var(--accent-primary)', color: '#FFFFFF' }}
+              className="text-xs sm:text-sm font-semibold cursor-pointer"
             >
-              <Play className="w-3.5 h-3.5" />
+              <PlayIcon className="w-3.5 h-3.5" aria-hidden />
               <span>{challenge ? 'Chạy & Chấm SQL' : 'Chạy truy vấn SQL'}</span>
-            </button>
+            </Button>
           </div>
         </div>
-      </div>
+      </Surface>
 
       {/* Feedback Banner */}
       {(gradeMessage || runOutcome?.error || runOutcome?.ddlSummary) && (
@@ -327,9 +336,9 @@ export const SQLWorkbench: React.FC<SQLWorkbenchProps> = ({
           }}
         >
           {runOutcome?.error || gradeMessage?.ok === false ? (
-            <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+            <ExclamationTriangleIcon className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />
           ) : (
-            <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" />
+            <CheckCircledIcon className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />
           )}
           <div>{runOutcome?.error ?? gradeMessage?.text ?? runOutcome?.ddlSummary}</div>
         </div>

@@ -114,11 +114,12 @@ describe('EssayExamArena', () => {
 
     // Clicking Bốc đề mới asks for confirmation instead of immediately wiping
     fireEvent.click(screen.getByRole('button', { name: /Bốc đề mới/i }));
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
     expect(screen.getByText(/Xác nhận bỏ lượt hiện tại/i)).toBeInTheDocument();
-    expect(screen.getAllByRole('textbox')[0].textContent).toBe('Bài đang làm dở');
 
-    // Switch to guided mode after confirming discard
+    // Cancel keeps active draft intact, then switch to guided mode after confirming discard
     fireEvent.click(screen.getByRole('button', { name: /Hủy/i }));
+    expect(screen.getAllByRole('textbox')[0].textContent).toBe('Bài đang làm dở');
     fireEvent.click(screen.getByRole('button', { name: /Luyện đề có gợi ý/i }));
     expect(screen.getByText(/Xác nhận bỏ lượt hiện tại/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận/i }));

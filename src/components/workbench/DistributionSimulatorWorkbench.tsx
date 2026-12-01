@@ -1,5 +1,16 @@
 import React, { useMemo, useState } from 'react';
 import { Activity, Dice5, Sigma } from 'lucide-react';
+import { Surface } from '@/components/common/Surface';
+import { Button } from '@/components/ui/liqui/button';
+import {
+  NumberField,
+  NumberFieldDecrement,
+  NumberFieldGroup,
+  NumberFieldIncrement,
+  NumberFieldInput,
+} from '@/components/ui/liqui/number-field';
+import { Slider, SliderControl, SliderThumb, SliderTrack } from '@/components/ui/liqui/slider';
+import { Tabs, TabsIndicator, TabsList, TabsTab } from '@/components/ui/liqui/tabs';
 import {
   binomialCdf,
   binomialPmf,
@@ -154,10 +165,7 @@ export const DistributionSimulatorWorkbench: React.FC<DistributionSimulatorWorkb
 
   return (
     <div className="space-y-4">
-      <div
-        className="rounded-2xl p-4 border space-y-3"
-        style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-      >
+      <Surface className="p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm sm:text-base font-bold">{title}</h2>
@@ -167,60 +175,73 @@ export const DistributionSimulatorWorkbench: React.FC<DistributionSimulatorWorkb
               </p>
             )}
           </div>
-          <div className="flex flex-wrap gap-1 p-0.5 rounded-lg border text-xs" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
-            {(
-              [
-                { id: 'binomial', label: 'Nhị thức' },
-                { id: 'poisson', label: 'Poisson' },
-                { id: 'geometric', label: 'Hình học' },
-                { id: 'normal', label: 'Chuẩn N(μ,σ²)' },
-                { id: 'clt', label: 'Lab CLT' },
-              ] as const
-            ).map((tab) => {
-              const active = family === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setFamily(tab.id)}
-                  className="px-2.5 py-1 rounded-md font-semibold cursor-pointer transition-colors"
-                  style={{
-                    backgroundColor: active ? 'var(--bg-surface)' : 'transparent',
-                    color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                  }}
-                >
+          <Tabs
+            value={family}
+            onValueChange={(nextFamily) => {
+              if (
+                nextFamily === 'binomial' ||
+                nextFamily === 'poisson' ||
+                nextFamily === 'geometric' ||
+                nextFamily === 'normal' ||
+                nextFamily === 'clt'
+              ) {
+                setFamily(nextFamily);
+              }
+            }}
+            className="w-full sm:w-auto max-w-full min-w-0 overflow-x-auto"
+          >
+            <TabsList className="w-max">
+              {(
+                [
+                  { id: 'binomial', label: 'Nhị thức' },
+                  { id: 'poisson', label: 'Poisson' },
+                  { id: 'geometric', label: 'Hình học' },
+                  { id: 'normal', label: 'Chuẩn N(μ,σ²)' },
+                  { id: 'clt', label: 'Lab CLT' },
+                ] as const
+              ).map((tab) => (
+                <TabsTab key={tab.id} value={tab.id} className="text-xs px-2.5 py-1 cursor-pointer">
                   {tab.label}
-                </button>
-              );
-            })}
-          </div>
+                </TabsTab>
+              ))}
+              <TabsIndicator />
+            </TabsList>
+          </Tabs>
         </div>
 
         {(family === 'binomial' || family === 'poisson' || family === 'geometric') && (
           <div className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
               {family === 'binomial' && (
-                <label className="p-2 rounded-lg border space-y-1" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
-                  <div className="flex justify-between font-semibold"><span>Số phép thử n</span><span className="font-mono">{binN}</span></div>
-                  <input type="range" min={2} max={30} value={binN} onChange={(e) => setBinN(Number(e.target.value))} className="w-full" />
-                </label>
+                <div className="p-2 rounded-lg border space-y-1.5" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
+                  <div className="flex justify-between font-semibold"><span>Số phép thử n</span><span className="font-mono tabular-nums">{binN}</span></div>
+                  <Slider min={2} max={30} step={1} value={binN} onValueChange={(v) => { if (typeof v === 'number') setBinN(v); }}>
+                    <SliderControl><SliderTrack><SliderThumb aria-label="Số phép thử n" /></SliderTrack></SliderControl>
+                  </Slider>
+                </div>
               )}
               {(family === 'binomial' || family === 'geometric') && (
-                <label className="p-2 rounded-lg border space-y-1" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
-                  <div className="flex justify-between font-semibold"><span>Xác suất p</span><span className="font-mono">{probP.toFixed(2)}</span></div>
-                  <input type="range" min={0.05} max={0.95} step={0.05} value={probP} onChange={(e) => setProbP(Number(e.target.value))} className="w-full" />
-                </label>
+                <div className="p-2 rounded-lg border space-y-1.5" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
+                  <div className="flex justify-between font-semibold"><span>Xác suất p</span><span className="font-mono tabular-nums">{probP.toFixed(2)}</span></div>
+                  <Slider min={0.05} max={0.95} step={0.05} value={probP} onValueChange={(v) => { if (typeof v === 'number') setProbP(v); }}>
+                    <SliderControl><SliderTrack><SliderThumb aria-label="Xác suất p" /></SliderTrack></SliderControl>
+                  </Slider>
+                </div>
               )}
               {family === 'poisson' && (
-                <label className="p-2 rounded-lg border space-y-1" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
-                  <div className="flex justify-between font-semibold"><span>Trung bình λ</span><span className="font-mono">{lambda.toFixed(1)}</span></div>
-                  <input type="range" min={0.5} max={12} step={0.5} value={lambda} onChange={(e) => setLambda(Number(e.target.value))} className="w-full" />
-                </label>
+                <div className="p-2 rounded-lg border space-y-1.5" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
+                  <div className="flex justify-between font-semibold"><span>Trung bình λ</span><span className="font-mono tabular-nums">{lambda.toFixed(1)}</span></div>
+                  <Slider min={0.5} max={12} step={0.5} value={lambda} onValueChange={(v) => { if (typeof v === 'number') setLambda(v); }}>
+                    <SliderControl><SliderTrack><SliderThumb aria-label="Trung bình λ" /></SliderTrack></SliderControl>
+                  </Slider>
+                </div>
               )}
-              <label className="p-2 rounded-lg border space-y-1" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
-                <div className="flex justify-between font-semibold"><span>Ngưỡng k ≤</span><span className="font-mono">{kMax}</span></div>
-                <input type="range" min={0} max={20} value={kMax} onChange={(e) => setKMax(Number(e.target.value))} className="w-full" />
-              </label>
+              <div className="p-2 rounded-lg border space-y-1.5" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
+                <div className="flex justify-between font-semibold"><span>Ngưỡng k ≤</span><span className="font-mono tabular-nums">{kMax}</span></div>
+                <Slider min={0} max={20} step={1} value={kMax} onValueChange={(v) => { if (typeof v === 'number') setKMax(v); }}>
+                  <SliderControl><SliderTrack><SliderThumb aria-label="Ngưỡng k" /></SliderTrack></SliderControl>
+                </Slider>
+              </div>
             </div>
 
             <svg viewBox="0 0 500 155" className="w-full h-36 rounded-xl border" style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }}>
@@ -262,22 +283,46 @@ export const DistributionSimulatorWorkbench: React.FC<DistributionSimulatorWorkb
         {family === 'normal' && (
           <div className="space-y-3">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-              <label className="p-2 rounded-lg border space-y-1" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
-                <span className="font-semibold">μ (Trung bình)</span>
-                <input type="number" step={1} value={mu} onChange={(e) => setMu(Number(e.target.value) || 0)} className="w-full px-2 py-0.5 rounded border font-mono" style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }} />
-              </label>
-              <label className="p-2 rounded-lg border space-y-1" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
-                <span className="font-semibold">σ (Độ lệch chuẩn)</span>
-                <input type="number" min={0.1} step={0.5} value={sigma} onChange={(e) => setSigma(Math.max(0.1, Number(e.target.value) || 1))} className="w-full px-2 py-0.5 rounded border font-mono" style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }} />
-              </label>
-              <label className="p-2 rounded-lg border space-y-1" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
-                <span className="font-semibold">Cận dưới a</span>
-                <input type="number" step={0.1} value={boundA} onChange={(e) => setBoundA(Number(e.target.value) || 0)} className="w-full px-2 py-0.5 rounded border font-mono" style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }} />
-              </label>
-              <label className="p-2 rounded-lg border space-y-1" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
-                <span className="font-semibold">Cận trên b</span>
-                <input type="number" step={0.1} value={boundB} onChange={(e) => setBoundB(Number(e.target.value) || 0)} className="w-full px-2 py-0.5 rounded border font-mono" style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }} />
-              </label>
+              <div className="p-2 rounded-lg border space-y-1" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
+                <span className="font-semibold block">μ (Trung bình)</span>
+                <NumberField value={mu} step={1} onValueChange={(v) => { if (typeof v === 'number' && Number.isFinite(v)) setMu(v); }}>
+                  <NumberFieldGroup className="w-full">
+                    <NumberFieldDecrement aria-label="Giảm μ" />
+                    <NumberFieldInput aria-label="μ (Trung bình)" />
+                    <NumberFieldIncrement aria-label="Tăng μ" />
+                  </NumberFieldGroup>
+                </NumberField>
+              </div>
+              <div className="p-2 rounded-lg border space-y-1" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
+                <span className="font-semibold block">σ (Độ lệch chuẩn)</span>
+                <NumberField value={sigma} min={0.1} step={0.5} onValueChange={(v) => { if (typeof v === 'number' && Number.isFinite(v)) setSigma(Math.max(0.1, v)); }}>
+                  <NumberFieldGroup className="w-full">
+                    <NumberFieldDecrement aria-label="Giảm σ" />
+                    <NumberFieldInput aria-label="σ (Độ lệch chuẩn)" />
+                    <NumberFieldIncrement aria-label="Tăng σ" />
+                  </NumberFieldGroup>
+                </NumberField>
+              </div>
+              <div className="p-2 rounded-lg border space-y-1" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
+                <span className="font-semibold block">Cận dưới a</span>
+                <NumberField value={boundA} step={0.1} onValueChange={(v) => { if (typeof v === 'number' && Number.isFinite(v)) setBoundA(v); }}>
+                  <NumberFieldGroup className="w-full">
+                    <NumberFieldDecrement aria-label="Giảm cận dưới a" />
+                    <NumberFieldInput aria-label="Cận dưới a" />
+                    <NumberFieldIncrement aria-label="Tăng cận dưới a" />
+                  </NumberFieldGroup>
+                </NumberField>
+              </div>
+              <div className="p-2 rounded-lg border space-y-1" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
+                <span className="font-semibold block">Cận trên b</span>
+                <NumberField value={boundB} step={0.1} onValueChange={(v) => { if (typeof v === 'number' && Number.isFinite(v)) setBoundB(v); }}>
+                  <NumberFieldGroup className="w-full">
+                    <NumberFieldDecrement aria-label="Giảm cận trên b" />
+                    <NumberFieldInput aria-label="Cận trên b" />
+                    <NumberFieldIncrement aria-label="Tăng cận trên b" />
+                  </NumberFieldGroup>
+                </NumberField>
+              </div>
             </div>
 
             <svg viewBox="0 0 500 165" className="w-full h-40 rounded-xl border" style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }}>
@@ -322,21 +367,37 @@ export const DistributionSimulatorWorkbench: React.FC<DistributionSimulatorWorkb
                 ))}
               </div>
 
-              <button
+              <Button
                 type="button"
+                variant="accent"
+                size="sm"
                 onClick={() => setCltSeed((s) => s + 17)}
-                className="inline-flex items-center gap-1 px-3 py-1 rounded-lg font-semibold cursor-pointer"
-                style={{ backgroundColor: 'var(--accent-primary)', color: '#FFFFFF' }}
+                className="text-xs font-semibold cursor-pointer"
               >
-                <Dice5 className="w-3.5 h-3.5" />
+                <Dice5 className="w-3.5 h-3.5" aria-hidden />
                 <span>Gieo 200 mẫu mới</span>
-              </button>
+              </Button>
             </div>
 
-            <label className="flex items-center gap-3 p-2 rounded-lg border" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
-              <span className="font-semibold shrink-0">Cỡ mẫu n = {cltN}:</span>
-              <input type="range" min={2} max={60} value={cltN} onChange={(e) => setCltN(Number(e.target.value))} className="flex-1" />
-            </label>
+            <div className="flex items-center gap-3 p-2 rounded-lg border" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
+              <span className="font-semibold shrink-0 tabular-nums">Cỡ mẫu n = {cltN}:</span>
+              <Slider
+                min={2}
+                max={60}
+                step={1}
+                value={cltN}
+                onValueChange={(v) => {
+                  if (typeof v === 'number') setCltN(v);
+                }}
+                className="flex-1"
+              >
+                <SliderControl>
+                  <SliderTrack>
+                    <SliderThumb aria-label="Cỡ mẫu CLT n" />
+                  </SliderTrack>
+                </SliderControl>
+              </Slider>
+            </div>
 
             <svg viewBox="0 0 480 140" className="w-full h-32 rounded-xl border" style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }}>
               {cltBins.counts.map((cnt, idx) => {
@@ -367,7 +428,7 @@ export const DistributionSimulatorWorkbench: React.FC<DistributionSimulatorWorkb
             </div>
           </div>
         )}
-      </div>
+      </Surface>
 
       {challenge && onSaveAnswer && onSolved && (
         <NumericStepChallenger

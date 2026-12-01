@@ -1,5 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Gauge, Layers, Network } from 'lucide-react';
+import { LayersIcon, LightningBoltIcon, Share1Icon } from '@radix-ui/react-icons';
+import { Surface } from '@/components/common/Surface';
+import { Button } from '@/components/ui/liqui/button';
+import { Slider, SliderControl, SliderThumb, SliderTrack } from '@/components/ui/liqui/slider';
+import { Tabs, TabsIndicator, TabsList, TabsTab } from '@/components/ui/liqui/tabs';
 import { makeComplexityInput, runLinear } from '../../domain/dsa/linearComplexityEngine';
 import { ComplexityAlgorithm, LinearInput } from '../../domain/dsa/types';
 import { DsaPlayback } from './DsaPlayback';
@@ -71,10 +75,7 @@ export const DsaLinearWorkbench: React.FC<DsaLinearWorkbenchProps> = ({
   };
 
   return (
-    <div
-      className="rounded-2xl p-4 border space-y-3"
-      style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-    >
+    <Surface className="p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm sm:text-base font-bold">{title}</h2>
@@ -85,33 +86,29 @@ export const DsaLinearWorkbench: React.FC<DsaLinearWorkbenchProps> = ({
           )}
         </div>
 
-        <div
-          className="inline-flex rounded-lg p-0.5 border text-xs"
-          style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}
+        <Tabs
+          value={localInput.mode}
+          onValueChange={(nextMode) => {
+            if (typeof nextMode === 'string') {
+              switchMode(nextMode as LinearInput['mode']);
+            }
+          }}
+          className="w-full sm:w-auto max-w-full min-w-0 overflow-x-auto"
         >
-          {[
-            { id: 'stack-queue' as const, label: 'Stack & Queue', Icon: Layers },
-            { id: 'complexity' as const, label: 'Đếm Truy nhập', Icon: Gauge },
-            { id: 'union-find' as const, label: 'Union-Find', Icon: Network },
-          ].map(({ id, label, Icon }) => {
-            const active = localInput.mode === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => switchMode(id)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold cursor-pointer transition-colors"
-                style={{
-                  backgroundColor: active ? 'var(--bg-surface)' : 'transparent',
-                  color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                }}
-              >
-                <Icon className="w-3.5 h-3.5" />
+          <TabsList className="w-max">
+            {[
+              { id: 'stack-queue' as const, label: 'Stack & Queue', Icon: LayersIcon },
+              { id: 'complexity' as const, label: 'Đếm Truy nhập', Icon: LightningBoltIcon },
+              { id: 'union-find' as const, label: 'Union-Find', Icon: Share1Icon },
+            ].map(({ id, label, Icon }) => (
+              <TabsTab key={id} value={id} className="text-xs px-2.5 py-1 cursor-pointer">
+                <Icon className="w-3.5 h-3.5" aria-hidden />
                 <span>{label}</span>
-              </button>
-            );
-          })}
-        </div>
+              </TabsTab>
+            ))}
+            <TabsIndicator />
+          </TabsList>
+        </Tabs>
       </div>
 
       <DsaPlayback steps={steps} activeIndex={safeIdx} onIndexChange={setStepIdx} />
@@ -262,8 +259,10 @@ export const DsaLinearWorkbench: React.FC<DsaLinearWorkbenchProps> = ({
               </button>
             ))}
 
-            <button
+            <Button
               type="button"
+              variant={complexityScenario === 'best' ? 'accent' : 'glass'}
+              size="sm"
               onClick={() => {
                 setComplexityScenario('best');
                 setLocalInput(
@@ -275,18 +274,15 @@ export const DsaLinearWorkbench: React.FC<DsaLinearWorkbenchProps> = ({
                 );
                 setStepIdx(0);
               }}
-              className="px-2.5 py-1 rounded-md border font-semibold cursor-pointer"
-              style={{
-                backgroundColor: complexityScenario === 'best' ? 'var(--accent-soft)' : 'var(--bg-subtle)',
-                borderColor: complexityScenario === 'best' ? 'var(--accent-border)' : 'var(--border-subtle)',
-                color: complexityScenario === 'best' ? 'var(--accent-primary)' : 'var(--text-primary)',
-              }}
+              className="text-xs font-semibold cursor-pointer"
             >
               Sinh Best-case
-            </button>
+            </Button>
 
-            <button
+            <Button
               type="button"
+              variant={complexityScenario === 'worst' ? 'accent' : 'glass'}
+              size="sm"
               onClick={() => {
                 setComplexityScenario('worst');
                 setLocalInput(
@@ -298,31 +294,36 @@ export const DsaLinearWorkbench: React.FC<DsaLinearWorkbenchProps> = ({
                 );
                 setStepIdx(0);
               }}
-              className="px-2.5 py-1 rounded-md border font-semibold cursor-pointer"
-              style={{ backgroundColor: 'var(--coach-bg)', borderColor: 'var(--coach-border)', color: 'var(--coach-text)' }}
+              className="text-xs font-semibold cursor-pointer"
             >
               Sinh Worst-case
-            </button>
+            </Button>
           </div>
 
-          <label className="flex flex-wrap items-center gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-3 text-xs">
             <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
-              Kích thước N: <strong className="font-mono">{localInput.values.length}</strong>
+              Kích thước N: <strong className="font-mono tabular-nums">{localInput.values.length}</strong>
             </span>
-            <input
-              type="range"
+            <Slider
               min={2}
               max={10}
-              aria-label="Kích thước N"
+              step={1}
               value={Math.min(10, Math.max(2, localInput.values.length || 4))}
-              onChange={(e) => {
-                const nextN = Number(e.target.value);
-                setLocalInput(makeComplexityInput(localInput.algorithm, nextN, complexityScenario));
-                setStepIdx(0);
+              onValueChange={(val) => {
+                if (typeof val === 'number') {
+                  setLocalInput(makeComplexityInput(localInput.algorithm, val, complexityScenario));
+                  setStepIdx(0);
+                }
               }}
-              className="flex-1 min-w-[140px] max-w-[240px] cursor-pointer"
-            />
-          </label>
+              className="flex-1 min-w-[140px] max-w-[240px]"
+            >
+              <SliderControl>
+                <SliderTrack>
+                  <SliderThumb aria-label="Kích thước N" />
+                </SliderTrack>
+              </SliderControl>
+            </Slider>
+          </div>
 
           <div className="flex flex-wrap gap-1.5 font-mono">
             {current.values.map((v, i) => (
@@ -440,6 +441,6 @@ export const DsaLinearWorkbench: React.FC<DsaLinearWorkbenchProps> = ({
           </div>
         </div>
       )}
-    </div>
+    </Surface>
   );
 };

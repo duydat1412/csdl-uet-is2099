@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Surface } from '@/components/common/Surface';
+import { Button } from '@/components/ui/liqui/button';
 import { DsaRun, GraphEdge, GraphInput, GraphState } from '../../domain/dsa/types';
 import { fuelForReturnRoutes, pathTo, runGraph } from '../../domain/dsa/graphEngine';
 import { DsaPlayback } from './DsaPlayback';
@@ -203,10 +205,7 @@ export const DsaGraphWorkbench: React.FC<DsaGraphWorkbenchProps> = ({
   }, [showWeightedReturnFuel, finalState, base.vertices, sources]);
 
   return (
-    <section
-      className="rounded-2xl border p-4 sm:p-5 space-y-4"
-      style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-    >
+    <Surface className="p-4 sm:p-5 space-y-4">
       <div className="space-y-1">
         <h3 className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>
           {title}
@@ -225,19 +224,16 @@ export const DsaGraphWorkbench: React.FC<DsaGraphWorkbenchProps> = ({
           { label: 'Mẫu MST 2023 (Trọng số)', preset: DEFAULT_MST_INPUT },
           { label: 'Mẫu Dijkstra Đa nguồn', preset: DEFAULT_DIJKSTRA_INPUT },
         ].map(({ label, preset }) => (
-          <button
+          <Button
             key={label}
             type="button"
+            variant="glass"
+            size="sm"
             onClick={() => applyPreset(preset)}
-            className="px-2.5 py-1 rounded-lg border font-semibold cursor-pointer"
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-subtle)',
-              color: 'var(--text-primary)',
-            }}
+            className="text-xs font-semibold cursor-pointer"
           >
             {label}
-          </button>
+          </Button>
         ))}
       </div>
 
@@ -492,6 +488,6 @@ export const DsaGraphWorkbench: React.FC<DsaGraphWorkbenchProps> = ({
           )}
         </div>
       )}
-    </section>
+    </Surface>
   );
 };

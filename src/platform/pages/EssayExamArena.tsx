@@ -1,15 +1,27 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  AlertTriangle,
-  Award,
-  CheckCircle2,
-  ClipboardCheck,
-  Clock,
-  Dices,
-  RotateCcw,
-  Send,
-  Sparkles,
-} from 'lucide-react';
+  CheckCircledIcon,
+  ClipboardIcon,
+  ClockIcon,
+  MagicWandIcon,
+  PaperPlaneIcon,
+  ResetIcon,
+  ShuffleIcon,
+  StarFilledIcon,
+} from '@radix-ui/react-icons';
+import { Surface } from '@/components/common/Surface';
+import {
+  AlertDialog,
+  AlertDialogActions,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from '@/components/ui/liqui/alert-dialog';
+import { Button } from '@/components/ui/liqui/button';
+import { Progress, ProgressLabel, ProgressTrack } from '@/components/ui/liqui/progress';
+import { Radio, RadioGroup, RadioLabel } from '@/components/ui/liqui/radio-group';
+import { ToastProvider, Toaster, useToast } from '@/components/ui/liqui/toast';
 import { EssayRubricFeedback } from '../../components/workbench/EssayRubricFeedback';
 import {
   extractPlainTextFromHtml,
@@ -42,7 +54,6 @@ import {
   requestEssayGrade,
 } from '../essay/gradeEssayClient';
 import { useHub } from '../store/hubStore';
-import { IosGlassSurface, ReadingGlassPanel } from '../ui/GlassPrimitives';
 
 export interface EssayExamArenaProps {
   courseId: string;
@@ -53,6 +64,23 @@ type PendingDiscardAction =
   | { type: 'redraw' }
   | { type: 'switch-mode'; mode: EssayExamMode }
   | null;
+
+const MODE_OPTIONS: ReadonlyArray<{
+  mode: EssayExamMode;
+  label: string;
+  desc: string;
+}> = [
+  {
+    mode: 'exam',
+    label: 'Thi thử',
+    desc: 'Ẩn từ khóa & barem đến khi nộp bài',
+  },
+  {
+    mode: 'guided',
+    label: 'Luyện đề có gợi ý',
+    desc: 'Mở danh sách từ khóa trong lúc viết',
+  },
+];
 
 function formatMmSs(ms: number): string {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
@@ -83,8 +111,16 @@ function formatSourceLabel(source: 'groq' | 'self' | 'mixed'): string {
   }
 }
 
-export const EssayExamArena: React.FC<EssayExamArenaProps> = ({ courseId, study }) => {
+export const EssayExamArena: React.FC<EssayExamArenaProps> = (props) => (
+  <ToastProvider>
+    <EssayExamArenaInner {...props} />
+    <Toaster />
+  </ToastProvider>
+);
+
+const EssayExamArenaInner: React.FC<EssayExamArenaProps> = ({ courseId, study }) => {
   const { recordEssayExamAttempt } = useHub();
+  const toast = useToast();
   const [selectedMode, setSelectedMode] = useState<EssayExamMode>('exam');
   const [attempt, setAttempt] = useState<EssayExamAttempt | null>(() => {
     const saved = readEssayAttempt(courseId);
@@ -353,17 +389,24 @@ export const EssayExamArena: React.FC<EssayExamArenaProps> = ({ courseId, study 
     setAttempt((prev) =>
       prev && prev.id === attempt.id ? { ...prev, phase: 'saved' } : prev,
     );
+    toast.add({
+      title: 'Đã lưu kết quả vào Dashboard',
+      description: `Tổng điểm luyện tập: ${formattedScore}/10 (${formatSourceLabel(combinedSource)})`,
+    });
   };
 
   const remainingMs = attempt ? hydrateEssayAttempt(attempt, nowMs).remainingMs : 0;
 
   return (
-    <div className="mx-auto max-w-[1160px] px-3 sm:px-6 py-5 sm:py-7 space-y-5 pb-24">
-      <ReadingGlassPanel className="p-4 sm:p-6 space-y-4">
+    <div
+      className="w-full min-w-0 mx-auto max-w-[1160px] px-3 sm:px-6 py-5 sm:py-7 space-y-5 pb-24"
+      style={{ fontVariantNumeric: 'tabular-nums' }}
+    >
+      <Surface className="p-4 sm:p-6 space-y-4 min-w-0">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--accent-primary)' }}>
-              <ClipboardCheck className="w-4 h-4 shrink-0" />
+              <ClipboardIcon className="w-4 h-4 shrink-0" aria-hidden />
               <span>Đề luyện theo cấu hình lớp · Điểm luyện tập</span>
             </div>
             <h1 className="text-lg sm:text-2xl font-bold tracking-tight">
@@ -377,149 +420,173 @@ export const EssayExamArena: React.FC<EssayExamArenaProps> = ({ courseId, study 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {attempt && (
               <div
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border font-mono text-sm font-bold tabular-nums"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-sm font-bold tabular-nums"
                 style={{
-                  backgroundColor: remainingMs < 600_000 && attempt.phase === 'writing' ? 'var(--error-bg)' : 'var(--bg-surface)',
+                  backgroundColor: remainingMs < 600_000 && attempt.phase === 'writing' ? 'var(--error-bg)' : 'var(--bg-subtle)',
                   borderColor: remainingMs < 600_000 && attempt.phase === 'writing' ? 'var(--error-border)' : 'var(--border-subtle)',
                   color: remainingMs < 600_000 && attempt.phase === 'writing' ? 'var(--error-text)' : 'var(--text-primary)',
                 }}
               >
-                <Clock className="w-4 h-4" />
+                <ClockIcon className="w-4 h-4" aria-hidden />
                 <span>{formatMmSs(remainingMs)}</span>
               </div>
             )}
 
             {attempt && (
-              <button
+              <Button
                 type="button"
+                variant="accent"
+                size="sm"
                 onClick={requestRedraw}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer"
-                style={{ backgroundColor: 'var(--accent-primary)', color: '#FFFFFF' }}
+                className="min-h-[44px] sm:min-h-[38px] text-xs font-bold cursor-pointer"
               >
-                <Dices className="w-4 h-4" />
+                <ShuffleIcon className="w-4 h-4" aria-hidden />
                 <span>Bốc đề mới</span>
-              </button>
+              </Button>
             )}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-          <span className="text-xs font-semibold mr-1" style={{ color: 'var(--text-muted)' }}>
-            Chế độ:
-          </span>
-          {(
-            [
-              {
-                mode: 'exam' as const,
-                label: 'Thi thử',
-                desc: 'Ẩn từ khóa & barem đến khi nộp bài',
-              },
-              {
-                mode: 'guided' as const,
-                label: 'Luyện đề có gợi ý',
-                desc: 'Mở danh sách từ khóa trong lúc viết',
-              },
-            ] as const
-          ).map((item) => {
-            const active = (attempt?.phase === 'writing' ? attempt.mode : selectedMode) === item.mode;
-            return (
-              <button
-                key={item.mode}
-                type="button"
-                aria-pressed={active}
-                onClick={() => requestModeChange(item.mode)}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer"
-                style={{
-                  backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-surface)',
-                  borderColor: active ? 'var(--accent-border)' : 'var(--border-subtle)',
-                  color: active ? 'var(--accent-primary)' : 'var(--text-primary)',
-                }}
-                title={item.desc}
-              >
-                {item.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {pendingDiscard && (
+        {/* Mode selection: RadioGroup with descriptions before start; mode switch buttons with AlertDialog while writing */}
+        {!attempt || attempt.phase !== 'writing' ? (
+          <div className="pt-3 border-t space-y-2" style={{ borderColor: 'var(--border-subtle)' }}>
+            <span className="text-xs font-semibold block" style={{ color: 'var(--text-muted)' }}>
+              Chế độ làm đề:
+            </span>
+            <RadioGroup
+              value={selectedMode}
+              aria-label="Chế độ làm đề"
+              onValueChange={(val) => {
+                if (val === 'exam' || val === 'guided') {
+                  setSelectedMode(val);
+                }
+              }}
+              className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
+            >
+              {MODE_OPTIONS.map((item) => {
+                const active = selectedMode === item.mode;
+                const radioId = `essay-mode-${item.mode}`;
+                return (
+                  <RadioLabel
+                    key={item.mode}
+                    htmlFor={radioId}
+                    className="p-3 rounded-xl border flex items-start gap-2.5 cursor-pointer transition-colors"
+                    style={{
+                      backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-subtle)',
+                      borderColor: active ? 'var(--accent-border)' : 'var(--border-subtle)',
+                    }}
+                  >
+                    <Radio id={radioId} value={item.mode} className="mt-0.5" />
+                    <span className="flex flex-col min-w-0">
+                      <span
+                        className="text-xs font-bold"
+                        style={{ color: active ? 'var(--accent-primary)' : 'var(--text-primary)' }}
+                      >
+                        {item.label}
+                      </span>
+                      <span className="text-[11px] font-normal" style={{ color: 'var(--text-secondary)' }}>
+                        {item.desc}
+                      </span>
+                    </span>
+                  </RadioLabel>
+                );
+              })}
+            </RadioGroup>
+          </div>
+        ) : (
           <div
-            className="rounded-xl p-3.5 border flex flex-wrap items-center justify-between gap-2 text-xs"
-            style={{
-              backgroundColor: 'var(--coach-bg)',
-              borderColor: 'var(--coach-border)',
-              color: 'var(--coach-text)',
-            }}
+            className="flex flex-wrap items-center gap-2 pt-3 border-t"
+            style={{ borderColor: 'var(--border-subtle)' }}
           >
-            <div className="flex items-center gap-2 font-semibold">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-              <span>Xác nhận bỏ lượt hiện tại? Bài nháp và thời gian đang làm sẽ bị thay bằng lượt mới.</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setPendingDiscard(null)}
-                className="px-3 py-1 rounded-lg border font-semibold cursor-pointer"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--text-primary)',
-                }}
-              >
-                Hủy
-              </button>
-              <button
-                type="button"
-                onClick={confirmDiscard}
-                className="px-3 py-1 rounded-lg font-bold cursor-pointer"
-                style={{ backgroundColor: 'var(--accent-primary)', color: '#FFFFFF' }}
-              >
-                Xác nhận
-              </button>
-            </div>
+            <span className="text-xs font-semibold mr-1" style={{ color: 'var(--text-muted)' }}>
+              Chế độ đang làm:
+            </span>
+            {MODE_OPTIONS.map((item) => {
+              const active = attempt.mode === item.mode;
+              return (
+                <Button
+                  key={item.mode}
+                  type="button"
+                  variant={active ? 'accent' : 'glass'}
+                  size="sm"
+                  aria-pressed={active}
+                  onClick={() => requestModeChange(item.mode)}
+                  title={item.desc}
+                  className="text-xs font-semibold cursor-pointer"
+                >
+                  {item.label}
+                </Button>
+              );
+            })}
           </div>
         )}
-      </ReadingGlassPanel>
+
+        <AlertDialog
+          open={Boolean(pendingDiscard)}
+          onOpenChange={(open) => {
+            if (!open) setPendingDiscard(null);
+          }}
+        >
+          <AlertDialogContent data-testid="essay-discard-dialog">
+            <AlertDialogTitle>Xác nhận bỏ lượt hiện tại?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Bài nháp và thời gian đang làm sẽ bị thay bằng lượt mới.
+            </AlertDialogDescription>
+            <AlertDialogActions>
+              <AlertDialogClose nativeButton={false} render={<Button variant="glass">Hủy</Button>} />
+              <Button variant="danger" onClick={confirmDiscard}>
+                Xác nhận
+              </Button>
+            </AlertDialogActions>
+          </AlertDialogContent>
+        </AlertDialog>
+      </Surface>
 
       {!attempt ? (
-        <IosGlassSurface className="p-6 text-center space-y-3">
+        <Surface className="p-6 text-center space-y-3">
           <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
             Chọn chế độ <strong>Thi thử</strong> hoặc <strong>Luyện đề có gợi ý</strong> ở trên, rồi bấm <strong>Bắt đầu làm đề</strong> để bốc ngẫu nhiên 2 câu trong 9 câu và bắt đầu đếm 60 phút.
           </p>
-          <button
+          <Button
             type="button"
+            variant="accent"
+            size="md"
             onClick={() => startFreshAttempt(selectedMode)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold cursor-pointer"
-            style={{ backgroundColor: 'var(--accent-primary)', color: '#FFFFFF' }}
+            className="min-h-[44px] text-sm font-bold cursor-pointer"
           >
-            <Dices className="w-4 h-4" />
+            <ShuffleIcon className="w-4 h-4" aria-hidden />
             <span>Bắt đầu làm đề</span>
-          </button>
-        </IosGlassSurface>
+          </Button>
+        </Surface>
       ) : (
         <div className="space-y-5">
           {attempt.phase === 'closed' && !bothBlank && (
-            <div
-              className="rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-subtle)',
-              }}
-            >
-              <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                Bài viết và tiêu chí chấm sẽ được gửi tới Groq khi bạn bấm Chấm bằng Groq. Các câu bỏ trống nhận 0 điểm và không gọi API.
-              </p>
-              <button
-                type="button"
-                onClick={handleGradeAllWithGroq}
-                disabled={isGrading || allNonBlankHaveFreshGrade}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer shrink-0 disabled:opacity-60"
-                style={{ backgroundColor: 'var(--accent-primary)', color: '#FFFFFF' }}
-              >
-                <Send className="w-3.5 h-3.5" />
-                <span>Chấm toàn bài bằng Groq</span>
-              </button>
-            </div>
+            <Surface className="p-4 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                  Bài viết và tiêu chí chấm sẽ được gửi tới Groq khi bạn bấm Chấm bằng Groq. Các câu bỏ trống nhận 0 điểm và không gọi API.
+                </p>
+                <Button
+                  type="button"
+                  variant="accent"
+                  size="sm"
+                  onClick={handleGradeAllWithGroq}
+                  disabled={isGrading || allNonBlankHaveFreshGrade}
+                  className="min-h-[44px] sm:min-h-[38px] text-xs font-bold cursor-pointer shrink-0"
+                >
+                  <PaperPlaneIcon className="w-3.5 h-3.5" aria-hidden />
+                  <span>Chấm toàn bài bằng Groq</span>
+                </Button>
+              </div>
+              {isGrading && (
+                <Progress value={null} aria-label="Đang chấm bài với Groq">
+                  <div className="flex items-center justify-between text-xs">
+                    <ProgressLabel>Đang gửi bài tới Groq để chấm theo barem...</ProgressLabel>
+                  </div>
+                  <ProgressTrack />
+                </Progress>
+              )}
+            </Surface>
           )}
 
           {drawnQuestions.map((question, idx) => {
@@ -542,149 +609,133 @@ export const EssayExamArena: React.FC<EssayExamArenaProps> = ({ courseId, study 
                 data-testid="exam-question-card"
                 data-question-id={question.id}
               >
-                <ReadingGlassPanel className="p-4 sm:p-6 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-                  <div className="space-y-1 min-w-0">
-                    <span
-                      className="text-xs font-bold uppercase tracking-wider"
-                      style={{ color: 'var(--accent-primary)' }}
-                    >
-                      Câu {idx + 1} · Ngân hàng Câu {question.sourceNumber} (5.00 điểm)
-                    </span>
-                    <h2
-                      data-testid="exam-question-heading"
-                      className="text-sm sm:text-base font-bold leading-snug"
-                    >
-                      {question.prompt}
-                    </h2>
+                <Surface className="p-4 sm:p-6 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                    <div className="space-y-1 min-w-0">
+                      <span
+                        className="text-xs font-bold uppercase tracking-wider"
+                        style={{ color: 'var(--accent-primary)' }}
+                      >
+                        Câu {idx + 1} · Ngân hàng Câu {question.sourceNumber} (5.00 điểm)
+                      </span>
+                      <h2
+                        data-testid="exam-question-heading"
+                        className="text-sm sm:text-base font-bold leading-snug"
+                      >
+                        {question.prompt}
+                      </h2>
+                    </div>
+
+                    {attempt.phase === 'closed' && !isBlankClosed && (
+                      <Button
+                        type="button"
+                        variant="accent"
+                        size="sm"
+                        disabled={isBusy}
+                        onClick={() => gradeSingleQuestion(question, attempt)}
+                        className="text-xs font-bold cursor-pointer shrink-0"
+                      >
+                        <PaperPlaneIcon className="w-3.5 h-3.5" aria-hidden />
+                        <span>{isBusy ? 'Đang chấm...' : 'Chấm câu này bằng Groq'}</span>
+                      </Button>
+                    )}
                   </div>
 
-                  {attempt.phase === 'closed' && !isBlankClosed && (
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => gradeSingleQuestion(question, attempt)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer shrink-0 disabled:opacity-60"
-                      style={{ backgroundColor: 'var(--accent-primary)', color: '#FFFFFF' }}
-                    >
-                      <Send className="w-3.5 h-3.5" />
-                      <span>{isBusy ? 'Đang chấm...' : 'Chấm câu này bằng Groq'}</span>
-                    </button>
+                  {isWriting && attempt.mode === 'guided' && (
+                    <Surface tone="subtle" className="rounded-xl p-3 space-y-2">
+                      <div className="text-xs font-bold" style={{ color: 'var(--accent-primary)' }}>
+                        Từ khóa gợi ý (Chế độ luyện đề có gợi ý)
+                      </div>
+                      <div className="space-y-1.5">
+                        {question.blocks.map((b) => (
+                          <div key={b.id} className="text-xs">
+                            <span className="font-semibold">{b.label}: </span>
+                            <span style={{ color: 'var(--text-secondary)' }}>
+                              {b.keywords.join(' · ')}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </Surface>
                   )}
-                </div>
 
-                {isWriting && attempt.mode === 'guided' && (
-                  <div
-                    className="rounded-xl p-3 border space-y-2"
-                    style={{
-                      backgroundColor: 'var(--bg-subtle)',
-                      borderColor: 'var(--border-subtle)',
+                  <RichEssayEditor
+                    ariaLabel={`Bài làm Câu ${idx + 1} (Câu ${question.sourceNumber})`}
+                    valueHtml={draftValue}
+                    disabled={!isWriting}
+                    minHeightClassName="min-h-[180px]"
+                    onChange={({ html }) => {
+                      if (isWriting) {
+                        handleEditDraft(question.id, html);
+                      }
                     }}
-                  >
-                    <div className="text-xs font-bold" style={{ color: 'var(--accent-primary)' }}>
-                      Từ khóa gợi ý (Chế độ luyện đề có gợi ý)
-                    </div>
-                    <div className="space-y-1.5">
-                      {question.blocks.map((b) => (
-                        <div key={b.id} className="text-xs">
-                          <span className="font-semibold">{b.label}: </span>
-                          <span style={{ color: 'var(--text-secondary)' }}>
-                            {b.keywords.join(' · ')}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <RichEssayEditor
-                  ariaLabel={`Bài làm Câu ${idx + 1} (Câu ${question.sourceNumber})`}
-                  valueHtml={draftValue}
-                  disabled={!isWriting}
-                  minHeightClassName="min-h-[180px]"
-                  onChange={({ html }) => {
-                    if (isWriting) {
-                      handleEditDraft(question.id, html);
+                    placeholder={
+                      isWriting
+                        ? 'Viết câu trả lời tự luận của bạn tại đây...'
+                        : 'Bài viết đã khóa sau khi nộp.'
                     }
-                  }}
-                  placeholder={
-                    isWriting
-                      ? 'Viết câu trả lời tự luận của bạn tại đây...'
-                      : 'Bài viết đã khóa sau khi nộp.'
-                  }
-                />
-
-                {!isWriting && isBlankClosed && (
-                  <div
-                    className="rounded-xl p-3 border text-xs font-medium"
-                    style={{
-                      backgroundColor: 'var(--bg-subtle)',
-                      borderColor: 'var(--border-subtle)',
-                      color: 'var(--text-secondary)',
-                    }}
-                  >
-                    Câu này bị bỏ trống nên nhận 0.00 / 5.00 điểm (không gọi API chấm bài).
-                  </div>
-                )}
-
-                {attempt.phase === 'closed' && errMsg && (
-                  <div
-                    role="status"
-                    className="rounded-xl p-3 border text-xs flex flex-wrap items-center justify-between gap-2"
-                    style={{
-                      backgroundColor: 'var(--coach-bg)',
-                      borderColor: 'var(--coach-border)',
-                      color: 'var(--coach-text)',
-                    }}
-                  >
-                    <span className="flex-1 min-w-0">{errMsg}</span>
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => gradeSingleQuestion(question, attempt)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border font-bold cursor-pointer"
-                      style={{
-                        backgroundColor: 'var(--bg-surface)',
-                        borderColor: 'var(--coach-border)',
-                        color: 'var(--text-primary)',
-                      }}
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>Thử lại</span>
-                    </button>
-                  </div>
-                )}
-
-                {!isWriting && !isBlankClosed && (
-                  <EssayRubricFeedback
-                    question={question}
-                    grade={currentGrade}
-                    isStale={attempt.phase === 'closed' && isGradeStale}
-                    displayMaxPoints={5}
-                    forceSelfMode={Boolean(forceSelfByQuestion[question.id])}
-                    onConfirmSelfGrade={attempt.phase === 'closed' ? (g) => handleConfirmSelfGrade(question.id, g) : undefined}
                   />
-                )}
-                </ReadingGlassPanel>
+
+                  {!isWriting && isBlankClosed && (
+                    <Surface tone="subtle" className="rounded-xl p-3 text-xs font-medium">
+                      <span style={{ color: 'var(--text-secondary)' }}>
+                        Câu này bị bỏ trống nên nhận 0.00 / 5.00 điểm (không gọi API chấm bài).
+                      </span>
+                    </Surface>
+                  )}
+
+                  {attempt.phase === 'closed' && errMsg && (
+                    <Surface
+                      tone="coach"
+                      role="status"
+                      className="rounded-xl p-3 text-xs flex flex-wrap items-center justify-between gap-2"
+                    >
+                      <span className="flex-1 min-w-0">{errMsg}</span>
+                      <Button
+                        type="button"
+                        variant="glass"
+                        size="sm"
+                        disabled={isBusy}
+                        onClick={() => gradeSingleQuestion(question, attempt)}
+                        className="font-bold cursor-pointer"
+                      >
+                        <ResetIcon className="w-3.5 h-3.5" aria-hidden />
+                        <span>Thử lại</span>
+                      </Button>
+                    </Surface>
+                  )}
+
+                  {!isWriting && !isBlankClosed && (
+                    <EssayRubricFeedback
+                      question={question}
+                      grade={currentGrade}
+                      isStale={attempt.phase === 'closed' && isGradeStale}
+                      displayMaxPoints={5}
+                      forceSelfMode={Boolean(forceSelfByQuestion[question.id])}
+                      onConfirmSelfGrade={attempt.phase === 'closed' ? (g) => handleConfirmSelfGrade(question.id, g) : undefined}
+                    />
+                  )}
+                </Surface>
               </div>
             );
           })}
 
-          <IosGlassSurface className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <Surface className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             {attempt.phase === 'writing' ? (
               <>
                 <div className="text-xs sm:text-sm" style={{ color: 'var(--text-secondary)' }}>
                   Nháp của bạn được tự động giữ trên thiết bị. Khi bấm <strong>Nộp bài</strong> hoặc hết 60 phút, hệ thống chốt nháp để bắt đầu chấm theo barem.
                 </div>
-                <button
+                <Button
                   type="button"
+                  variant="accent"
+                  size="md"
                   onClick={handleCloseAttempt}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold cursor-pointer shrink-0"
-                  style={{ backgroundColor: 'var(--accent-primary)', color: '#FFFFFF' }}
+                  className="min-h-[44px] text-sm font-bold cursor-pointer shrink-0"
                 >
-                  <CheckCircle2 className="w-4 h-4" />
+                  <CheckCircledIcon className="w-4 h-4" aria-hidden />
                   <span>Nộp bài</span>
-                </button>
+                </Button>
               </>
             ) : bothBlank ? (
               <>
@@ -696,20 +747,21 @@ export const EssayExamArena: React.FC<EssayExamArenaProps> = ({ courseId, study 
                     Lượt trắng cả hai câu không ghi nhận điểm luyện tập vào Dashboard và không cộng Study Streak.
                   </p>
                 </div>
-                <button
+                <Button
                   type="button"
+                  variant="accent"
+                  size="md"
                   onClick={() => startFreshAttempt(selectedMode)}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold cursor-pointer shrink-0"
-                  style={{ backgroundColor: 'var(--accent-primary)', color: '#FFFFFF' }}
+                  className="min-h-[44px] text-sm font-bold cursor-pointer shrink-0"
                 >
-                  <RotateCcw className="w-4 h-4" />
+                  <ResetIcon className="w-4 h-4" aria-hidden />
                   <span>Bắt đầu lượt mới</span>
-                </button>
+                </Button>
               </>
             ) : (
               <>
                 <div className="flex items-start gap-3">
-                  <Award className="w-5 h-5 mt-0.5 shrink-0" style={{ color: 'var(--accent-primary)' }} />
+                  <StarFilledIcon className="w-5 h-5 mt-0.5 shrink-0" style={{ color: 'var(--accent-primary)' }} aria-hidden />
                   <div>
                     <div className="text-sm font-bold tabular-nums">
                       Tổng điểm luyện tập: {formattedScore}/10
@@ -723,38 +775,36 @@ export const EssayExamArena: React.FC<EssayExamArenaProps> = ({ courseId, study 
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <button
+                  <Button
                     type="button"
+                    variant="accent"
+                    size="md"
                     disabled={!allNonBlankHaveFreshGrade || attempt.phase === 'saved' || isGrading}
                     onClick={handleSaveToDashboard}
-                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed"
-                    style={{ backgroundColor: 'var(--accent-primary)', color: '#FFFFFF' }}
+                    className="min-h-[44px] text-sm font-bold cursor-pointer"
                   >
-                    <Sparkles className="w-4 h-4" />
+                    <MagicWandIcon className="w-4 h-4" aria-hidden />
                     <span>
                       {attempt.phase === 'saved'
                         ? 'Đã lưu kết quả vào Dashboard'
                         : 'Lưu kết quả'}
                     </span>
-                  </button>
+                  </Button>
 
-                  <button
+                  <Button
                     type="button"
+                    variant="glass"
+                    size="md"
                     onClick={() => startFreshAttempt(selectedMode)}
-                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold border cursor-pointer"
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      borderColor: 'var(--border-strong)',
-                      color: 'var(--text-primary)',
-                    }}
+                    className="min-h-[44px] text-sm font-semibold cursor-pointer"
                   >
-                    <RotateCcw className="w-4 h-4" />
+                    <ResetIcon className="w-4 h-4" aria-hidden />
                     <span>Bắt đầu lượt mới</span>
-                  </button>
+                  </Button>
                 </div>
               </>
             )}
-          </IosGlassSurface>
+          </Surface>
         </div>
       )}
     </div>

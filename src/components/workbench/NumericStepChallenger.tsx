@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { Calculator, CheckCircle2, Lightbulb, RotateCcw } from 'lucide-react';
+import { CheckCircledIcon, InfoCircledIcon, ResetIcon } from '@radix-ui/react-icons';
+import { Surface } from '@/components/common/Surface';
+import { Button } from '@/components/ui/liqui/button';
 import { NumericStepChallenge } from '../../domain/types';
 import { MathFormula } from '../common/MathFormula';
 import { RichText } from '../common/RichText';
@@ -65,17 +67,17 @@ export const NumericStepChallenger: React.FC<NumericStepChallengerProps> = ({
   };
 
   return (
-    <div
-      className="rounded-xl p-4 border space-y-3"
+    <Surface
+      className="rounded-xl p-4 space-y-3"
       style={{
-        backgroundColor: 'var(--bg-surface)',
         borderColor: status === 'correct' ? 'var(--success-border)' : 'var(--border-strong)',
       }}
     >
       <div className="flex items-start gap-2">
-        <Calculator
+        <InfoCircledIcon
           className="w-4 h-4 mt-0.5 shrink-0"
           style={{ color: status === 'correct' ? 'var(--success-text)' : 'var(--accent-primary)' }}
+          aria-hidden
         />
         <div className="text-xs sm:text-sm font-semibold leading-relaxed">
           <RichText content={challenge.prompt} />
@@ -108,45 +110,36 @@ export const NumericStepChallenger: React.FC<NumericStepChallengerProps> = ({
           )}
         </div>
 
-        <button
-          type="submit"
-          className="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold cursor-pointer shrink-0 transition-opacity hover:opacity-90"
-          style={{ backgroundColor: 'var(--accent-primary)', color: '#FFFFFF' }}
-        >
+        <Button type="submit" variant="accent" size="sm" className="text-xs sm:text-sm font-semibold cursor-pointer shrink-0">
           Kiểm tra đáp số
-        </button>
+        </Button>
 
         {rawInput && (
-          <button
+          <Button
             type="button"
+            variant="glass"
+            size="sm"
             onClick={() => {
               setRawInput('');
               setStatus('idle');
               setCoachMessage('');
             }}
             title="Xóa số vừa nhập"
-            className="p-2 rounded-lg border cursor-pointer"
-            style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+            aria-label="Xóa số vừa nhập"
+            className="cursor-pointer"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
-          </button>
+            <ResetIcon className="w-3.5 h-3.5" aria-hidden />
+          </Button>
         )}
       </form>
 
       {status === 'coach' && coachMessage && (
-        <div
-          className="p-3 rounded-lg border text-xs sm:text-sm leading-relaxed flex items-start gap-2"
-          style={{
-            backgroundColor: 'var(--coach-bg)',
-            borderColor: 'var(--coach-border)',
-            color: 'var(--coach-text)',
-          }}
-        >
-          <Lightbulb className="w-4 h-4 mt-0.5 shrink-0" />
+        <Surface tone="coach" className="p-3 rounded-lg text-xs sm:text-sm leading-relaxed flex items-start gap-2">
+          <InfoCircledIcon className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />
           <div>
             <RichText content={coachMessage} />
           </div>
-        </div>
+        </Surface>
       )}
 
       {(status === 'correct' || isCompleted) && (
@@ -158,7 +151,7 @@ export const NumericStepChallenger: React.FC<NumericStepChallengerProps> = ({
           }}
         >
           <div className="flex items-center gap-1.5 font-bold" style={{ color: 'var(--success-text)' }}>
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <CheckCircledIcon className="w-4 h-4 shrink-0" aria-hidden />
             <span>Chính xác! Bước tự tính này đã được ghi nhận hoàn thành.</span>
           </div>
           <MathFormula
@@ -170,6 +163,6 @@ export const NumericStepChallenger: React.FC<NumericStepChallengerProps> = ({
           </div>
         </div>
       )}
-    </div>
+    </Surface>
   );
 };
