@@ -217,7 +217,6 @@ const StudyHubShellInner: React.FC = () => {
               return (
                 <HomePage
                   courses={ALL_COURSES}
-                  activeCourse={activeCourse}
                   isDark={isDark}
                   onOpenChangelog={() => setChangelogOpen(true)}
                   onOpenCommandPalette={() => setCommandOpen(true)}

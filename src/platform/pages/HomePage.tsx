@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { Tabs } from '@base-ui/react/tabs';
 import { useInView } from 'motion/react';
+import { BookOpen, ClipboardCheck, FlaskConical } from 'lucide-react';
 import {
   ArrowRightIcon,
   ArrowTopRightIcon,
@@ -12,8 +13,6 @@ import {
 } from '@radix-ui/react-icons';
 import { BlurFade } from '@/components/ui/glin/blur-fade';
 import { Button } from '@/components/ui/liqui/button';
-import { MathFormula } from '../../components/common/MathFormula';
-import { useProgress } from '../../store/progressStore';
 import { useHub } from '../store/hubStore';
 import { CourseManifest, hasEssayExam } from '../types';
 import { APP_REPOSITORY_URL, APP_VERSION } from '../version';
@@ -21,54 +20,49 @@ import '../../styles/home-landing.css';
 
 export interface HomePageProps {
   courses: CourseManifest[];
-  activeCourse: CourseManifest;
   isDark: boolean;
   onOpenChangelog: () => void;
   onOpenCommandPalette: () => void;
 }
 
-const SHOWCASE_MODES = [
+const STUDY_MODES = [
   {
-    id: 'algebra',
-    label: 'Đại số Quan hệ',
-    tex: '\\pi_{\\text{MANV},\\text{TENNV}}\\Big((\\pi_{\\text{MANV},\\text{MADA}}(\\text{NV\\_DEAN}) \\div \\text{DA\\_NC}) * \\text{NHANVIEN}\\Big)',
-    note: 'Tự động khử trùng lặp tập hợp và giải phẫu Phép chia 4 bước T1, S × T1, T2, T1 − T2.',
+    id: 'learn',
+    label: 'Học bài',
+    icon: BookOpen,
+    title: 'Nắm kiến thức từng bước',
+    description: 'Đi từ ví dụ trực quan đến khái niệm, rồi tự kiểm tra bằng câu hỏi ngắn ngay trong bài.',
   },
   {
-    id: 'fd',
-    label: 'Chuẩn hóa BCNF',
-    tex: '\\{\\text{GiaoVien}\\}^+ = \\{\\text{GiaoVien},\\; \\text{MonHoc}\\} \\implies R_1(\\underline{\\text{GV}}, \\text{MH}),\\; R_2(\\underline{\\text{MaSV}}, \\underline{\\text{GV}})',
-    note: 'Tách lược đồ bảo toàn thông tin (R1 ∩ R2 → R1) từ tập phụ thuộc hàm F.',
+    id: 'labs',
+    label: 'Thực hành',
+    icon: FlaskConical,
+    title: 'Thử nghiệm ngay trên trình duyệt',
+    description: 'Thay đổi dữ liệu mô phỏng, theo dõi từng bước thuật toán hoặc tự gợi nhớ kiến thức tùy theo môn học.',
   },
   {
-    id: 'sql',
-    label: 'SQL Cuối kỳ',
-    tex: '\\text{WHERE NOT EXISTS }(\\sigma_{\\text{MADV}=5}(\\text{DEAN}) \\;\\land\\; \\neg\\exists\\,\\text{NV\\_DEAN})',
-    note: 'Biểu diễn lượng từ phổ dụng ∀ ("tất cả đề án") bằng truy vấn lồng tương quan 2 tầng.',
+    id: 'exams',
+    label: 'Luyện đề',
+    icon: ClipboardCheck,
+    title: 'Làm quen với dạng đề của từng môn',
+    description: 'Làm bài có bấm giờ, đối chiếu đáp án hoặc tiêu chí chấm và xem lại kết quả trong mục Tiến độ.',
   },
 ] as const;
 
 export const HomePage: React.FC<HomePageProps> = ({
   courses,
-  activeCourse,
   isDark,
   onOpenChangelog,
   onOpenCommandPalette,
 }) => {
   const { navigate, selectCourse } = useHub();
-  const { state: progress, isStepCompleted } = useProgress();
   const ambientRef = useRef<HTMLDivElement>(null);
   const ambientInView = useInView(ambientRef);
-  const courseLessons = activeCourse.modules.flatMap((module) => module.lessons);
-  const currentLesson = courseLessons.find((lesson) => lesson.id === progress.currentLessonId) ?? courseLessons[0];
-  const completedSteps = currentLesson?.steps.filter((step) => isStepCompleted(step.id)).length ?? 0;
+  const openCourses = courses.filter((course) => course.status === 'active');
 
-  const handleLaunchCourse = (
-    courseId: string,
-    target: 'learn' | 'labs' | 'exams',
-  ) => {
+  const openCourse = (courseId: string) => {
     selectCourse(courseId);
-    navigate(target);
+    navigate('learn');
   };
 
   const scrollToSection = (sectionId: string) => {
@@ -82,6 +76,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const targetTop = Math.max(0, window.scrollY + target.getBoundingClientRect().top - offset);
+    target.querySelector('h2')?.focus({ preventScroll: true });
     window.scrollTo?.({ top: targetTop, behavior: reduced ? 'auto' : 'smooth' });
   };
 
@@ -125,9 +120,9 @@ export const HomePage: React.FC<HomePageProps> = ({
               glass={{ radius: 999 }}
               data-testid="home-primary-cta"
               className="home-landing__primary"
-              onClick={() => handleLaunchCourse(activeCourse.id, 'learn')}
+              onClick={() => scrollToSection('course-catalog')}
             >
-              Tham gia học ngay <ArrowRightIcon aria-hidden="true" />
+              Chọn học phần <ArrowRightIcon aria-hidden="true" />
             </Button>
             <button
               type="button"
@@ -145,7 +140,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="home-workspace__bar">
             <span className="home-workspace__dots" aria-hidden="true"><i /><i /><i /></span>
             <span>studyhub / không gian học tập</span>
-            <span className="home-workspace__course">{activeCourse.code.replace(/^UET · /, '')}</span>
+            <span className="home-workspace__course-count">{openCourses.length} học phần</span>
           </div>
 
           <div className="home-workspace__layout">
@@ -154,15 +149,14 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <img src="/branding/studyhub-favicon.png" width="24" height="24" alt="" />
                 <span>STUDYHUB</span>
               </div>
-              <button type="button" className="home-workspace__overview" onClick={() => navigate('dashboard')}>Tổng quan</button>
-              <button type="button" onClick={() => navigate('learn')}>Học tập</button>
-              <button type="button" onClick={() => navigate('labs')}>Phòng thí nghiệm</button>
-              <button type="button" onClick={() => navigate('exams')}>Luyện đề cuối kỳ</button>
+              <button type="button" className="home-workspace__overview" onClick={() => scrollToSection('course-catalog')}>Danh mục học phần</button>
+              <button type="button" onClick={() => scrollToSection('methodology')}>Phương pháp học</button>
+              <button type="button" onClick={() => navigate('dashboard')}>Tiến độ của bạn</button>
             </nav>
 
             <div className="home-workspace__body">
               <div className="home-workspace__intro">
-                <h2 id="home-workspace-title">Hôm nay, bạn muốn khám phá điều gì?</h2>
+                <h2 id="home-workspace-title">Khám phá không gian học STUDYHUB</h2>
                 <button
                   type="button"
                   onClick={() => scrollToSection('course-catalog')}
@@ -173,50 +167,35 @@ export const HomePage: React.FC<HomePageProps> = ({
               </div>
 
               <div className="home-workspace__cards">
-                <article className="home-workspace__card home-workspace__lesson">
-                  <p className="home-workspace__course-label">{activeCourse.shortTitle}</p>
-                  <h3>{currentLesson?.title ?? activeCourse.title}</h3>
-                  <p className="home-workspace__muted">{currentLesson?.subtitle ?? activeCourse.summary}</p>
-                  {currentLesson && (
-                    <div className="home-workspace__progress">
-                      <span>{completedSteps}/{currentLesson.steps.length} bước đã hoàn thành</span>
-                      <progress
-                        aria-label="Tiến độ bài học hiện tại"
-                        max={Math.max(1, currentLesson.steps.length)}
-                        value={completedSteps}
-                      />
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    className="home-workspace__continue"
-                    onClick={() => handleLaunchCourse(activeCourse.id, 'learn')}
-                  >
-                    {completedSteps > 0 ? 'Tiếp tục bài học' : 'Mở bài học'}
-                    <ArrowRightIcon aria-hidden="true" />
-                  </button>
+                <article className="home-workspace__card">
+                  <h3 id="home-workspace-courses">Học phần đang mở</h3>
+                  <ul className="home-workspace__courses" aria-labelledby="home-workspace-courses">
+                    {openCourses.map((course) => (
+                      <li key={course.id}>
+                        <button type="button" onClick={() => openCourse(course.id)}>
+                          <span className="home-workspace__course-code">{course.code.replace(/^UET · /, '')}</span>
+                          <span>{course.title}</span>
+                          <ArrowRightIcon aria-hidden="true" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
                 </article>
 
                 <article className="home-workspace__card">
-                  <h3>Thử ngay một công thức</h3>
-                  <Tabs.Root defaultValue="algebra" className="home-showcase">
-                    <Tabs.List className="home-showcase__tabs" aria-label="Ví dụ công thức" activateOnFocus>
-                      {SHOWCASE_MODES.map(({ id, label }) => (
+                  <h3 id="home-workspace-study">Cách học trên STUDYHUB</h3>
+                  <Tabs.Root defaultValue="learn" className="home-showcase">
+                    <Tabs.List className="home-showcase__tabs" aria-labelledby="home-workspace-study" activateOnFocus>
+                      {STUDY_MODES.map(({ id, label }) => (
                         <Tabs.Tab key={id} value={id} className="home-showcase__tab">{label}</Tabs.Tab>
                       ))}
                     </Tabs.List>
                     <BlurFade data-testid="home-showcase-blurfade" once duration={240} blur={2} yOffset={6}>
-                      {SHOWCASE_MODES.map(({ id, label, tex, note }) => (
+                      {STUDY_MODES.map(({ id, icon: Icon, title, description }) => (
                         <Tabs.Panel key={id} value={id} keepMounted className="home-showcase__panel">
-                          <div
-                            className="home-showcase__formula"
-                            role="region"
-                            aria-label={`Công thức ${label}`}
-                            tabIndex={0}
-                          >
-                            <MathFormula tex={tex} displayMode />
-                          </div>
-                          <p className="home-workspace__muted">{note}</p>
+                          <Icon aria-hidden="true" />
+                          <h4>{title}</h4>
+                          <p>{description}</p>
                         </Tabs.Panel>
                       ))}
                     </BlurFade>
@@ -237,7 +216,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           className="pt-12 border-t space-y-8 scroll-mt-8"
           style={{ borderColor: 'var(--border-subtle)' }}
         >
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight">
+          <h2 tabIndex={-1} className="text-xl sm:text-2xl font-bold tracking-tight">
             Thiết kế tối ưu cho việc tự học và ôn thi học kỳ
           </h2>
 
@@ -257,18 +236,17 @@ export const HomePage: React.FC<HomePageProps> = ({
                 Phòng thí nghiệm chạy trực tiếp
               </h3>
               <p className="text-xs sm:text-[13px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                Thực thi tức thì biểu thức Đại số quan hệ, tìm bao đóng phụ thuộc hàm,
-                kiểm tra dạng chuẩn <code>BCNF</code> và truy vấn <code>SQL</code> mà không cần cài máy chủ.
+                Kiểm nghiệm kiến thức bằng mô phỏng, bài tập tương tác và công cụ thực hành riêng của từng học phần.
               </p>
             </div>
 
             <div className="space-y-2">
               <h3 className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
-                Cấu trúc Đa môn đồng nhất
+                Ôn tập theo dạng đề của từng môn
               </h3>
               <p className="text-xs sm:text-[13px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                Tách biệt tầng hiển thị dùng chung và nội dung từng môn học qua khuôn mẫu{' '}
-                <code className="font-mono">TEMPLATE-101</code>, giúp mở rộng sang các học phần tiếp theo gọn nhẹ.
+                Luyện trắc nghiệm, bài tập tự luận hoặc câu hỏi nghị luận theo cấu trúc đề của học phần,
+                rồi dùng đáp án và rubric để rà lại phần cần ôn.
               </p>
             </div>
           </div>
@@ -283,7 +261,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           style={{ borderColor: 'var(--border-subtle)' }}
         >
           <div className="space-y-1.5">
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight">
+            <h2 tabIndex={-1} className="text-xl sm:text-2xl font-bold tracking-tight">
               Danh mục Học phần
             </h2>
             <p className="text-xs sm:text-sm" style={{ color: 'var(--text-secondary)' }}>
@@ -345,7 +323,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     {course.modules.length > 0 ? (
                       <button
                         type="button"
-                        onClick={() => handleLaunchCourse(course.id, 'learn')}
+                        onClick={() => openCourse(course.id)}
                         className="inline-flex items-center gap-1.5 text-xs font-semibold hover:underline cursor-pointer w-fit bg-transparent border-0 p-0"
                         style={{ color: 'var(--text-primary)' }}
                       >
@@ -426,9 +404,9 @@ export const HomePage: React.FC<HomePageProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleLaunchCourse(activeCourse.id, 'learn')}
-                  aria-label="Vào không gian học tập"
-                  title="Tham gia học ngay"
+                  onClick={() => scrollToSection('course-catalog')}
+                  aria-label="Xem danh mục học phần"
+                  title="Xem danh mục học phần"
                   className="hover:text-[var(--text-primary)] transition-colors cursor-pointer"
                 >
                   <ReaderIcon className="w-4 h-4" aria-hidden />
@@ -439,7 +417,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
           <div className="my-9 border-t" style={{ borderColor: 'var(--border-subtle)' }} />
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-x-8 gap-y-8">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-x-8 gap-y-8">
             <div>
               <div className="text-xs font-medium mb-3.5" style={{ color: 'var(--text-muted)' }}>
                 Không gian học tập
@@ -448,10 +426,10 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <li>
                   <button
                     type="button"
-                    onClick={() => handleLaunchCourse(activeCourse.id, 'learn')}
+                    onClick={() => scrollToSection('course-catalog')}
                     className="opacity-85 hover:opacity-100 hover:underline transition-opacity cursor-pointer text-left"
                   >
-                    Tham gia học
+                    Danh mục học phần
                   </button>
                 </li>
                 <li>
@@ -498,95 +476,17 @@ export const HomePage: React.FC<HomePageProps> = ({
                 Kệ môn học
               </div>
               <ul className="space-y-2.5 text-[13px]" style={{ color: 'var(--text-primary)' }}>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => handleLaunchCourse('is2099', 'learn')}
-                    className="opacity-85 hover:opacity-100 hover:underline transition-opacity cursor-pointer text-left"
-                  >
-                    IS2099 · Cơ sở dữ liệu
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => handleLaunchCourse('mat1052', 'learn')}
-                    className="opacity-85 hover:opacity-100 hover:underline transition-opacity cursor-pointer text-left"
-                  >
-                    MAT1052 · Xác suất Thống kê
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => scrollToSection('course-catalog')}
-                    className="opacity-85 hover:opacity-100 hover:underline transition-opacity cursor-pointer text-left"
-                  >
-                    INT2210 · CTDL &amp; Giải thuật
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => handleLaunchCourse('course-template', 'learn')}
-                    className="opacity-85 hover:opacity-100 hover:underline transition-opacity cursor-pointer text-left"
-                  >
-                    TEMPLATE-101 · Khung mẫu
-                  </button>
-                </li>
-              </ul>
-            </div>
-
-            <div>
-              <div className="text-xs font-medium mb-3.5" style={{ color: 'var(--text-muted)' }}>
-                Phòng Lab Tương tác
-              </div>
-              <ul className="space-y-2.5 text-[13px]" style={{ color: 'var(--text-primary)' }}>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => navigate('labs')}
-                    className="opacity-85 hover:opacity-100 hover:underline transition-opacity cursor-pointer text-left"
-                  >
-                    Đại số Quan hệ
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => navigate('labs')}
-                    className="opacity-85 hover:opacity-100 hover:underline transition-opacity cursor-pointer text-left"
-                  >
-                    Phụ thuộc hàm &amp; BCNF
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => navigate('labs')}
-                    className="opacity-85 hover:opacity-100 hover:underline transition-opacity cursor-pointer text-left"
-                  >
-                    SQL Thực chiến Cuối kỳ
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => navigate('labs')}
-                    className="opacity-85 hover:opacity-100 hover:underline transition-opacity cursor-pointer text-left"
-                  >
-                    Sơ đồ ER / EER &amp; Ánh xạ
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => navigate('labs')}
-                    className="opacity-85 hover:opacity-100 hover:underline transition-opacity cursor-pointer text-left"
-                  >
-                    Mô phỏng Dị thường Bảng
-                  </button>
-                </li>
+                {openCourses.map((course) => (
+                  <li key={course.id}>
+                    <button
+                      type="button"
+                      onClick={() => openCourse(course.id)}
+                      className="opacity-85 hover:opacity-100 hover:underline transition-opacity cursor-pointer text-left"
+                    >
+                      {course.title}
+                    </button>
+                  </li>
+                ))}
               </ul>
             </div>
 
@@ -605,16 +505,6 @@ export const HomePage: React.FC<HomePageProps> = ({
                   </button>
                 </li>
                 <li className="opacity-85">Chuyển phân khu (Alt + 1..5)</li>
-                <li className="opacity-85">Thực thi truy vấn (Ctrl + Enter)</li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => navigate('exams')}
-                    className="opacity-85 hover:opacity-100 hover:underline transition-opacity cursor-pointer text-left"
-                  >
-                    Đề thi mẫu UET 90 phút
-                  </button>
-                </li>
               </ul>
             </div>
 
@@ -653,7 +543,6 @@ export const HomePage: React.FC<HomePageProps> = ({
                   </a>
                 </li>
                 <li className="opacity-85">Khoa CNTT — ĐHQGHN</li>
-                <li className="opacity-85">Giáo trình Elmasri &amp; Navathe</li>
                 <li>
                   <button
                     type="button"

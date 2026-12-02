@@ -787,7 +787,7 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         bad_ctx.close()
         assert bad_failed_as_expected, "Broken brand asset 404 did not fail wait_for_brand_image check"
 
-        # 2. Landing ambient motion and the live formula preview
+        # 2. Landing ambient motion and the multi-course overview
         ambient = page.get_by_test_id("home-hero-ambient")
         ambient_selector = '[data-testid="home-hero-ambient"]'
         page.wait_for_function(
@@ -815,22 +815,30 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         assert ambient.evaluate("el => getComputedStyle(el).display") == "none"
         page.evaluate("document.documentElement.classList.remove('reduce-transparency')")
 
-        showcase = page.get_by_role("tablist", name="Ví dụ công thức")
+        overview = page.get_by_test_id("home-workspace-preview")
+        overview_courses = overview.get_by_role("list", name="Học phần đang mở")
+        open_course_codes = ("IS2099", "MAT1052", "INT2210", "EPN1096", "PHI1002")
+        for code in open_course_codes:
+            assert overview_courses.get_by_role("button", name=re.compile(rf"^{code}\b")).is_visible()
+        assert overview_courses.get_by_role("button", name=re.compile(r"TEMPLATE-101")).count() == 0
+        overview_course_names = overview_courses.get_by_role("button").all_text_contents()
+
+        showcase = overview.get_by_role("tablist", name="Cách học trên STUDYHUB")
         showcase.scroll_into_view_if_needed()
         page.wait_for_function(
             """() => parseFloat(getComputedStyle(document.querySelector('[data-testid="home-showcase-blurfade"]')).opacity) >= 0.999""",
             timeout=4000,
         )
         page.evaluate("() => { window.__bfNode = document.querySelector('[data-testid=\"home-showcase-blurfade\"]'); }")
-        showcase.get_by_role("tab", name="Đại số Quan hệ").focus()
+        showcase.get_by_role("tab", name="Học bài").focus()
         page.keyboard.press("ArrowRight")
-        selected = showcase.get_by_role("tab", name="Chuẩn hóa BCNF")
+        selected = showcase.get_by_role("tab", name="Thực hành")
         assert selected.get_attribute("aria-selected") == "true"
-        panel = page.get_by_role("tabpanel", name="Chuẩn hóa BCNF")
+        panel = overview.get_by_role("tabpanel", name="Thực hành")
         assert selected.get_attribute("aria-controls") == panel.get_attribute("id")
-        assert panel.get_by_role("region", name="Công thức Chuẩn hóa BCNF").is_visible()
-        showcase.get_by_role("tab", name="SQL Cuối kỳ").click()
-        assert page.get_by_role("tabpanel", name="SQL Cuối kỳ").is_visible()
+        assert panel.get_by_role("heading", name="Thử nghiệm ngay trên trình duyệt").is_visible()
+        showcase.get_by_role("tab", name="Luyện đề").click()
+        assert overview.get_by_role("tabpanel", name="Luyện đề").is_visible()
 
         bf_traj = sample_style_trajectory(page, '[data-testid="home-showcase-blurfade"]', duration_ms=260, interval_ms=16)
         assert all(s.get("present") and s.get("opacity", 0) >= 0.999 for s in bf_traj), (
@@ -926,6 +934,9 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         page.get_by_role("option", name=re.compile("Xác suất Thống kê", re.I)).click()
         page.wait_for_timeout(180)
         assert "MAT1052" in (course_trigger.text_content() or ""), "Global course select did not update trigger label"
+        assert overview_courses.get_by_role("button").all_text_contents() == overview_course_names, (
+            "The Home overview changed after switching the global course"
+        )
 
         course_trigger.focus()
         course_trigger.click()
@@ -1157,7 +1168,11 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
                 wait_for_brand_image(page, "studyhub-favicon.png", timeout_ms=5000)
             if vw == 320:
                 assert ambient.evaluate("el => getComputedStyle(el).animationName") == "none"
-                assert showcase.evaluate("el => el.scrollWidth === el.clientWidth"), "Home formula tab labels overflow at 320px"
+                assert showcase.evaluate("el => el.scrollWidth === el.clientWidth"), "Home study tab labels overflow at 320px"
+                course_targets = overview_courses.get_by_role("button").evaluate_all(
+                    "buttons => buttons.map(btn => ({height: btn.getBoundingClientRect().height, overflows: btn.scrollWidth > btn.clientWidth}))"
+                )
+                assert all(target["height"] >= 44 and not target["overflows"] for target in course_targets), course_targets
                 mobile_targets = page.evaluate(
                     """() => {
                         const ids = ['[data-testid="shell-search-trigger"]', '.lq-shell__brand-btn', '[data-testid="global-course-select"]', '.lq-shell__streak-btn', '[data-testid="home-primary-cta"]'];
@@ -1179,12 +1194,13 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
                 for tb in mobile_targets["tabBoxes"]:
                     assert tb["h"] >= 44, f"320px TabBar tab smaller than 44px height: {tb}"
 
-                # Home mobile 320px anchors (Phương pháp + Học phần) must clear sticky header cleanly
-                for btn_label, sec_sel in (("Phương pháp ↓", "#methodology h2"), ("Học phần ↓", "#course-catalog h2")):
+                # Home mobile 320px anchors must focus their heading and clear the sticky header.
+                for btn_label, sec_sel in (("Phương pháp ↓", "#methodology h2"), ("Học phần ↓", "#course-catalog h2"), ("Chọn học phần", "#course-catalog h2")):
                     page.evaluate("() => window.scrollTo(0, 0)")
                     page.wait_for_timeout(80)
                     page.get_by_role("button", name=btn_label).click()
                     page.wait_for_timeout(450)
+                    assert page.locator(sec_sel).evaluate("el => el === document.activeElement"), sec_sel
                     anchor_box = page.evaluate(
                         """(s) => {
                             const h = document.querySelector(s)?.getBoundingClientRect();

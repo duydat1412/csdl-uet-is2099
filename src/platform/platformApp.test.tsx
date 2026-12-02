@@ -36,11 +36,14 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     ).toBeInTheDocument();
   });
 
-  it('reveals workspace navigation dock on Tham gia học ngay and switches across Learn, Dashboard, Labs, and Exams', async () => {
+  it('reaches the course catalog from Home and opens the selected course across Learn, Dashboard, Labs, and Exams', async () => {
     render(<App />);
 
-    // Enter learning workspace via primary CTA
-    fireEvent.click(screen.getByRole('button', { name: /Tham gia học ngay/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn học phần' }));
+    expect(screen.getByRole('heading', { name: 'Danh mục Học phần' })).toHaveFocus();
+    expect(screen.getByRole('tab', { name: 'Trang chủ' })).toHaveAttribute('aria-selected', 'true');
+    const courses = screen.getByRole('list', { name: 'Học phần đang mở' });
+    fireEvent.click(within(courses).getByRole('button', { name: /^IS2099 / }));
     expect(
       screen.getByRole('navigation', { name: /Điều hướng phân khu STUDYHUB/i }),
     ).toBeInTheDocument();
@@ -1219,7 +1222,7 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
 
   it('uses keyboard-accessible Collapsible trigger (aria-expanded + Enter/Space) for Focus Mode completed micro-steps while keeping Predict-Then-Reveal', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: /Tham gia học ngay/i }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Học tập' }));
 
     // Complete Step 1 of IS2099 Lesson 1.1 to advance to Step 2
     fireEvent.click(await screen.findByRole('button', { name: /Tiếp tục bước tiếp theo/i }));
@@ -1249,7 +1252,7 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
   it('syncs TopStudyBar Toolbar tabstop across 1440px <-> 320px resize and includes Học dẫn dắt in arrow roving focus', async () => {
     window.innerWidth = 1440;
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: /Tham gia học ngay/i }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Học tập' }));
 
     const refBtn = await screen.findByTestId('open-reference-drawer-btn');
     expect(refBtn.className).toContain('min-w-[44px]');
