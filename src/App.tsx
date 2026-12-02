@@ -272,10 +272,12 @@ const ProgressStreakBridge: React.FC<{ children: React.ReactNode }> = ({
   );
 };
 
+const availableCourseIds = ALL_COURSES.map((course) => course.id);
+
 export const App: React.FC = () => {
   const defaultCourseId = ALL_COURSES[0]?.id ?? 'is2099';
   return (
-    <HubProvider defaultCourseId={defaultCourseId}>
+    <HubProvider defaultCourseId={defaultCourseId} availableCourseIds={availableCourseIds}>
       <ProgressStreakBridge>
         <StudyHubShellInner />
       </ProgressStreakBridge>

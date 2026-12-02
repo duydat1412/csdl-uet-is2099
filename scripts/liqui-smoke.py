@@ -860,7 +860,17 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         cover_colors = covers.evaluate_all("els => els.map(el => getComputedStyle(el).backgroundColor)")
         assert len(set(cover_colors)) == len(open_course_codes), cover_colors
         assert catalog.get_by_role("button", name=re.compile("^Tham gia học phần")).count() == len(open_course_codes)
-        assert catalog.get_by_role("button", name="Mở khung mẫu").is_visible()
+        assert catalog.get_by_text(re.compile("TEMPLATE-101", re.I)).count() == 0
+        for theme, canvas, card_bg in (
+            ("Tối", "rgb(23, 23, 53)", "rgb(30, 32, 62)"),
+            ("Sáng", "rgb(238, 237, 255)", "rgb(255, 255, 255)"),
+        ):
+            page.get_by_role("button", name=f"Chế độ {theme}").click()
+            assert catalog.evaluate("el => getComputedStyle(el).backgroundColor") == canvas
+            assert catalog.locator(".course-cover-card").first.evaluate(
+                "el => getComputedStyle(el).backgroundColor"
+            ) == card_bg
+            assert covers.evaluate_all("els => els.map(el => getComputedStyle(el).backgroundColor)") == cover_colors
         course_font = catalog.locator(".course-cover-card__code").first.evaluate("el => getComputedStyle(el).fontFamily")
         assert "JetBrains Mono" not in course_font and "Be Vietnam Pro" in course_font, (
             f"Home catalog course code used unexpected font: {course_font}"
@@ -946,6 +956,7 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         course_trigger.focus()
         course_trigger.click()
         page.wait_for_timeout(180)
+        assert page.get_by_role("option", name=re.compile("TEMPLATE-101", re.I)).count() == 0
         page.get_by_role("option", name=re.compile("Xác suất Thống kê", re.I)).click()
         page.wait_for_timeout(180)
         assert "MAT1052" in (course_trigger.text_content() or ""), "Global course select did not update trigger label"

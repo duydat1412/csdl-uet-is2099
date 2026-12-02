@@ -23,7 +23,7 @@
 - `src/styles/design-system.css` — Light/Dark glass tokens, `--coach-*` (formative), `--error-*` (exam/runtime).
 - `src/styles/liqui-theme.css` — Liqui `--lq-*` token mappings, portal styling, reduced-transparency/motion fallbacks.
 - `src/styles/home-landing.css` — Home hero and workspace preview, responsive layout and ambient motion.
-- `src/styles/home-catalog.css` — Landing catalog, course covers and responsive layout.
+- `src/styles/home-catalog.css` — Landing catalog, light/dark palettes and responsive course covers.
 - `src/styles/glin-decor.css` — Tailwind v4 `aurora-shift` keyframes & mobile/reduced-mode rules for GlinUI decor.
 - `src/platform/types.ts` — `HubRouteId`, `LabToolDescriptor`, `ExamPaperSpec`, `ReferenceTabSpec`, `CourseManifest`, `hasEssayExam`.
 - `src/platform/version.ts` — `APP_VERSION` (`Beta v1.8`) & `CHANGELOG_ENTRIES`.
@@ -32,7 +32,7 @@
 - `src/store/progressStore.ts` (+ `progressStore.test.ts`) — Lesson/step completion, answers, theme mode.
 - `src/platform/pages/`
   - `HomePage.tsx` — Editorial landing page and platform overview.
-  - `HomeCourseCatalog.tsx` — Manifest-driven course covers and template entry.
+  - `HomeCourseCatalog.tsx` — Manifest-driven course catalog.
   - `DashboardPage.tsx` — Single-Next-Action spotlight, streak KPIs, 56d heatmap, exam history.
   - `CourseProgressTabs.tsx` — Local Dashboard Liqui Tabs for per-course chapter progress with height reservation.
   - `LearnPage.tsx` — Split workspace host syncing lesson steps, `EssayRecallWorkspace`, and `ReferenceDrawer`.
@@ -82,7 +82,7 @@
 
 ## 5. Courses & Curricula (`src/courses/`, `src/curriculum/`)
 - `src/courses/registry.ts` — `ALL_COURSES` master registry & `findCourseById`.
-- `src/courses/_course-template/index.ts` — `COURSE_TEMPLATE_MANIFEST` + `INT2210_PREVIEW_COURSE` (legacy preview kept in template).
+- `src/courses/_course-template/index.ts` — Developer scaffolding, including `COURSE_TEMPLATE_MANIFEST` and legacy preview manifests.
 - `src/courses/is2099-database/` — `index.ts`, `exams.ts` (imports 7 modules from `src/curriculum/`).
   - `src/curriculum/` — `index.ts`, `module1-intro.ts` .. `module7-sql.ts`, `curriculumIntegrity.test.ts` (guards `IS2099` `7` mod/`31` lessons, `MAT1052` `6` mod/`27` lessons, `INT2210` `7` mod/`24` lessons, `EPN1096` `6` mod/`24` lessons, `CNXHKH` `6` mod/`9` lessons, KaTeX & control-char checks).
 - `src/courses/mat1052-probability/` — `index.ts`, `exams.ts` (`DE01`, `DE02`), `module1-data-eda.ts` .. `module6-causal-modeling.ts`.

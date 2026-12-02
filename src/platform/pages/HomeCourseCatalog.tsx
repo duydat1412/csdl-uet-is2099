@@ -8,7 +8,6 @@ import {
   ClipboardList,
   Database,
   FlaskConical,
-  Layers,
   Network,
 } from 'lucide-react';
 import { hasEssayExam, type CourseManifest } from '../types';
@@ -84,9 +83,7 @@ function CourseCoverCard({ course, onOpenCourse }: {
 }
 
 export function HomeCourseCatalog({ courses, onOpenCourse }: HomeCourseCatalogProps) {
-  const listedCourses = courses.filter((course) => course.status !== 'template-sample');
-  const templates = courses.filter((course) => course.status === 'template-sample');
-  const activeCount = listedCourses.filter((course) => course.status === 'active').length;
+  const activeCount = courses.filter((course) => course.status === 'active').length;
 
   return (
     <section id="course-catalog" className="course-catalog" aria-labelledby="course-catalog-title">
@@ -102,25 +99,10 @@ export function HomeCourseCatalog({ courses, onOpenCourse }: HomeCourseCatalogPr
       </div>
 
       <div className="course-catalog__grid">
-        {listedCourses.map((course) => (
+        {courses.map((course) => (
           <CourseCoverCard key={course.id} course={course} onOpenCourse={onOpenCourse} />
         ))}
       </div>
-
-      {templates.map((template) => (
-        <article className="course-catalog__template" aria-labelledby={`catalog-${template.id}-title`} key={template.id}>
-          <Layers aria-hidden="true" strokeWidth={1.5} />
-          <div>
-            <span>{template.code} · Khung mẫu</span>
-            <h3 id={`catalog-${template.id}-title`}>{template.title}</h3>
-          </div>
-          {template.modules.length > 0 && (
-            <button type="button" onClick={() => onOpenCourse(template.id)}>
-              Mở khung mẫu <ArrowUpRight aria-hidden="true" />
-            </button>
-          )}
-        </article>
-      ))}
     </section>
   );
 }

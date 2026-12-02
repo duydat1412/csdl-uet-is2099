@@ -136,7 +136,7 @@ function isValidRoute(route: unknown): route is HubRouteId {
   );
 }
 
-function loadHubState(defaultCourseId: string): HubState {
+function loadHubState(defaultCourseId: string, availableCourseIds?: readonly string[]): HubState {
   if (typeof window === 'undefined') {
     return buildDefaultHubState(defaultCourseId);
   }
@@ -152,7 +152,8 @@ function loadHubState(defaultCourseId: string): HubState {
     return {
       activeRoute: isValidRoute(parsed.activeRoute) ? parsed.activeRoute : fallback.activeRoute,
       activeCourseId:
-        typeof parsed.activeCourseId === 'string' && parsed.activeCourseId.length > 0
+        typeof parsed.activeCourseId === 'string' && parsed.activeCourseId.length > 0 &&
+        (!availableCourseIds || availableCourseIds.includes(parsed.activeCourseId))
           ? parsed.activeCourseId
           : defaultCourseId,
       focusMode: typeof parsed.focusMode === 'boolean' ? parsed.focusMode : false,
@@ -213,11 +214,12 @@ const HubContext = createContext<HubContextValue | null>(null);
 
 export interface HubProviderProps {
   defaultCourseId: string;
+  availableCourseIds?: readonly string[];
   children: React.ReactNode;
 }
 
-export const HubProvider: React.FC<HubProviderProps> = ({ defaultCourseId, children }) => {
-  const [state, setState] = useState<HubState>(() => loadHubState(defaultCourseId));
+export const HubProvider: React.FC<HubProviderProps> = ({ defaultCourseId, availableCourseIds, children }) => {
+  const [state, setState] = useState<HubState>(() => loadHubState(defaultCourseId, availableCourseIds));
 
   useEffect(() => {
     if (typeof window === 'undefined') return;

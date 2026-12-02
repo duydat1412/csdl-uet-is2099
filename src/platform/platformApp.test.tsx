@@ -21,7 +21,7 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     // Version pill in shell/banner & footer show APP_VERSION cleanly
     expect(screen.getAllByText(new RegExp(APP_VERSION, 'i')).length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText(/Nhập môn Hệ Cơ sở dữ liệu/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText(/TEMPLATE-101/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/TEMPLATE-101/i)).not.toBeInTheDocument();
 
     // Unified Liqui Tab Bar navigation is shared on Home too
     expect(
@@ -34,6 +34,20 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     expect(
       screen.getByRole('dialog', { name: /Nhật ký Cập nhật/i }),
     ).toBeInTheDocument();
+  });
+
+  it('falls back to a published course when an older session selected the developer template', () => {
+    localStorage.setItem(HUB_STORAGE_KEY, JSON.stringify({
+      activeRoute: 'home',
+      activeCourseId: 'course-template',
+      dailyGoalTarget: 8,
+    }));
+    render(<App />);
+    expect(screen.getByTestId('global-course-select')).toHaveTextContent('IS2099');
+    expect(JSON.parse(localStorage.getItem(HUB_STORAGE_KEY)!)).toMatchObject({
+      activeCourseId: 'is2099',
+      dailyGoalTarget: 8,
+    });
   });
 
   it('reaches the course catalog from Home and opens the selected course across Learn, Dashboard, Labs, and Exams', async () => {
