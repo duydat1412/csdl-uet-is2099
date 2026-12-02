@@ -1,6 +1,6 @@
-export const APP_VERSION = 'Beta v1.7';
-export const APP_CODENAME = 'PHI1002 · CNXHKH Đọc kép & Chấm từng phần';
-export const APP_RELEASE_DATE = '2026-12-01';
+export const APP_VERSION = 'Beta v1.8';
+export const APP_CODENAME = 'Liqui';
+export const APP_RELEASE_DATE = '2026-12-02';
 export const APP_REPOSITORY_URL = 'https://github.com/duydat1412/csdl-uet-is2099';
 
 export interface ChangelogEntry {
@@ -12,6 +12,17 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: APP_VERSION,
+    date: APP_RELEASE_DATE,
+    tag: 'beta',
+    headline: 'Giao diện Liqui cho toàn bộ không gian học tập',
+    highlights: [
+      'Dùng chung điều hướng, bộ chọn học phần và tìm kiếm trên Trang chủ, Tiến độ, Học tập, Phòng Lab và Luyện đề.',
+      'Xem tiến độ của các học phần ngay trong Dashboard. Dùng bàn phím để chuyển tab, mở Sổ tay và định dạng bài viết.',
+      'Giữ bản nháp khi hủy đổi đề hoặc bỏ lượt. Tải Học tập, Phòng Lab và Luyện đề khi mở từng khu vực.',
+    ],
+  },
   {
     version: 'Beta v1.7',
     date: '2026-12-01',

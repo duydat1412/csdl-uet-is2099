@@ -1,18 +1,5 @@
 import React from 'react';
 import {
-  BackpackIcon,
-  CheckCircledIcon,
-  ClipboardIcon,
-  DesktopIcon,
-  HomeIcon,
-  LightningBoltIcon,
-  MagnifyingGlassIcon,
-  MixIcon,
-  MoonIcon,
-  ReaderIcon,
-  SunIcon,
-} from '@radix-ui/react-icons';
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -103,18 +90,4 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ open, onClose })
       </DialogContent>
     </Dialog>
   );
-};
-
-export const FloatingGlassDockIcons = {
-  Home: HomeIcon,
-  LayoutDashboard: CheckCircledIcon,
-  BookOpen: ReaderIcon,
-  FlaskConical: MixIcon,
-  ClipboardCheck: ClipboardIcon,
-  GraduationCap: BackpackIcon,
-  Flame: LightningBoltIcon,
-  Search: MagnifyingGlassIcon,
-  Sun: SunIcon,
-  Moon: MoonIcon,
-  Monitor: DesktopIcon,
 };

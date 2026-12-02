@@ -100,10 +100,8 @@ export const LiquiAppShell: React.FC<LiquiAppShellProps> = ({
   const chromeStart = (
     <div className="lq-shell__identity">
       <LiquiGlass
+        material="clear"
         radius={24}
-        blur={1}
-        refraction={42}
-        bezel={12}
         className="lq-shell__brand-seat"
       >
         <button
@@ -132,7 +130,7 @@ export const LiquiAppShell: React.FC<LiquiAppShellProps> = ({
         <SelectTrigger
           data-testid="global-course-select"
           aria-label={`Chọn môn học · ${activeCourse.code} · ${activeCourse.shortTitle}`}
-          glass={{ radius: 22, blur: 1, refraction: 44, bezel: 12 }}
+          glass={{ material: 'frost', radius: 22, blur: 1 }}
           className="!min-w-0 max-w-[104px] sm:max-w-[220px] min-h-[44px] cursor-pointer"
         >
           <SelectValue className="flex items-center gap-1.5 min-w-0 text-[12px]">
@@ -152,7 +150,7 @@ export const LiquiAppShell: React.FC<LiquiAppShellProps> = ({
           align="start"
           sideOffset={8}
           className="lq-shell-picker__popup w-[min(310px,calc(100vw-24px))]"
-          glass={{ elevated: true, radius: 20, blur: 1.5, refraction: 44, bezel: 16 }}
+          glass={{ material: 'frost', elevated: true, radius: 20, blur: 1.5 }}
         >
           <SelectGroup>
             <SelectGroupLabel>Học phần STUDYHUB</SelectGroupLabel>
@@ -188,7 +186,7 @@ export const LiquiAppShell: React.FC<LiquiAppShellProps> = ({
     <div className="lq-shell__tools">
       <Toolbar
         aria-label="Công cụ nhanh STUDYHUB"
-        glass={{ radius: 22, blur: 1, refraction: 40, bezel: 12 }}
+        glass={{ material: 'clear', radius: 22 }}
       >
         <ToolbarGroup>
           <ToolbarButton
@@ -234,7 +232,7 @@ export const LiquiAppShell: React.FC<LiquiAppShellProps> = ({
             onThemeChange(next);
           }
         }}
-        glass={{ radius: 22, blur: 1, refraction: 40, bezel: 12 }}
+        glass={{ material: 'clear', radius: 22 }}
       >
         {THEMES.map(({ id, label, Icon }) => (
           <Toggle
@@ -264,7 +262,15 @@ export const LiquiAppShell: React.FC<LiquiAppShellProps> = ({
           sceneKey={`${route}-${activeCourse.id}`}
           className="w-full flex-1 flex flex-col"
         >
-          {renderScene(route)}
+          <React.Suspense
+            fallback={
+              <div role="status" className="px-4 py-8 text-center text-sm text-[var(--text-secondary)]">
+                Đang tải nội dung…
+              </div>
+            }
+          >
+            {renderScene(route)}
+          </React.Suspense>
         </SceneTransition>
       </div>
 
@@ -297,7 +303,7 @@ export const LiquiAppShell: React.FC<LiquiAppShellProps> = ({
           }
         }}
         lens={{ curvature: 0.2, dispersion: 0 }}
-        glass={{ radius: 28, blur: 1, refraction: 48, bezel: 14 }}
+        glass={{ material: 'clear', radius: 28 }}
         chromeStart={chromeStart}
         chromeEnd={chromeEnd}
         chromeHidden={hideChrome}

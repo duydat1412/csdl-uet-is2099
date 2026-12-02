@@ -116,6 +116,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         <section className="relative overflow-hidden rounded-3xl px-2 sm:px-6 py-6 sm:py-10">
           <AuroraBackground
             data-testid="home-hero-aurora"
+            className="home-hero-aurora"
             blobCount={2}
             duration={18}
             colors={['var(--lq-aurora-a)', 'var(--lq-aurora-b)']}

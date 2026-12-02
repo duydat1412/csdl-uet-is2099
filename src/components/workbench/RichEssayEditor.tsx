@@ -140,6 +140,8 @@ export const RichEssayEditor: React.FC<RichEssayEditorProps> = ({
   const [, setToolbarTick] = useState(0);
 
   const editor = useEditor({
+    // A suspended route may render before it commits. Create the editor after mount.
+    immediatelyRender: false,
     extensions: [
       StarterKit,
       TextStyle,

@@ -787,7 +787,7 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         bad_ctx.close()
         assert bad_failed_as_expected, "Broken brand asset 404 did not fail wait_for_brand_image check"
 
-        # 2. Home Aurora active (CSS tokens) on desktop + deterministic BlurFade wait -> stable across mode switches
+        # 2. Static Home Aurora and a single BlurFade across mode switches
         aurora_desktop = page.evaluate(
             """() => {
                 const b = document.querySelector('[data-testid="home-hero-aurora"] [data-aurora-blob]');
@@ -796,7 +796,10 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
                 return { anim: cs.animationName, bg: cs.backgroundImage };
             }"""
         )
-        assert aurora_desktop and "aurora-shift" in aurora_desktop["anim"], f"Home Aurora did not animate on desktop: {aurora_desktop}"
+        assert aurora_desktop and aurora_desktop["anim"] == "none", (
+            f"Home Aurora should stay static within the release frame budget: {aurora_desktop}"
+        )
+        assert "radial-gradient" in aurora_desktop["bg"], f"Static Home Aurora lost its gradient: {aurora_desktop}"
 
         page.wait_for_function(
             "() => parseFloat(getComputedStyle(document.querySelector('[data-testid=\"home-showcase-blurfade\"]')).opacity) >= 0.999",
@@ -1923,6 +1926,25 @@ def run_prod_check(url: str) -> None:
         has_app_content = page.locator("header, main, nav, h1").count() >= 1
         assert has_app_content, f"Production app did not render on {fixture_url}"
         assert not console_errors, f"Console errors on production preview: {console_errors}"
+
+        fault_page = context.new_page()
+        fault_errors: list[str] = []
+        fault_page.on("pageerror", lambda error: fault_errors.append(str(error)))
+        learn_chunk = "**/assets/LearnPage-*.js"
+        fault_page.route(learn_chunk, lambda route: route.abort("failed"))
+        fault_page.goto(url, wait_until="networkidle")
+        fault_page.get_by_role("tab", name="Học tập", exact=True).click()
+        fault_page.get_by_role("alert").filter(has_text="Không tải được nội dung").wait_for(timeout=4000)
+        assert fault_page.get_by_role("navigation", name="Điều hướng phân khu STUDYHUB").is_visible()
+
+        fault_page.keyboard.press("Alt+f")
+        fault_page.get_by_role("button", name="Về trang chủ", exact=True).click()
+        fault_page.get_by_role("heading", name=re.compile("Hiểu sâu bản chất")).wait_for(timeout=4000)
+        fault_page.get_by_role("tab", name="Học tập", exact=True).click()
+        fault_page.unroute(learn_chunk)
+        fault_page.get_by_role("button", name="Tải lại trang", exact=True).click()
+        fault_page.get_by_test_id("open-reference-drawer-btn").wait_for(timeout=8000)
+        assert not fault_errors, f"Rejected Learn import leaked page errors: {fault_errors}"
         browser.close()
     print("PROD_FIXTURE_GUARD_PASS")
 

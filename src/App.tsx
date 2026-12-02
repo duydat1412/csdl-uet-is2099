@@ -1,10 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { lazy, useEffect, useMemo, useState } from 'react';
+import { Button } from './components/ui/liqui/button';
 import { ALL_COURSES, findCourseById } from './courses/registry';
 import { DashboardPage } from './platform/pages/DashboardPage';
-import { ExamArenaPage } from './platform/pages/ExamArenaPage';
 import { HomePage } from './platform/pages/HomePage';
-import { LabsPage } from './platform/pages/LabsPage';
-import { LearnPage } from './platform/pages/LearnPage';
 import { HubProvider, useHub } from './platform/store/hubStore';
 import { hasEssayExam, HubRouteId } from './platform/types';
 import { ChangelogModal } from './platform/ui/ChangelogModal';
@@ -12,6 +10,33 @@ import { CommandPalette, CommandPaletteAction } from './platform/ui/CommandPalet
 import { LiquiAppShell } from './platform/ui/LiquiAppShell';
 import { APP_VERSION } from './platform/version';
 import { isThemeDark, ProgressProvider, useProgress } from './store/progressStore';
+
+function UnavailableScene() {
+  const { navigate } = useHub();
+
+  return (
+    <div className="space-y-3 px-4 py-8 text-center">
+      <p role="alert">Không tải được nội dung. Hãy kiểm tra kết nối và tải lại trang.</p>
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button type="button" variant="accent" onClick={() => window.location.reload()}>
+          Tải lại trang
+        </Button>
+        <Button type="button" variant="glass" onClick={() => navigate('home')}>
+          Về trang chủ
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+const unavailableScene = { default: UnavailableScene };
+
+const LearnPage = lazy<typeof import('./platform/pages/LearnPage').LearnPage>(() => import('./platform/pages/LearnPage')
+  .then((module) => ({ default: module.LearnPage }), () => unavailableScene));
+const LabsPage = lazy<typeof import('./platform/pages/LabsPage').LabsPage>(() => import('./platform/pages/LabsPage')
+  .then((module) => ({ default: module.LabsPage }), () => unavailableScene));
+const ExamArenaPage = lazy<typeof import('./platform/pages/ExamArenaPage').ExamArenaPage>(() => import('./platform/pages/ExamArenaPage')
+  .then((module) => ({ default: module.ExamArenaPage }), () => unavailableScene));
 
 const StudyHubShellInner: React.FC = () => {
   const { state: hubState, navigate, selectCourse, toggleFocusMode } = useHub();

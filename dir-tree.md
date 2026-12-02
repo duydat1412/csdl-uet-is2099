@@ -6,25 +6,25 @@
 - `AGENTS.md` — Onboarding state, non-obvious conventions, gotchas, and context pointers.
 - `dir-tree.md` — This file index.
 - `.agents/skills/studyhub-lesson-design/SKILL.md` — Repo skill for lesson design, source/answer verification and written rubrics.
-- `index.html` — HTML shell, `/branding/studyhub-favicon.png` icon, & page `<title>` version badge (`Beta v1.7`).
+- `index.html` — HTML shell, `/branding/studyhub-favicon.png` icon, & page `<title>` version badge (`Beta v1.8`).
 - `package.json`, `tsconfig.json`, `vite.config.ts` — Scripts, TypeScript (`src/`, `server/`, `api/`), Vite/Vitest config & local `/api/grade-essay` dev middleware.
 - `components.json` — shadcn CLI paths and Liqui UI, Skiper UI, VengeanceUI registries.
 - `.gitignore`, `.vercelignore` — Keep `materials/` binaries out of git & Vercel builds.
 - `api/grade-essay.ts` — Vercel Serverless Node Function delegating to `server/essay/gradeEssay.ts`.
 - `public/branding/` — `studyhub-logo.webp` (desktop wordmark) and `studyhub-favicon.png` (compact narrow/favicon mark).
 - `public/assets/cnxhkh/` — `q1-b1.jpg`..`q2-b3.jpg` (7 AI Dual-Coding ADHD mnemonic illustrations).
-- `scripts/liqui-smoke.py` — Chromium Playwright smoke, contrast, reduced-prefs & production harness (`--mode baseline|fixtures|prod-check`).
+- `scripts/liqui-smoke.py` — Chromium Playwright checks (`--mode baseline|fixtures|shell-smoke|dashboard-smoke|learn-smoke|prod-check`).
 - `scripts/liqui-task5-smoke.py` — Chromium Playwright regression smoke gate for Task 5 Labs & Exam Arena.
 - `server/essay/` — `gradeEssay.ts` (+ `.test.ts`), `groq.ts` (Groq Chat Completions Structured Outputs adapter).
 
 ## 2. Platform Core (`src/platform/`, `src/store/`, `src/styles/`)
-- `src/App.tsx` — Root shell, global shortcuts (`Ctrl/Cmd+K`, `Alt+1..5`, `Alt+F`), Focus Tunnel dock hiding.
+- `src/App.tsx` — Root shell, global shortcuts (`Ctrl/Cmd+K`, `Alt+1..5`, `Alt+F`), Focus Tunnel, and lazy Learn/Labs/Exam routes.
 - `src/main.tsx`, `src/testSetup.ts`, `src/vite-env.d.ts`
 - `src/styles/design-system.css` — Light/Dark glass tokens, `--coach-*` (formative), `--error-*` (exam/runtime).
 - `src/styles/liqui-theme.css` — Liqui `--lq-*` token mappings, portal styling, reduced-transparency/motion fallbacks.
 - `src/styles/glin-decor.css` — Tailwind v4 `aurora-shift` keyframes & mobile/reduced-mode rules for GlinUI decor.
 - `src/platform/types.ts` — `HubRouteId`, `LabToolDescriptor`, `ExamPaperSpec`, `ReferenceTabSpec`, `CourseManifest`, `hasEssayExam`.
-- `src/platform/version.ts` — `APP_VERSION` (`Beta v1.7`) & `CHANGELOG_ENTRIES`.
+- `src/platform/version.ts` — `APP_VERSION` (`Beta v1.8`) & `CHANGELOG_ENTRIES`.
 - `src/platform/essay/` — `gradeEssayClient.ts`, `practiceDraft.ts`, `examAttemptStorage.ts`.
 - `src/platform/store/hubStore.ts` (+ `hubStore.test.ts`) — Multi-course active route, streak, 56d heatmap, `focusMode`, `recordEssayExamAttempt`.
 - `src/store/progressStore.ts` (+ `progressStore.test.ts`) — Lesson/step completion, answers, theme mode.
@@ -37,7 +37,7 @@
   - `ExamArenaPage.tsx` — Timed 90m MCQ + Written rubric grader & delegation to `EssayExamArena`.
   - `EssayExamArena.tsx` (+ `.test.tsx`) — Random 2/9 60m essay arena (`exam` / `guided`), Groq + self-grading, one-time save.
   - `LabsAndExamLiqui.test.tsx` — Task 5 Liqui regression tests for Labs, Static Exam, and Essay Exam.
-- `src/platform/ui/` — `ChangelogModal.tsx`, `CommandPalette.tsx`, `FloatingGlassDock.tsx`, `GlassPrimitives.tsx`, `LiquiAppShell.tsx` (`liqui-shell.css`), `LiquiFixturesPage.tsx` (dev fixture `?liqui-fixtures=1`), `SceneTransition.tsx`.
+- `src/platform/ui/` — `ChangelogModal.tsx`, `CommandPalette.tsx`, `LiquiAppShell.tsx` (`liqui-shell.css`), `LiquiFixturesPage.tsx` (dev fixture `?liqui-fixtures=1`), `SceneTransition.tsx`.
 - `src/platform/platformApp.test.tsx` — End-to-end shell, Focus Mode, ReferenceDrawer, Labs & Exam integration tests.
 
 ## 3. Shared UI Components (`src/components/`)
@@ -106,6 +106,7 @@
   - `2026-12-01-studyhub-liqui-rollout-plan.md` (staged Liqui rollout, QA gates and Antigravity handoff)
 - `docs/superpowers/reports/`
   - `2026-11-27-epn1096-fixbug-report.md` (`EPN1096` bug repro steps and fix verification)
+  - `2026-12-01-studyhub-liqui-rollout-qa.md` (Task 6 browser matrix, storage rollback and performance)
 
 ## 7. Local Course Materials (`materials/` — untracked / ignored)
 - `materials/README.md` — Material organization notes.
