@@ -108,12 +108,15 @@ describe('Task 5 · Liqui Labs, Static Exam & Essay Exam', () => {
     });
     expect(screen.getByText('89:56')).toBeVisible();
 
-    // Switch to ĐỀ MẪU 02 again and confirm -> resets session to ĐỀ MẪU 02
+    // Switch to ĐỀ MẪU 02 again and confirm -> resets session to ĐỀ MẪU 02 and returns focus to Select
     await pickLiquiSelectOption(paperSelect, /ĐỀ MẪU 02/i);
     const confirmDialog2 = await screen.findByRole('alertdialog');
     fireEvent.click(within(confirmDialog2).getByRole('button', { name: /Xác nhận đổi đề/i }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
 
+    await waitFor(() => {
+      expect(document.activeElement).toBe(paperSelect);
+    });
     expect(paperSelect).toHaveTextContent(/ĐỀ MẪU 02/i);
     expect(screen.getByText('60:00')).toBeVisible();
     expect((screen.getAllByPlaceholderText(/Nháp lời giải hoặc ghi chú/i)[0] as HTMLTextAreaElement).value).toBe('');
@@ -125,6 +128,104 @@ describe('Task 5 · Liqui Labs, Static Exam & Essay Exam', () => {
     fireEvent.click(screen.getByRole('button', { name: /Nộp bài & Lưu kết quả/i }));
 
     expect(de02Option).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('restores-focus-to-select-trigger-on-cancel-and-escape even for paused timer or draft-only static exam sessions', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-01T10:00:00Z'));
+
+    render(
+      <HubProvider defaultCourseId={IS2099_COURSE.id}>
+        <ExamArenaPage course={IS2099_COURSE} onGoLearn={() => {}} />
+      </HubProvider>,
+    );
+
+    const paperSelect = screen.getByRole('combobox', { name: /Chọn đề thi/i });
+
+    // 1. Paused timer after running 2 seconds
+    fireEvent.click(screen.getByRole('button', { name: /Bắt đầu bấm giờ/i }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Tạm dừng đồng hồ/i }));
+    expect(screen.getByText('89:58')).toBeVisible();
+
+    paperSelect.focus();
+    await pickLiquiSelectOption(paperSelect, /ĐỀ MẪU 02/i);
+    const dlgPaused = await screen.findByRole('alertdialog');
+    fireEvent.click(within(dlgPaused).getByRole('button', { name: /^Hủy$/i }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(document.activeElement).toBe(paperSelect));
+    expect(screen.getByText('89:58')).toBeVisible();
+
+    // 2. Draft-only without timer -> confirm reset -> draft-only again -> Escape
+    await pickLiquiSelectOption(paperSelect, /ĐỀ MẪU 02/i);
+    const dlgConfirm = await screen.findByRole('alertdialog');
+    fireEvent.click(within(dlgConfirm).getByRole('button', { name: /Xác nhận đổi đề/i }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(document.activeElement).toBe(paperSelect));
+
+    const draftBox = screen.getAllByPlaceholderText(/Nháp lời giải hoặc ghi chú/i)[0] as HTMLTextAreaElement;
+    fireEvent.change(draftBox, { target: { value: 'Chỉ có nháp chưa chạy giờ' } });
+    paperSelect.focus();
+    await pickLiquiSelectOption(paperSelect, /ĐỀ MẪU 01/i);
+    const dlgEsc = await screen.findByRole('alertdialog');
+    fireEvent.keyDown(dlgEsc, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(document.activeElement).toBe(paperSelect));
+    expect(draftBox.value).toBe('Chỉ có nháp chưa chạy giờ');
+  });
+
+  it('wires-valid-tabpanel-aria-across-all-11-migrated-workbench-tabs', async () => {
+    const { DescriptiveStatsWorkbench } = await import('../../components/workbench/DescriptiveStatsWorkbench');
+    const { DistributionSimulatorWorkbench } = await import('../../components/workbench/DistributionSimulatorWorkbench');
+    const { InferenceCIWorkbench } = await import('../../components/workbench/InferenceCIWorkbench');
+    const { NormalizationWorkbench } = await import('../../components/workbench/NormalizationWorkbench');
+    const { DsaLinearWorkbench } = await import('../../components/workbench/DsaLinearWorkbench');
+    const { DsaSortHeapWorkbench } = await import('../../components/workbench/DsaSortHeapWorkbench');
+    const { DsaTreeHashWorkbench } = await import('../../components/workbench/DsaTreeHashWorkbench');
+    const { PhysicsCircuitsWorkbench } = await import('../../components/workbench/PhysicsCircuitsWorkbench');
+    const { PhysicsElectromagnetismWorkbench } = await import('../../components/workbench/PhysicsElectromagnetismWorkbench');
+    const { PhysicsElectrostaticsWorkbench } = await import('../../components/workbench/PhysicsElectrostaticsWorkbench');
+    const { PhysicsOpticsWorkbench } = await import('../../components/workbench/PhysicsOpticsWorkbench');
+
+    const cases: Array<{ name: string; el: React.ReactElement }> = [
+      { name: 'DescriptiveStatsWorkbench', el: <DescriptiveStatsWorkbench /> },
+      { name: 'DistributionSimulatorWorkbench', el: <DistributionSimulatorWorkbench /> },
+      { name: 'InferenceCIWorkbench', el: <InferenceCIWorkbench /> },
+      { name: 'NormalizationWorkbench', el: <NormalizationWorkbench title="Chuẩn hóa CSDL" /> },
+      { name: 'DsaLinearWorkbench', el: <DsaLinearWorkbench title="Cấu trúc tuyến tính" /> },
+      { name: 'DsaSortHeapWorkbench', el: <DsaSortHeapWorkbench title="Sắp xếp & Heap" /> },
+      { name: 'DsaTreeHashWorkbench', el: <DsaTreeHashWorkbench title="Cây & Bảng băm" /> },
+      { name: 'PhysicsCircuitsWorkbench', el: <PhysicsCircuitsWorkbench title="Mạch điện" /> },
+      { name: 'PhysicsElectromagnetismWorkbench', el: <PhysicsElectromagnetismWorkbench title="Điện từ" /> },
+      { name: 'PhysicsElectrostaticsWorkbench', el: <PhysicsElectrostaticsWorkbench title="Tĩnh điện" /> },
+      { name: 'PhysicsOpticsWorkbench', el: <PhysicsOpticsWorkbench title="Quang học" /> },
+    ];
+
+    for (const c of cases) {
+      const { unmount } = render(c.el);
+      const tabs = screen.getAllByRole('tab');
+      expect(tabs.length, `${c.name} tab count`).toBeGreaterThanOrEqual(2);
+      for (const tab of tabs) {
+        const panelId = tab.getAttribute('aria-controls');
+        expect(panelId, `${c.name} tab "${tab.textContent}" missing aria-controls`).toBeTruthy();
+        const matches = document.querySelectorAll(`#${CSS.escape(panelId!)}`);
+        expect(matches, `${c.name} panelId ${panelId} count`).toHaveLength(1);
+        const panel = matches[0];
+        expect(panel).toHaveAttribute('role', 'tabpanel');
+        expect(tab.id).toBeTruthy();
+        expect(panel.getAttribute('aria-labelledby')).toContain(tab.id);
+        const selected = tab.getAttribute('aria-selected') === 'true';
+        expect(panel.hasAttribute('hidden')).toBe(!selected);
+      }
+      // Click second tab -> switches active panel cleanly
+      fireEvent.click(tabs[1]);
+      const secondPanelId = tabs[1].getAttribute('aria-controls')!;
+      expect(document.getElementById(secondPanelId)?.hasAttribute('hidden')).toBe(false);
+      expect(document.getElementById(tabs[0].getAttribute('aria-controls')!)?.hasAttribute('hidden')).toBe(true);
+      unmount();
+    }
   });
 
   it('grades-offline-by-self-fallback-and-saves-once handles offline Groq failure, falls back to self-grade, saves once across reload, and displays Dashboard history', async () => {

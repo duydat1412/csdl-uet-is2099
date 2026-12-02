@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/liqui/select';
-import { Tabs, TabsIndicator, TabsList, TabsTab } from '@/components/ui/liqui/tabs';
+import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@/components/ui/liqui/tabs';
 import { solveElectrostatics } from '../../domain/physics/electrostatics';
 import { ElectrostaticsInput, PointChargeSpec } from '../../domain/physics/types';
 import { RichText } from '../common/RichText';
@@ -102,45 +102,53 @@ export const PhysicsElectrostaticsWorkbench: React.FC<PhysicsElectrostaticsWorkb
 
   return (
     <Surface className="p-4 space-y-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-start gap-2">
-          <Zap className="w-4 h-4 mt-1 shrink-0" style={{ color: 'var(--accent-primary)' }} aria-hidden />
-          <div>
-            <h2 className="text-sm sm:text-base font-bold">{title}</h2>
-            {caption && (
-              <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                {caption}
-              </p>
-            )}
+      <Tabs
+        value={localInput.model}
+        onValueChange={(nextModel) => {
+          if (nextModel === 'point-charges' || nextModel === 'gauss-sphere' || nextModel === 'dielectric') {
+            switchModel(nextModel);
+          }
+        }}
+        className="space-y-3.5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-start gap-2">
+            <Zap className="w-4 h-4 mt-1 shrink-0" style={{ color: 'var(--accent-primary)' }} aria-hidden />
+            <div>
+              <h2 className="text-sm sm:text-base font-bold">{title}</h2>
+              {caption && (
+                <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                  {caption}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div
+            data-testid="physics-electrostatics-tabs-scroll"
+            className="w-full sm:w-auto max-w-full min-w-0 overflow-x-auto"
+          >
+            <TabsList aria-label="Mô hình Tĩnh điện" className="w-max">
+              {(
+                [
+                  ['point-charges', 'Điện tích điểm'],
+                  ['gauss-sphere', 'Gauss cầu'],
+                  ['dielectric', 'Tụ điện môi'],
+                ] as const
+              ).map(([id, label]) => (
+                <TabsTab key={id} value={id} className="text-xs px-2.5 py-1 cursor-pointer">
+                  {label}
+                </TabsTab>
+              ))}
+              <TabsIndicator />
+            </TabsList>
           </div>
         </div>
 
-        <Tabs
-          value={localInput.model}
-          onValueChange={(nextModel) => {
-            if (nextModel === 'point-charges' || nextModel === 'gauss-sphere' || nextModel === 'dielectric') {
-              switchModel(nextModel);
-            }
-          }}
-          className="w-full sm:w-auto max-w-full min-w-0 overflow-x-auto"
-        >
-          <TabsList className="w-max">
-            {(
-              [
-                ['point-charges', 'Điện tích điểm'],
-                ['gauss-sphere', 'Gauss cầu'],
-                ['dielectric', 'Tụ điện môi'],
-              ] as const
-            ).map(([id, label]) => (
-              <TabsTab key={id} value={id} className="text-xs px-2.5 py-1 cursor-pointer">
-                {label}
-              </TabsTab>
-            ))}
-            <TabsIndicator />
-          </TabsList>
-        </Tabs>
-      </div>
-
+        {(['point-charges', 'gauss-sphere', 'dielectric'] as const).map((tabId) => (
+          <TabsPanel key={tabId} keepMounted value={tabId} className="pt-0 space-y-3.5">
+            {localInput.model === tabId && (
+              <>
       {/* Controls */}
       {localInput.model === 'point-charges' && (
         <div className="space-y-3">
@@ -530,6 +538,11 @@ export const PhysicsElectrostaticsWorkbench: React.FC<PhysicsElectrostaticsWorkb
           </div>
         </div>
       )}
+              </>
+            )}
+          </TabsPanel>
+        ))}
+      </Tabs>
     </Surface>
   );
 };

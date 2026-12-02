@@ -15,7 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/liqui/select';
-import { Tabs, TabsIndicator, TabsList, TabsTab } from '@/components/ui/liqui/tabs';
+import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@/components/ui/liqui/tabs';
 import {
   DsaRun,
   SortHeapInput,
@@ -256,17 +256,27 @@ export const DsaSortHeapWorkbench: React.FC<DsaSortHeapWorkbenchProps> = ({
             setActiveTab(nextTab);
           }
         }}
+        className="space-y-4"
       >
-        <TabsList aria-label="Chế độ Sắp xếp và Heap" className="max-w-md">
-          <TabsTab value="sort" className="text-xs cursor-pointer">
-            Sắp xếp & Tính ổn định
-          </TabsTab>
-          <TabsTab value="heap" className="text-xs cursor-pointer">
-            Binary Max-Heap
-          </TabsTab>
-          <TabsIndicator />
-        </TabsList>
-      </Tabs>
+        <div
+          data-testid="dsa-sort-tabs-scroll"
+          className="max-w-full min-w-0 overflow-x-auto"
+        >
+          <TabsList aria-label="Chế độ Sắp xếp và Heap" className="w-max min-w-full sm:min-w-0 max-w-md">
+            <TabsTab value="sort" className="text-xs cursor-pointer">
+              Sắp xếp &amp; Tính ổn định
+            </TabsTab>
+            <TabsTab value="heap" className="text-xs cursor-pointer">
+              Binary Max-Heap
+            </TabsTab>
+            <TabsIndicator />
+          </TabsList>
+        </div>
+
+        {(['sort', 'heap'] as const).map((tabId) => (
+          <TabsPanel key={tabId} keepMounted value={tabId} className="pt-0 space-y-4">
+            {activeTab === tabId && (
+              <>
 
       {activeTab === 'sort' ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -622,6 +632,11 @@ export const DsaSortHeapWorkbench: React.FC<DsaSortHeapWorkbenchProps> = ({
           )}
         </div>
       )}
+              </>
+            )}
+          </TabsPanel>
+        ))}
+      </Tabs>
     </Surface>
   );
 };

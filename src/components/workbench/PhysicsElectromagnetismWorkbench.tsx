@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Magnet } from 'lucide-react';
 import { Surface } from '@/components/common/Surface';
-import { Tabs, TabsIndicator, TabsList, TabsTab } from '@/components/ui/liqui/tabs';
+import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@/components/ui/liqui/tabs';
 import { solveElectromagnetism } from '../../domain/physics/electromagnetism';
 import { ElectromagnetismInput, PHYSICS_CONSTANTS } from '../../domain/physics/types';
 import { RichText } from '../common/RichText';
@@ -68,50 +68,59 @@ export const PhysicsElectromagnetismWorkbench: React.FC<
 
   return (
     <Surface className="p-4 space-y-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-start gap-2">
-          <Magnet className="w-4 h-4 mt-1 shrink-0" style={{ color: 'var(--accent-primary)' }} aria-hidden />
-          <div>
-            <h2 className="text-sm sm:text-base font-bold">{title}</h2>
-            {caption && (
-              <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                {caption}
-              </p>
-            )}
+      <Tabs
+        value={localInput.model}
+        onValueChange={(nextModel) => {
+          if (
+            nextModel === 'lorentz' ||
+            nextModel === 'long-wire' ||
+            nextModel === 'faraday' ||
+            nextModel === 'plane-wave'
+          ) {
+            switchModel(nextModel);
+          }
+        }}
+        className="space-y-3.5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-start gap-2">
+            <Magnet className="w-4 h-4 mt-1 shrink-0" style={{ color: 'var(--accent-primary)' }} aria-hidden />
+            <div>
+              <h2 className="text-sm sm:text-base font-bold">{title}</h2>
+              {caption && (
+                <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                  {caption}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div
+            data-testid="physics-em-tabs-scroll"
+            className="w-full sm:w-auto max-w-full min-w-0 overflow-x-auto"
+          >
+            <TabsList aria-label="Mô hình Điện từ" className="w-max">
+              {(
+                [
+                  ['lorentz', 'Lực Lorentz'],
+                  ['long-wire', 'Dây thẳng dài'],
+                  ['faraday', 'Faraday–Lenz'],
+                  ['plane-wave', 'Sóng phẳng EM'],
+                ] as const
+              ).map(([id, label]) => (
+                <TabsTab key={id} value={id} className="text-xs px-2.5 py-1 cursor-pointer">
+                  {label}
+                </TabsTab>
+              ))}
+              <TabsIndicator />
+            </TabsList>
           </div>
         </div>
 
-        <Tabs
-          value={localInput.model}
-          onValueChange={(nextModel) => {
-            if (
-              nextModel === 'lorentz' ||
-              nextModel === 'long-wire' ||
-              nextModel === 'faraday' ||
-              nextModel === 'plane-wave'
-            ) {
-              switchModel(nextModel);
-            }
-          }}
-          className="w-full sm:w-auto max-w-full min-w-0 overflow-x-auto"
-        >
-          <TabsList className="w-max">
-            {(
-              [
-                ['lorentz', 'Lực Lorentz'],
-                ['long-wire', 'Dây thẳng dài'],
-                ['faraday', 'Faraday–Lenz'],
-                ['plane-wave', 'Sóng phẳng EM'],
-              ] as const
-            ).map(([id, label]) => (
-              <TabsTab key={id} value={id} className="text-xs px-2.5 py-1 cursor-pointer">
-                {label}
-              </TabsTab>
-            ))}
-            <TabsIndicator />
-          </TabsList>
-        </Tabs>
-      </div>
+        {(['lorentz', 'long-wire', 'faraday', 'plane-wave'] as const).map((tabId) => (
+          <TabsPanel key={tabId} keepMounted value={tabId} className="pt-0 space-y-3.5">
+            {localInput.model === tabId && (
+              <>
 
       {localInput.model === 'lorentz' && (
         <div className="space-y-2 text-xs">
@@ -351,6 +360,11 @@ export const PhysicsElectromagnetismWorkbench: React.FC<
           </div>
         </div>
       )}
+              </>
+            )}
+          </TabsPanel>
+        ))}
+      </Tabs>
     </Surface>
   );
 };

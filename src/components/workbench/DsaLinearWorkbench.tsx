@@ -3,7 +3,7 @@ import { LayersIcon, LightningBoltIcon, Share1Icon } from '@radix-ui/react-icons
 import { Surface } from '@/components/common/Surface';
 import { Button } from '@/components/ui/liqui/button';
 import { Slider, SliderControl, SliderThumb, SliderTrack } from '@/components/ui/liqui/slider';
-import { Tabs, TabsIndicator, TabsList, TabsTab } from '@/components/ui/liqui/tabs';
+import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@/components/ui/liqui/tabs';
 import { makeComplexityInput, runLinear } from '../../domain/dsa/linearComplexityEngine';
 import { ComplexityAlgorithm, LinearInput } from '../../domain/dsa/types';
 import { DsaPlayback } from './DsaPlayback';
@@ -74,46 +74,56 @@ export const DsaLinearWorkbench: React.FC<DsaLinearWorkbenchProps> = ({
     }
   };
 
+  const playbackEl = (
+    <DsaPlayback steps={steps} activeIndex={safeIdx} onIndexChange={setStepIdx} />
+  );
+
   return (
     <Surface className="p-4 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-sm sm:text-base font-bold">{title}</h2>
-          {caption && (
-            <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-              {caption}
-            </p>
-          )}
+      <Tabs
+        value={localInput.mode}
+        onValueChange={(nextMode) => {
+          if (typeof nextMode === 'string') {
+            switchMode(nextMode as LinearInput['mode']);
+          }
+        }}
+        className="space-y-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm sm:text-base font-bold">{title}</h2>
+            {caption && (
+              <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                {caption}
+              </p>
+            )}
+          </div>
+
+          <div
+            data-testid="dsa-linear-tabs-scroll"
+            className="w-full sm:w-auto max-w-full min-w-0 overflow-x-auto"
+          >
+            <TabsList aria-label="Chế độ Cấu trúc tuyến tính" className="w-max">
+              {[
+                { id: 'stack-queue' as const, label: 'Stack & Queue', Icon: LayersIcon },
+                { id: 'complexity' as const, label: 'Đếm Truy nhập', Icon: LightningBoltIcon },
+                { id: 'union-find' as const, label: 'Union-Find', Icon: Share1Icon },
+              ].map(({ id, label, Icon }) => (
+                <TabsTab key={id} value={id} className="text-xs px-2.5 py-1 cursor-pointer">
+                  <Icon className="w-3.5 h-3.5" aria-hidden />
+                  <span>{label}</span>
+                </TabsTab>
+              ))}
+              <TabsIndicator />
+            </TabsList>
+          </div>
         </div>
 
-        <Tabs
-          value={localInput.mode}
-          onValueChange={(nextMode) => {
-            if (typeof nextMode === 'string') {
-              switchMode(nextMode as LinearInput['mode']);
-            }
-          }}
-          className="w-full sm:w-auto max-w-full min-w-0 overflow-x-auto"
-        >
-          <TabsList className="w-max">
-            {[
-              { id: 'stack-queue' as const, label: 'Stack & Queue', Icon: LayersIcon },
-              { id: 'complexity' as const, label: 'Đếm Truy nhập', Icon: LightningBoltIcon },
-              { id: 'union-find' as const, label: 'Union-Find', Icon: Share1Icon },
-            ].map(({ id, label, Icon }) => (
-              <TabsTab key={id} value={id} className="text-xs px-2.5 py-1 cursor-pointer">
-                <Icon className="w-3.5 h-3.5" aria-hidden />
-                <span>{label}</span>
-              </TabsTab>
-            ))}
-            <TabsIndicator />
-          </TabsList>
-        </Tabs>
-      </div>
-
-      <DsaPlayback steps={steps} activeIndex={safeIdx} onIndexChange={setStepIdx} />
-
-      {current?.mode === 'stack-queue' && (
+        <TabsPanel keepMounted value="stack-queue" className="pt-0 space-y-3">
+          {localInput.mode === 'stack-queue' && (
+            <>
+              {playbackEl}
+              {current?.mode === 'stack-queue' && (
         <div className="space-y-3 text-xs">
           <div className="flex flex-wrap gap-1.5">
             <button
@@ -216,9 +226,16 @@ export const DsaLinearWorkbench: React.FC<DsaLinearWorkbenchProps> = ({
             <strong>{current.returned === null ? '—' : String(current.returned)}</strong>
           </div>
         </div>
-      )}
+              )}
+            </>
+          )}
+        </TabsPanel>
 
-      {current?.mode === 'complexity' && localInput.mode === 'complexity' && (
+        <TabsPanel keepMounted value="complexity" className="pt-0 space-y-4">
+          {localInput.mode === 'complexity' && (
+            <>
+              {playbackEl}
+              {current?.mode === 'complexity' && (
         <div className="space-y-3 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             {(
@@ -356,9 +373,16 @@ export const DsaLinearWorkbench: React.FC<DsaLinearWorkbenchProps> = ({
             </div>
           </div>
         </div>
-      )}
+              )}
+            </>
+          )}
+        </TabsPanel>
 
-      {current?.mode === 'union-find' && localInput.mode === 'union-find' && (
+        <TabsPanel keepMounted value="union-find" className="pt-0 space-y-4">
+          {localInput.mode === 'union-find' && (
+            <>
+              {playbackEl}
+              {current?.mode === 'union-find' && (
         <div className="space-y-3 text-xs">
           <div className="flex flex-wrap gap-1.5">
             {(
@@ -440,7 +464,11 @@ export const DsaLinearWorkbench: React.FC<DsaLinearWorkbenchProps> = ({
             </table>
           </div>
         </div>
-      )}
+              )}
+            </>
+          )}
+        </TabsPanel>
+      </Tabs>
     </Surface>
   );
 };

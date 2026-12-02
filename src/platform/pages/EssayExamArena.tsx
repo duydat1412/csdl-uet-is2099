@@ -62,6 +62,7 @@ export interface EssayExamArenaProps {
 
 type PendingDiscardAction =
   | { type: 'redraw' }
+  | { type: 'new-attempt' }
   | { type: 'switch-mode'; mode: EssayExamMode }
   | null;
 
@@ -137,6 +138,7 @@ const EssayExamArenaInner: React.FC<EssayExamArenaProps> = ({ courseId, study })
   const gradingBatchRef = useRef<AbortController | null>(null);
   const activeAttemptRef = useRef(attempt);
   activeAttemptRef.current = attempt;
+  const discardTriggerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const saved = readEssayAttempt(courseId);
@@ -204,21 +206,22 @@ const EssayExamArenaInner: React.FC<EssayExamArenaProps> = ({ courseId, study })
     setForceSelfByQuestion({});
   };
 
-  const requestModeChange = (mode: EssayExamMode) => {
+  const captureDiscardTrigger = (event?: React.MouseEvent<HTMLElement>) => {
+    if (event?.currentTarget instanceof HTMLElement) {
+      discardTriggerRef.current = event.currentTarget;
+    } else if (document.activeElement instanceof HTMLElement) {
+      discardTriggerRef.current = document.activeElement;
+    }
+  };
+
+  const requestModeChange = (mode: EssayExamMode, event?: React.MouseEvent<HTMLElement>) => {
     if (!attempt || attempt.phase !== 'writing') {
       setSelectedMode(mode);
       return;
     }
     if (attempt.mode === mode) return;
+    captureDiscardTrigger(event);
     setPendingDiscard({ type: 'switch-mode', mode });
-  };
-
-  const requestRedraw = () => {
-    if (!attempt || attempt.phase !== 'writing') {
-      startFreshAttempt(selectedMode);
-      return;
-    }
-    setPendingDiscard({ type: 'redraw' });
   };
 
   const confirmDiscard = () => {
@@ -368,6 +371,32 @@ const EssayExamArenaInner: React.FC<EssayExamArenaProps> = ({ courseId, study })
   const formattedScore = formatEssayExamScore(totalUnits);
   const combinedSource = summarizeGradeSource(resolvedGradesList);
   const isGrading = Object.values(gradingQuestionIds).some(Boolean);
+  const needsDiscardConfirmation = Boolean(
+    attempt &&
+      (attempt.phase === 'writing' || (attempt.phase === 'closed' && !bothBlank)),
+  );
+
+  const requestNewAttempt = (
+    source: 'redraw' | 'new-attempt',
+    event?: React.MouseEvent<HTMLElement>,
+  ) => {
+    if (!needsDiscardConfirmation) {
+      startFreshAttempt(selectedMode);
+      return;
+    }
+    captureDiscardTrigger(event);
+    setPendingDiscard({ type: source });
+  };
+
+  const discardDescription = (() => {
+    if (attempt?.phase === 'closed') {
+      if (isGrading) {
+        return 'Lượt đã nộp này đang chờ chấm và chưa lưu vào Dashboard. Tạo lượt mới sẽ hủy yêu cầu chấm hiện tại và xóa bài viết cùng kết quả chưa lưu.';
+      }
+      return 'Lượt đã nộp này chưa được lưu vào Dashboard. Tạo lượt mới sẽ xóa bài viết và toàn bộ kết quả chấm chưa lưu.';
+    }
+    return 'Bài nháp và thời gian đang làm sẽ bị thay bằng lượt mới.';
+  })();
 
   const handleSaveToDashboard = () => {
     if (attempt?.phase !== 'closed' || !allNonBlankHaveFreshGrade || isGrading || gradingBatchRef.current) {
@@ -399,6 +428,8 @@ const EssayExamArenaInner: React.FC<EssayExamArenaProps> = ({ courseId, study })
 
   return (
     <div
+      data-testid="essay-exam-arena"
+      data-attempt-id={attempt?.id ?? ''}
       className="w-full min-w-0 mx-auto max-w-[1160px] px-3 sm:px-6 py-5 sm:py-7 space-y-5 pb-24"
       style={{ fontVariantNumeric: 'tabular-nums' }}
     >
@@ -437,7 +468,7 @@ const EssayExamArenaInner: React.FC<EssayExamArenaProps> = ({ courseId, study })
                 type="button"
                 variant="accent"
                 size="sm"
-                onClick={requestRedraw}
+                onClick={(e) => requestNewAttempt('redraw', e)}
                 className="min-h-[44px] sm:min-h-[38px] text-xs font-bold cursor-pointer"
               >
                 <ShuffleIcon className="w-4 h-4" aria-hidden />
@@ -510,7 +541,7 @@ const EssayExamArenaInner: React.FC<EssayExamArenaProps> = ({ courseId, study })
                   variant={active ? 'accent' : 'glass'}
                   size="sm"
                   aria-pressed={active}
-                  onClick={() => requestModeChange(item.mode)}
+                  onClick={(e) => requestModeChange(item.mode, e)}
                   title={item.desc}
                   className="text-xs font-semibold cursor-pointer"
                 >
@@ -527,10 +558,16 @@ const EssayExamArenaInner: React.FC<EssayExamArenaProps> = ({ courseId, study })
             if (!open) setPendingDiscard(null);
           }}
         >
-          <AlertDialogContent data-testid="essay-discard-dialog">
+          <AlertDialogContent
+            data-testid="essay-discard-dialog"
+            finalFocus={() => {
+              const target = discardTriggerRef.current;
+              return target && target.isConnected ? target : true;
+            }}
+          >
             <AlertDialogTitle>Xác nhận bỏ lượt hiện tại?</AlertDialogTitle>
             <AlertDialogDescription>
-              Bài nháp và thời gian đang làm sẽ bị thay bằng lượt mới.
+              {discardDescription}
             </AlertDialogDescription>
             <AlertDialogActions>
               <AlertDialogClose nativeButton={false} render={<Button variant="glass">Hủy</Button>} />
@@ -751,7 +788,7 @@ const EssayExamArenaInner: React.FC<EssayExamArenaProps> = ({ courseId, study })
                   type="button"
                   variant="accent"
                   size="md"
-                  onClick={() => startFreshAttempt(selectedMode)}
+                  onClick={(e) => requestNewAttempt('new-attempt', e)}
                   className="min-h-[44px] text-sm font-bold cursor-pointer shrink-0"
                 >
                   <ResetIcon className="w-4 h-4" aria-hidden />
@@ -795,7 +832,7 @@ const EssayExamArenaInner: React.FC<EssayExamArenaProps> = ({ courseId, study })
                     type="button"
                     variant="glass"
                     size="md"
-                    onClick={() => startFreshAttempt(selectedMode)}
+                    onClick={(e) => requestNewAttempt('new-attempt', e)}
                     className="min-h-[44px] text-sm font-semibold cursor-pointer"
                   >
                     <ResetIcon className="w-4 h-4" aria-hidden />

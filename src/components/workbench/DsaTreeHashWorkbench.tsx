@@ -7,7 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/liqui/select';
-import { Tabs, TabsIndicator, TabsList, TabsTab } from '@/components/ui/liqui/tabs';
+import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@/components/ui/liqui/tabs';
 import {
   DsaRun,
   TreeHashInput,
@@ -223,22 +223,32 @@ export const DsaTreeHashWorkbench: React.FC<DsaTreeHashWorkbenchProps> = ({
             setTab(nextTab);
           }
         }}
+        className="space-y-4"
       >
-        <TabsList aria-label="Chế độ Cây và Bảng băm" className="max-w-2xl">
-          {(
-            [
-              ['bst', 'BST & Xóa Hibbard'],
-              ['balanced', 'AVL / LLRB Cân bằng'],
-              ['hash', 'Bảng băm (Chaining / Probing)'],
-            ] as const
-          ).map(([id, label]) => (
-            <TabsTab key={id} value={id} className="text-xs cursor-pointer">
-              {label}
-            </TabsTab>
-          ))}
-          <TabsIndicator />
-        </TabsList>
-      </Tabs>
+        <div
+          data-testid="dsa-tree-tabs-scroll"
+          className="max-w-full min-w-0 overflow-x-auto"
+        >
+          <TabsList aria-label="Chế độ Cây và Bảng băm" className="w-max min-w-full sm:min-w-0 max-w-2xl">
+            {(
+              [
+                ['bst', 'BST & Xóa Hibbard'],
+                ['balanced', 'AVL / LLRB Cân bằng'],
+                ['hash', 'Bảng băm (Chaining / Probing)'],
+              ] as const
+            ).map(([id, label]) => (
+              <TabsTab key={id} value={id} className="text-xs cursor-pointer">
+                {label}
+              </TabsTab>
+            ))}
+            <TabsIndicator />
+          </TabsList>
+        </div>
+
+        {(['bst', 'balanced', 'hash'] as const).map((tabId) => (
+          <TabsPanel key={tabId} keepMounted value={tabId} className="pt-0 space-y-4">
+            {tab === tabId && (
+              <>
 
       {tab !== 'hash' ? (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
@@ -529,6 +539,11 @@ export const DsaTreeHashWorkbench: React.FC<DsaTreeHashWorkbenchProps> = ({
           )}
         </div>
       )}
+              </>
+            )}
+          </TabsPanel>
+        ))}
+      </Tabs>
     </Surface>
   );
 };

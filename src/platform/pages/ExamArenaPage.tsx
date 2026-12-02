@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircledIcon,
   ClipboardIcon,
@@ -69,6 +69,7 @@ const StaticPaperExamArena: React.FC<ExamArenaPageProps> = ({ course, onGoLearn 
 
   const [selectedPaperId, setSelectedPaperId] = useState<string>(papers[0]?.id ?? '');
   const [pendingPaperId, setPendingPaperId] = useState<string | null>(null);
+  const paperSelectTriggerRef = useRef<React.ComponentRef<typeof SelectTrigger> | null>(null);
 
   const activePaper = useMemo(
     () => papers.find((p) => p.id === selectedPaperId) ?? papers[0] ?? null,
@@ -297,6 +298,7 @@ const StaticPaperExamArena: React.FC<ExamArenaPageProps> = ({ course, onGoLearn 
               }}
             >
               <SelectTrigger
+                ref={paperSelectTriggerRef}
                 aria-label="Chọn đề thi"
                 data-testid="static-paper-select"
                 glass={{ radius: 18, blur: 1, refraction: 44, bezel: 12 }}
@@ -342,7 +344,13 @@ const StaticPaperExamArena: React.FC<ExamArenaPageProps> = ({ course, onGoLearn 
             if (!open) setPendingPaperId(null);
           }}
         >
-          <AlertDialogContent data-testid="paper-switch-confirm-dialog">
+          <AlertDialogContent
+            data-testid="paper-switch-confirm-dialog"
+            finalFocus={() => {
+              const trigger = paperSelectTriggerRef.current;
+              return trigger && trigger.isConnected ? trigger : true;
+            }}
+          >
             <AlertDialogTitle>Đổi sang đề khác?</AlertDialogTitle>
             <AlertDialogDescription>
               Bạn đang có dữ liệu làm bài hoặc đồng hồ đang chạy ở đề{' '}

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Activity, AlertTriangle } from 'lucide-react';
 import { Surface } from '@/components/common/Surface';
-import { Tabs, TabsIndicator, TabsList, TabsTab } from '@/components/ui/liqui/tabs';
+import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@/components/ui/liqui/tabs';
 import { solveCircuits } from '../../domain/physics/circuits';
 import { CircuitsInput } from '../../domain/physics/types';
 import { RichText } from '../common/RichText';
@@ -96,51 +96,59 @@ export const PhysicsCircuitsWorkbench: React.FC<PhysicsCircuitsWorkbenchProps> =
 
   return (
     <Surface className="p-4 space-y-3.5 min-w-0">
-      <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-        <div className="flex items-start gap-2 min-w-0">
-          <Activity className="w-4 h-4 mt-1 shrink-0" style={{ color: 'var(--accent-primary)' }} aria-hidden />
-          <div className="min-w-0">
-            <h2 className="text-sm sm:text-base font-bold break-words">{title}</h2>
-            {caption && (
-              <p className="text-xs mt-0.5 break-words" style={{ color: 'var(--text-secondary)' }}>
-                {caption}
-              </p>
-            )}
+      <Tabs
+        value={localInput.model}
+        onValueChange={(nextModel) => {
+          if (
+            nextModel === 'two-mesh' ||
+            nextModel === 'rc' ||
+            nextModel === 'rl' ||
+            nextModel === 'series-rlc'
+          ) {
+            switchModel(nextModel);
+          }
+        }}
+        className="space-y-3.5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+          <div className="flex items-start gap-2 min-w-0">
+            <Activity className="w-4 h-4 mt-1 shrink-0" style={{ color: 'var(--accent-primary)' }} aria-hidden />
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-bold break-words">{title}</h2>
+              {caption && (
+                <p className="text-xs mt-0.5 break-words" style={{ color: 'var(--text-secondary)' }}>
+                  {caption}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div
+            data-testid="physics-circuits-tabs-scroll"
+            className="w-full sm:w-auto max-w-full min-w-0 overflow-x-auto"
+          >
+            <TabsList aria-label="Mô hình Mạch điện" className="w-max">
+              {(
+                [
+                  ['two-mesh', 'Kirchhoff 2 vòng'],
+                  ['rc', 'Quá độ RC'],
+                  ['rl', 'Quá độ RL'],
+                  ['series-rlc', 'RLC nối tiếp'],
+                ] as const
+              ).map(([id, label]) => (
+                <TabsTab key={id} value={id} className="text-xs px-2.5 py-1 cursor-pointer">
+                  {label}
+                </TabsTab>
+              ))}
+              <TabsIndicator />
+            </TabsList>
           </div>
         </div>
 
-        <Tabs
-          value={localInput.model}
-          onValueChange={(nextModel) => {
-            if (
-              nextModel === 'two-mesh' ||
-              nextModel === 'rc' ||
-              nextModel === 'rl' ||
-              nextModel === 'series-rlc'
-            ) {
-              switchModel(nextModel);
-            }
-          }}
-          className="w-full sm:w-auto max-w-full min-w-0 overflow-x-auto"
-        >
-          <TabsList className="w-max">
-            {(
-              [
-                ['two-mesh', 'Kirchhoff 2 vòng'],
-                ['rc', 'Quá độ RC'],
-                ['rl', 'Quá độ RL'],
-                ['series-rlc', 'RLC nối tiếp'],
-              ] as const
-            ).map(([id, label]) => (
-              <TabsTab key={id} value={id} className="text-xs px-2.5 py-1 cursor-pointer">
-                {label}
-              </TabsTab>
-            ))}
-            <TabsIndicator />
-          </TabsList>
-        </Tabs>
-      </div>
-
+        {(['two-mesh', 'rc', 'rl', 'series-rlc'] as const).map((tabId) => (
+          <TabsPanel key={tabId} keepMounted value={tabId} className="pt-0 space-y-3.5">
+            {localInput.model === tabId && (
+              <>
       {/* Model Inputs + Diagram */}
       {localInput.model === 'two-mesh' && (
         <div className="space-y-2.5">
@@ -537,6 +545,11 @@ export const PhysicsCircuitsWorkbench: React.FC<PhysicsCircuitsWorkbenchProps> =
           </div>
         </div>
       )}
+              </>
+            )}
+          </TabsPanel>
+        ))}
+      </Tabs>
     </Surface>
   );
 };

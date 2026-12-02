@@ -18,7 +18,7 @@ import {
   SelectValue,
 } from '@/components/ui/liqui/select';
 import { Slider, SliderControl, SliderThumb, SliderTrack } from '@/components/ui/liqui/slider';
-import { Tabs, TabsIndicator, TabsList, TabsTab } from '@/components/ui/liqui/tabs';
+import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@/components/ui/liqui/tabs';
 import {
   computeChiSquareIndependence,
   computeOneMeanInference,
@@ -119,88 +119,94 @@ export const InferenceCIWorkbench: React.FC<InferenceCIWorkbenchProps> = ({
   return (
     <div className="space-y-4">
       <Surface className="p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-sm sm:text-base font-bold">{title}</h2>
-            {caption && (
-              <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                {caption}
-              </p>
-            )}
+        <Tabs
+          value={mode}
+          onValueChange={(nextMode) => {
+            if (
+              nextMode === 'ci' ||
+              nextMode === 'hypothesis' ||
+              nextMode === 'power' ||
+              nextMode === 'chisq'
+            ) {
+              setMode(nextMode);
+            }
+          }}
+          className="space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm sm:text-base font-bold">{title}</h2>
+              {caption && (
+                <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                  {caption}
+                </p>
+              )}
+            </div>
+
+            <div
+              data-testid="inference-tabs-scroll"
+              className="w-full sm:w-auto max-w-full min-w-0 overflow-x-auto"
+            >
+              <TabsList aria-label="Chế độ Suy luận Thống kê" className="w-max">
+                {(
+                  [
+                    { id: 'ci', label: 'Khoảng Tin cậy' },
+                    { id: 'hypothesis', label: 'Kiểm định Z/t' },
+                    { id: 'power', label: 'Sai lầm α / β' },
+                    { id: 'chisq', label: 'Kiểm định χ² 2×2' },
+                  ] as const
+                ).map((tab) => (
+                  <TabsTab key={tab.id} value={tab.id} className="text-xs px-2.5 py-1 cursor-pointer">
+                    {tab.label}
+                  </TabsTab>
+                ))}
+                <TabsIndicator />
+              </TabsList>
+            </div>
           </div>
 
-          <Tabs
-            value={mode}
-            onValueChange={(nextMode) => {
-              if (
-                nextMode === 'ci' ||
-                nextMode === 'hypothesis' ||
-                nextMode === 'power' ||
-                nextMode === 'chisq'
-              ) {
-                setMode(nextMode);
-              }
-            }}
-            className="w-full sm:w-auto max-w-full min-w-0 overflow-x-auto"
-          >
-            <TabsList className="w-max">
-              {(
-                [
-                  { id: 'ci', label: 'Khoảng Tin cậy' },
-                  { id: 'hypothesis', label: 'Kiểm định Z/t' },
-                  { id: 'power', label: 'Sai lầm α / β' },
-                  { id: 'chisq', label: 'Kiểm định χ² 2×2' },
-                ] as const
-              ).map((tab) => (
-                <TabsTab key={tab.id} value={tab.id} className="text-xs px-2.5 py-1 cursor-pointer">
-                  {tab.label}
-                </TabsTab>
-              ))}
-              <TabsIndicator />
-            </TabsList>
-          </Tabs>
-        </div>
-
-        {(mode === 'ci' || mode === 'hypothesis') && (
+          {(['ci', 'hypothesis'] as const).map((infTab) => (
+            <TabsPanel key={infTab} keepMounted value={infTab} className="pt-0">
+              {mode === infTab && (
           <div className="space-y-3 text-xs">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <div className="p-2 rounded-lg border space-y-1" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
+              <div className="p-2 rounded-lg border space-y-1 min-w-0" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
                 <span className="font-semibold block">Trung bình mẫu x̄</span>
                 <NumberField value={sampleMean} step={0.5} onValueChange={(v) => { if (typeof v === 'number' && Number.isFinite(v)) setSampleMean(v); }}>
                   <NumberFieldGroup className="w-full">
-                    <NumberFieldDecrement aria-label="Giảm x̄" />
-                    <NumberFieldInput aria-label="Trung bình mẫu x̄" />
-                    <NumberFieldIncrement aria-label="Tăng x̄" />
+                    <NumberFieldDecrement aria-label="Giảm x̄" className="w-8 sm:w-9" />
+                    <NumberFieldInput aria-label="Trung bình mẫu x̄" className="px-2 sm:px-2.5" />
+                    <NumberFieldIncrement aria-label="Tăng x̄" className="w-8 sm:w-9" />
                   </NumberFieldGroup>
                 </NumberField>
               </div>
-              <div className="p-2 rounded-lg border space-y-1" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
+              <div className="p-2 rounded-lg border space-y-1 min-w-0" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
                 <span className="font-semibold block">Giả thuyết μ₀</span>
                 <NumberField value={mu0} step={0.5} onValueChange={(v) => { if (typeof v === 'number' && Number.isFinite(v)) setMu0(v); }}>
                   <NumberFieldGroup className="w-full">
-                    <NumberFieldDecrement aria-label="Giảm μ₀" />
-                    <NumberFieldInput aria-label="Giả thuyết μ₀" />
-                    <NumberFieldIncrement aria-label="Tăng μ₀" />
+                    <NumberFieldDecrement aria-label="Giảm μ₀" className="w-8 sm:w-9" />
+                    <NumberFieldInput aria-label="Giả thuyết μ₀" className="px-2 sm:px-2.5" />
+                    <NumberFieldIncrement aria-label="Tăng μ₀" className="w-8 sm:w-9" />
                   </NumberFieldGroup>
                 </NumberField>
               </div>
-              <div className="p-2 rounded-lg border space-y-1" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
+              <div className="p-2 rounded-lg border space-y-1 min-w-0" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
                 <span className="font-semibold block">{knownSigma ? 'Độ lệch σ' : 'Độ lệch mẫu s'}</span>
                 <NumberField value={sampleS} min={0.1} step={0.5} onValueChange={(v) => { if (typeof v === 'number' && Number.isFinite(v)) setSampleS(Math.max(0.1, v)); }}>
                   <NumberFieldGroup className="w-full">
-                    <NumberFieldDecrement aria-label="Giảm độ lệch" />
-                    <NumberFieldInput aria-label={knownSigma ? 'Độ lệch σ' : 'Độ lệch mẫu s'} />
-                    <NumberFieldIncrement aria-label="Tăng độ lệch" />
+                    <NumberFieldDecrement aria-label="Giảm độ lệch" className="w-8 sm:w-9" />
+                    <NumberFieldInput aria-label={knownSigma ? 'Độ lệch σ' : 'Độ lệch mẫu s'} className="px-2 sm:px-2.5" />
+                    <NumberFieldIncrement aria-label="Tăng độ lệch" className="w-8 sm:w-9" />
                   </NumberFieldGroup>
                 </NumberField>
               </div>
-              <div className="p-2 rounded-lg border space-y-1" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
+              <div className="p-2 rounded-lg border space-y-1 min-w-0" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
                 <span className="font-semibold block">Cỡ mẫu n</span>
                 <NumberField value={sampleN} min={2} max={500} step={1} onValueChange={(v) => { if (typeof v === 'number' && Number.isFinite(v)) setSampleN(Math.max(2, Math.round(v))); }}>
                   <NumberFieldGroup className="w-full">
-                    <NumberFieldDecrement aria-label="Giảm n" />
-                    <NumberFieldInput aria-label="Cỡ mẫu n" />
-                    <NumberFieldIncrement aria-label="Tăng n" />
+                    <NumberFieldDecrement aria-label="Giảm n" className="w-8 sm:w-9" />
+                    <NumberFieldInput aria-label="Cỡ mẫu n" className="px-2 sm:px-2.5" />
+                    <NumberFieldIncrement aria-label="Tăng n" className="w-8 sm:w-9" />
                   </NumberFieldGroup>
                 </NumberField>
               </div>
@@ -328,9 +334,12 @@ export const InferenceCIWorkbench: React.FC<InferenceCIWorkbenchProps> = ({
               </>
             )}
           </div>
-        )}
+              )}
+            </TabsPanel>
+          ))}
 
-        {mode === 'power' && (
+          <TabsPanel keepMounted value="power" className="pt-0">
+            {mode === 'power' && (
           <div className="space-y-3 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div className="p-2.5 rounded-lg border space-y-1.5" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
@@ -364,9 +373,11 @@ export const InferenceCIWorkbench: React.FC<InferenceCIWorkbenchProps> = ({
               </span>
             </div>
           </div>
-        )}
+            )}
+          </TabsPanel>
 
-        {mode === 'chisq' && (
+          <TabsPanel keepMounted value="chisq" className="pt-0">
+            {mode === 'chisq' && (
           <div className="space-y-3 text-xs">
             <div className="flex items-center gap-1.5 font-semibold" style={{ color: 'var(--text-secondary)' }}>
               <Table className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} />
@@ -395,7 +406,9 @@ export const InferenceCIWorkbench: React.FC<InferenceCIWorkbenchProps> = ({
               <span>p-value = <strong>{chiSqResult.pValue < 0.0001 ? '< 0.0001' : chiSqResult.pValue.toFixed(4)}</strong></span>
             </div>
           </div>
-        )}
+            )}
+          </TabsPanel>
+        </Tabs>
       </Surface>
 
       {challenge && onSaveAnswer && onSolved && (

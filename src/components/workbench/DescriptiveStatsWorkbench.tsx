@@ -4,7 +4,7 @@ import { Surface } from '@/components/common/Surface';
 import { Button } from '@/components/ui/liqui/button';
 import { Checkbox, CheckboxLabel } from '@/components/ui/liqui/checkbox';
 import { Slider, SliderControl, SliderThumb, SliderTrack } from '@/components/ui/liqui/slider';
-import { Tabs, TabsIndicator, TabsList, TabsTab } from '@/components/ui/liqui/tabs';
+import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@/components/ui/liqui/tabs';
 import {
   computeDescriptiveSummary,
   computeLinearRegression,
@@ -85,41 +85,46 @@ export const DescriptiveStatsWorkbench: React.FC<DescriptiveStatsWorkbenchProps>
   return (
     <div className="space-y-4">
       <Surface className="p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-sm sm:text-base font-bold">{title}</h2>
-            {caption && (
-              <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                {caption}
-              </p>
-            )}
+        <Tabs
+          value={mode}
+          onValueChange={(nextMode) => {
+            if (nextMode === 'boxplot' || nextMode === 'regression' || nextMode === 'simpson') {
+              setMode(nextMode);
+            }
+          }}
+          className="space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm sm:text-base font-bold">{title}</h2>
+              {caption && (
+                <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                  {caption}
+                </p>
+              )}
+            </div>
+            <div
+              data-testid="descriptive-tabs-scroll"
+              className="w-full sm:w-auto max-w-full min-w-0 overflow-x-auto"
+            >
+              <TabsList aria-label="Chế độ Thống kê mô tả" className="w-max">
+                {[
+                  { id: 'boxplot' as const, label: 'Boxplot & Outliers', Icon: BarChart3 },
+                  { id: 'regression' as const, label: 'Hồi quy OLS', Icon: ScatterChart },
+                  { id: 'simpson' as const, label: 'Nghịch lý Simpson', Icon: Scale },
+                ].map(({ id, label, Icon }) => (
+                  <TabsTab key={id} value={id} className="text-xs px-2.5 py-1 cursor-pointer">
+                    <Icon className="w-3.5 h-3.5" aria-hidden />
+                    <span>{label}</span>
+                  </TabsTab>
+                ))}
+                <TabsIndicator />
+              </TabsList>
+            </div>
           </div>
-          <Tabs
-            value={mode}
-            onValueChange={(nextMode) => {
-              if (nextMode === 'boxplot' || nextMode === 'regression' || nextMode === 'simpson') {
-                setMode(nextMode);
-              }
-            }}
-            className="w-full sm:w-auto max-w-full min-w-0 overflow-x-auto"
-          >
-            <TabsList className="w-max">
-              {[
-                { id: 'boxplot' as const, label: 'Boxplot & Outliers', Icon: BarChart3 },
-                { id: 'regression' as const, label: 'Hồi quy OLS', Icon: ScatterChart },
-                { id: 'simpson' as const, label: 'Nghịch lý Simpson', Icon: Scale },
-              ].map(({ id, label, Icon }) => (
-                <TabsTab key={id} value={id} className="text-xs px-2.5 py-1 cursor-pointer">
-                  <Icon className="w-3.5 h-3.5" aria-hidden />
-                  <span>{label}</span>
-                </TabsTab>
-              ))}
-              <TabsIndicator />
-            </TabsList>
-          </Tabs>
-        </div>
 
-        {mode === 'boxplot' && (
+          <TabsPanel keepMounted value="boxplot" className="pt-0">
+            {mode === 'boxplot' && (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-3 text-xs">
               <label className="flex items-center gap-1.5 flex-1 min-w-[200px]">
@@ -218,9 +223,11 @@ export const DescriptiveStatsWorkbench: React.FC<DescriptiveStatsWorkbenchProps>
               </div>
             </div>
           </div>
-        )}
+            )}
+          </TabsPanel>
 
-        {mode === 'regression' && (
+          <TabsPanel keepMounted value="regression" className="pt-0">
+            {mode === 'regression' && (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <CheckboxLabel className="text-xs font-semibold cursor-pointer">
@@ -299,9 +306,11 @@ export const DescriptiveStatsWorkbench: React.FC<DescriptiveStatsWorkbenchProps>
               </div>
             </div>
           </div>
-        )}
+            )}
+          </TabsPanel>
 
-        {mode === 'simpson' && (
+          <TabsPanel keepMounted value="simpson" className="pt-0">
+            {mode === 'simpson' && (
           <div className="space-y-3 text-xs sm:text-sm">
             <div className="flex items-center justify-between">
               <span className="font-semibold">
@@ -340,7 +349,9 @@ export const DescriptiveStatsWorkbench: React.FC<DescriptiveStatsWorkbenchProps>
               </div>
             )}
           </div>
-        )}
+            )}
+          </TabsPanel>
+        </Tabs>
       </Surface>
 
       {challenge && onSaveAnswer && onSolved && (

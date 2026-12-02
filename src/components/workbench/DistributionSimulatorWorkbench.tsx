@@ -10,7 +10,7 @@ import {
   NumberFieldInput,
 } from '@/components/ui/liqui/number-field';
 import { Slider, SliderControl, SliderThumb, SliderTrack } from '@/components/ui/liqui/slider';
-import { Tabs, TabsIndicator, TabsList, TabsTab } from '@/components/ui/liqui/tabs';
+import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@/components/ui/liqui/tabs';
 import {
   binomialCdf,
   binomialPmf,
@@ -166,50 +166,56 @@ export const DistributionSimulatorWorkbench: React.FC<DistributionSimulatorWorkb
   return (
     <div className="space-y-4">
       <Surface className="p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-sm sm:text-base font-bold">{title}</h2>
-            {caption && (
-              <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                {caption}
-              </p>
-            )}
+        <Tabs
+          value={family}
+          onValueChange={(nextFamily) => {
+            if (
+              nextFamily === 'binomial' ||
+              nextFamily === 'poisson' ||
+              nextFamily === 'geometric' ||
+              nextFamily === 'normal' ||
+              nextFamily === 'clt'
+            ) {
+              setFamily(nextFamily);
+            }
+          }}
+          className="space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm sm:text-base font-bold">{title}</h2>
+              {caption && (
+                <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                  {caption}
+                </p>
+              )}
+            </div>
+            <div
+              data-testid="distribution-tabs-scroll"
+              className="w-full sm:w-auto max-w-full min-w-0 overflow-x-auto"
+            >
+              <TabsList aria-label="Họ phân phối xác suất" className="w-max">
+                {(
+                  [
+                    { id: 'binomial', label: 'Nhị thức' },
+                    { id: 'poisson', label: 'Poisson' },
+                    { id: 'geometric', label: 'Hình học' },
+                    { id: 'normal', label: 'Chuẩn N(μ,σ²)' },
+                    { id: 'clt', label: 'Lab CLT' },
+                  ] as const
+                ).map((tab) => (
+                  <TabsTab key={tab.id} value={tab.id} className="text-xs px-2.5 py-1 cursor-pointer">
+                    {tab.label}
+                  </TabsTab>
+                ))}
+                <TabsIndicator />
+              </TabsList>
+            </div>
           </div>
-          <Tabs
-            value={family}
-            onValueChange={(nextFamily) => {
-              if (
-                nextFamily === 'binomial' ||
-                nextFamily === 'poisson' ||
-                nextFamily === 'geometric' ||
-                nextFamily === 'normal' ||
-                nextFamily === 'clt'
-              ) {
-                setFamily(nextFamily);
-              }
-            }}
-            className="w-full sm:w-auto max-w-full min-w-0 overflow-x-auto"
-          >
-            <TabsList className="w-max">
-              {(
-                [
-                  { id: 'binomial', label: 'Nhị thức' },
-                  { id: 'poisson', label: 'Poisson' },
-                  { id: 'geometric', label: 'Hình học' },
-                  { id: 'normal', label: 'Chuẩn N(μ,σ²)' },
-                  { id: 'clt', label: 'Lab CLT' },
-                ] as const
-              ).map((tab) => (
-                <TabsTab key={tab.id} value={tab.id} className="text-xs px-2.5 py-1 cursor-pointer">
-                  {tab.label}
-                </TabsTab>
-              ))}
-              <TabsIndicator />
-            </TabsList>
-          </Tabs>
-        </div>
 
-        {(family === 'binomial' || family === 'poisson' || family === 'geometric') && (
+          {(['binomial', 'poisson', 'geometric'] as const).map((discreteTab) => (
+            <TabsPanel key={discreteTab} keepMounted value={discreteTab} className="pt-0">
+              {family === discreteTab && (
           <div className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
               {family === 'binomial' && (
@@ -278,48 +284,51 @@ export const DistributionSimulatorWorkbench: React.FC<DistributionSimulatorWorkb
               <span>E(X) = {discreteData.mean.toFixed(2)} · SD(X) = {discreteData.sd.toFixed(2)}</span>
             </div>
           </div>
-        )}
+              )}
+            </TabsPanel>
+          ))}
 
-        {family === 'normal' && (
+          <TabsPanel keepMounted value="normal" className="pt-0">
+            {family === 'normal' && (
           <div className="space-y-3">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-              <div className="p-2 rounded-lg border space-y-1" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2 text-xs">
+              <div className="p-2 rounded-lg border space-y-1 min-w-0" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
                 <span className="font-semibold block">μ (Trung bình)</span>
                 <NumberField value={mu} step={1} onValueChange={(v) => { if (typeof v === 'number' && Number.isFinite(v)) setMu(v); }}>
                   <NumberFieldGroup className="w-full">
-                    <NumberFieldDecrement aria-label="Giảm μ" />
-                    <NumberFieldInput aria-label="μ (Trung bình)" />
-                    <NumberFieldIncrement aria-label="Tăng μ" />
+                    <NumberFieldDecrement aria-label="Giảm μ" className="w-8 sm:w-9" />
+                    <NumberFieldInput aria-label="μ (Trung bình)" className="px-2 sm:px-2.5" />
+                    <NumberFieldIncrement aria-label="Tăng μ" className="w-8 sm:w-9" />
                   </NumberFieldGroup>
                 </NumberField>
               </div>
-              <div className="p-2 rounded-lg border space-y-1" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
+              <div className="p-2 rounded-lg border space-y-1 min-w-0" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
                 <span className="font-semibold block">σ (Độ lệch chuẩn)</span>
                 <NumberField value={sigma} min={0.1} step={0.5} onValueChange={(v) => { if (typeof v === 'number' && Number.isFinite(v)) setSigma(Math.max(0.1, v)); }}>
                   <NumberFieldGroup className="w-full">
-                    <NumberFieldDecrement aria-label="Giảm σ" />
-                    <NumberFieldInput aria-label="σ (Độ lệch chuẩn)" />
-                    <NumberFieldIncrement aria-label="Tăng σ" />
+                    <NumberFieldDecrement aria-label="Giảm σ" className="w-8 sm:w-9" />
+                    <NumberFieldInput aria-label="σ (Độ lệch chuẩn)" className="px-2 sm:px-2.5" />
+                    <NumberFieldIncrement aria-label="Tăng σ" className="w-8 sm:w-9" />
                   </NumberFieldGroup>
                 </NumberField>
               </div>
-              <div className="p-2 rounded-lg border space-y-1" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
+              <div className="p-2 rounded-lg border space-y-1 min-w-0" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
                 <span className="font-semibold block">Cận dưới a</span>
                 <NumberField value={boundA} step={0.1} onValueChange={(v) => { if (typeof v === 'number' && Number.isFinite(v)) setBoundA(v); }}>
                   <NumberFieldGroup className="w-full">
-                    <NumberFieldDecrement aria-label="Giảm cận dưới a" />
-                    <NumberFieldInput aria-label="Cận dưới a" />
-                    <NumberFieldIncrement aria-label="Tăng cận dưới a" />
+                    <NumberFieldDecrement aria-label="Giảm cận dưới a" className="w-8 sm:w-9" />
+                    <NumberFieldInput aria-label="Cận dưới a" className="px-2 sm:px-2.5" />
+                    <NumberFieldIncrement aria-label="Tăng cận dưới a" className="w-8 sm:w-9" />
                   </NumberFieldGroup>
                 </NumberField>
               </div>
-              <div className="p-2 rounded-lg border space-y-1" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
+              <div className="p-2 rounded-lg border space-y-1 min-w-0" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
                 <span className="font-semibold block">Cận trên b</span>
                 <NumberField value={boundB} step={0.1} onValueChange={(v) => { if (typeof v === 'number' && Number.isFinite(v)) setBoundB(v); }}>
                   <NumberFieldGroup className="w-full">
-                    <NumberFieldDecrement aria-label="Giảm cận trên b" />
-                    <NumberFieldInput aria-label="Cận trên b" />
-                    <NumberFieldIncrement aria-label="Tăng cận trên b" />
+                    <NumberFieldDecrement aria-label="Giảm cận trên b" className="w-8 sm:w-9" />
+                    <NumberFieldInput aria-label="Cận trên b" className="px-2 sm:px-2.5" />
+                    <NumberFieldIncrement aria-label="Tăng cận trên b" className="w-8 sm:w-9" />
                   </NumberFieldGroup>
                 </NumberField>
               </div>
@@ -343,9 +352,11 @@ export const DistributionSimulatorWorkbench: React.FC<DistributionSimulatorWorkb
               </span>
             </div>
           </div>
-        )}
+            )}
+          </TabsPanel>
 
-        {family === 'clt' && (
+          <TabsPanel keepMounted value="clt" className="pt-0">
+            {family === 'clt' && (
           <div className="space-y-3 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -427,7 +438,9 @@ export const DistributionSimulatorWorkbench: React.FC<DistributionSimulatorWorkb
               <span>SE thực nghiệm = {cltResult.empiricalSe.toFixed(3)}</span>
             </div>
           </div>
-        )}
+            )}
+          </TabsPanel>
+        </Tabs>
       </Surface>
 
       {challenge && onSaveAnswer && onSolved && (

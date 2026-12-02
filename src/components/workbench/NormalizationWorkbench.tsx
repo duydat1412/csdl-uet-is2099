@@ -11,7 +11,7 @@ import {
 } from '@radix-ui/react-icons';
 import { Surface } from '@/components/common/Surface';
 import { Button } from '@/components/ui/liqui/button';
-import { Tabs, TabsIndicator, TabsList, TabsTab } from '@/components/ui/liqui/tabs';
+import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@/components/ui/liqui/tabs';
 import {
   analyzeNormalForms,
   computeAttributeClosure,
@@ -462,24 +462,25 @@ export const NormalizationWorkbench: React.FC<NormalizationWorkbenchProps> = ({
 
       {/* Analysis Engine Tabs (Hide full spoilers when grading that exact mode unless solved!) */}
       <Surface className="overflow-hidden">
-        <div
-          className="px-3 py-2 border-b overflow-x-auto"
-          style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-subtle)' }}
+        <Tabs
+          value={activeTab}
+          onValueChange={(nextTab) => {
+            if (
+              nextTab === 'closure' ||
+              nextTab === 'keys' ||
+              nextTab === 'norm' ||
+              nextTab === 'bcnf'
+            ) {
+              setActiveTab(nextTab);
+            }
+          }}
         >
-          <Tabs
-            value={activeTab}
-            onValueChange={(nextTab) => {
-              if (
-                nextTab === 'closure' ||
-                nextTab === 'keys' ||
-                nextTab === 'norm' ||
-                nextTab === 'bcnf'
-              ) {
-                setActiveTab(nextTab);
-              }
-            }}
+          <div
+            data-testid="norm-tabs-scroll"
+            className="px-3 py-2 border-b overflow-x-auto"
+            style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-subtle)' }}
           >
-            <TabsList className="w-max min-w-full">
+            <TabsList aria-label="Công cụ phân tích chuẩn hóa" className="w-max min-w-full">
               {[
                 { id: 'closure' as const, label: '1. Máy tính Bao đóng X+', Icon: MagicWandIcon },
                 { id: 'keys' as const, label: '2. Phân hoạch L/M/R & Tìm Khóa', Icon: CheckCircledIcon },
@@ -493,11 +494,11 @@ export const NormalizationWorkbench: React.FC<NormalizationWorkbenchProps> = ({
               ))}
               <TabsIndicator />
             </TabsList>
-          </Tabs>
-        </div>
+          </div>
 
-        <div className="p-4 space-y-3 text-xs sm:text-sm">
-          {activeTab === 'closure' && (
+          <div className="p-4 space-y-3 text-xs sm:text-sm">
+            <TabsPanel keepMounted value="closure" className="pt-0">
+              {activeTab === 'closure' && (
             <div className="space-y-3">
               <div>
                 <div className="text-xs font-semibold mb-1.5" style={{ color: 'var(--text-secondary)' }}>
@@ -556,9 +557,11 @@ export const NormalizationWorkbench: React.FC<NormalizationWorkbenchProps> = ({
                 )}
               </div>
             </div>
-          )}
+              )}
+            </TabsPanel>
 
-          {activeTab === 'keys' && (
+            <TabsPanel keepMounted value="keys" className="pt-0">
+              {activeTab === 'keys' && (
             <div className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div className="p-3 rounded-xl border" style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
@@ -602,9 +605,11 @@ export const NormalizationWorkbench: React.FC<NormalizationWorkbenchProps> = ({
                 </div>
               )}
             </div>
-          )}
+              )}
+            </TabsPanel>
 
-          {activeTab === 'norm' && (
+            <TabsPanel keepMounted value="norm" className="pt-0">
+              {activeTab === 'norm' && (
             <div className="space-y-3">
               {challenge?.mode === 'normal-form' && !gradeFeedback?.ok ? (
                 <div className="p-3 rounded-xl border text-xs italic" style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}>
@@ -657,9 +662,11 @@ export const NormalizationWorkbench: React.FC<NormalizationWorkbenchProps> = ({
                 </>
               )}
             </div>
-          )}
+              )}
+            </TabsPanel>
 
-          {activeTab === 'bcnf' && (
+            <TabsPanel keepMounted value="bcnf" className="pt-0">
+              {activeTab === 'bcnf' && (
             <div className="space-y-3">
               <div className="p-3 rounded-xl border space-y-1" style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
                 <div className="text-xs font-bold">Phủ tối tiểu (Minimal Cover) của F:</div>
@@ -702,8 +709,10 @@ export const NormalizationWorkbench: React.FC<NormalizationWorkbenchProps> = ({
                 </div>
               )}
             </div>
-          )}
-        </div>
+              )}
+            </TabsPanel>
+          </div>
+        </Tabs>
       </Surface>
     </div>
   );
