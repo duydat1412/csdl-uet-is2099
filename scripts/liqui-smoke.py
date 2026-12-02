@@ -753,6 +753,7 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         screenshot_dir.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p:
         browser = launch_chromium(p)
+        browser_version = browser.version
         context = browser.new_context(viewport={"width": 1440, "height": 900})
         page = context.new_page()
         console_errors: list[str] = []
@@ -906,30 +907,113 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
             "Course Select did not restore focus after Escape"
         )
 
-        # 5. Command Palette scroll sync, aria-activedescendant, Footer/Focus-Tunnel focus recovery & Escape
+        # 5. Command Palette Tab/Shift+Tab isolation, empty ARIA sync, scroll sync, Footer/Focus-Tunnel focus recovery & Escape (1440px + 320px)
         search_btn = page.get_by_test_id("shell-search-trigger")
+        search_btn.focus()
         search_btn.click()
         dlg = page.get_by_role("dialog", name=re.compile("Tìm kiếm nhanh STUDYHUB", re.I))
         dlg.wait_for(state="visible", timeout=3000)
         inp = dlg.get_by_role("combobox")
+        inp.wait_for(state="visible", timeout=3000)
+
+        # Options must remain out of sequential Tab/Shift+Tab order
+        page.keyboard.press("Tab")
+        page.wait_for_timeout(60)
+        assert page.evaluate("() => document.activeElement?.getAttribute('role')") == "combobox", (
+            f"Tab moved focus into CommandPalette option: {page.evaluate('() => document.activeElement?.outerHTML')}"
+        )
+        page.keyboard.press("Shift+Tab")
+        page.wait_for_timeout(60)
+        assert page.evaluate("() => document.activeElement?.getAttribute('role')") == "combobox", (
+            "Shift+Tab moved focus out of CommandPalette combobox"
+        )
+
+        # Empty query removes dangling aria-controls / aria-activedescendant; Enter does not navigate
+        route_before_empty = page.evaluate("() => document.querySelector('.lq-shell__nav [role=\"tab\"][aria-selected=\"true\"]')?.textContent?.trim()")
+        inp.fill("xyzzy-absent-studyhub")
+        page.wait_for_timeout(80)
+        empty_aria = page.evaluate(
+            """() => {
+                const el = document.querySelector('[role="combobox"][aria-label*="Tìm nhanh"]');
+                return {
+                    expanded: el?.getAttribute('aria-expanded'),
+                    controls: el?.getAttribute('aria-controls'),
+                    activedescendant: el?.getAttribute('aria-activedescendant'),
+                };
+            }"""
+        )
+        assert empty_aria["expanded"] == "false" and empty_aria["controls"] is None and empty_aria["activedescendant"] is None, (
+            f"CommandPalette empty query left dangling ARIA attributes: {empty_aria}"
+        )
+        inp.press("Enter")
+        page.wait_for_timeout(80)
+        assert dlg.is_visible(), "Enter on empty CommandPalette unexpectedly closed dialog"
+        assert page.evaluate("() => document.querySelector('.lq-shell__nav [role=\"tab\"][aria-selected=\"true\"]')?.textContent?.trim()") == route_before_empty
+
+        # Clearing query restores listbox, aria-controls, and arrow navigation
+        inp.fill("")
+        page.wait_for_timeout(80)
+        restored_aria = page.evaluate(
+            """() => {
+                const el = document.querySelector('[role="combobox"][aria-label*="Tìm nhanh"]');
+                const cid = el?.getAttribute('aria-controls');
+                return {
+                    expanded: el?.getAttribute('aria-expanded'),
+                    controls: cid,
+                    targetCount: cid ? document.querySelectorAll('#' + CSS.escape(cid)).length : 0,
+                    activedescendant: el?.getAttribute('aria-activedescendant'),
+                };
+            }"""
+        )
+        assert restored_aria["expanded"] == "true" and restored_aria["targetCount"] == 1 and restored_aria["activedescendant"], (
+            f"CommandPalette did not restore ARIA after clearing query: {restored_aria}"
+        )
+
         inp.press("ArrowUp")
         page.wait_for_timeout(80)
         cp_up = page.evaluate(
             """() => {
                 const inp = document.activeElement;
                 const ad = inp?.getAttribute('aria-activedescendant');
-                const opt = ad ? document.getElementById(ad) : null;
+                const matches = ad ? document.querySelectorAll('#' + CSS.escape(ad)) : [];
+                const opt = matches.length === 1 ? matches[0] : null;
                 const sc = document.querySelector('[data-testid="command-palette-scroll"]');
                 if (!opt || !sc) return null;
                 const sr = sc.getBoundingClientRect();
                 const or = opt.getBoundingClientRect();
-                return { ad, scrollTop: sc.scrollTop, optTop: or.top, optBot: or.bottom, scTop: sr.top, scBot: sr.bottom };
+                return { ad, count: matches.length, scrollTop: sc.scrollTop, optTop: or.top, optBot: or.bottom, scTop: sr.top, scBot: sr.bottom };
             }"""
         )
-        assert cp_up and cp_up["ad"] and cp_up["scrollTop"] > 0 and cp_up["optBot"] <= cp_up["scBot"] + 2 and cp_up["optTop"] >= cp_up["scTop"] - 2, (
+        assert cp_up and cp_up["count"] == 1 and cp_up["scrollTop"] > 0 and cp_up["optBot"] <= cp_up["scBot"] + 2 and cp_up["optTop"] >= cp_up["scTop"] - 2, (
             f"CommandPalette ArrowUp failed ARIA/scroll sync: {cp_up}"
         )
 
+        # Escape restores focus to opener search_btn
+        page.keyboard.press("Escape")
+        dlg.wait_for(state="detached", timeout=3000)
+        page.wait_for_timeout(80)
+        assert page.evaluate("() => document.activeElement?.getAttribute('data-testid')") == "shell-search-trigger", (
+            "CommandPalette Escape did not restore focus to shell-search-trigger"
+        )
+
+        # 320px CommandPalette check via Ctrl+K -> Tab -> Escape
+        page.set_viewport_size({"width": 320, "height": 568})
+        page.wait_for_timeout(120)
+        page.keyboard.press("Control+k")
+        dlg_320 = page.get_by_role("dialog", name=re.compile("Tìm kiếm nhanh STUDYHUB", re.I))
+        dlg_320.wait_for(state="visible", timeout=3000)
+        page.keyboard.press("Tab")
+        page.wait_for_timeout(60)
+        assert page.evaluate("() => document.activeElement?.getAttribute('role')") == "combobox"
+        page.keyboard.press("Escape")
+        dlg_320.wait_for(state="detached", timeout=3000)
+        page.set_viewport_size({"width": 1440, "height": 900})
+        page.wait_for_timeout(120)
+
+        page.keyboard.press("Control+k")
+        dlg = page.get_by_role("dialog", name=re.compile("Tìm kiếm nhanh STUDYHUB", re.I))
+        dlg.wait_for(state="visible", timeout=3000)
+        inp = dlg.get_by_role("combobox")
         inp.fill("Study Streak")
         inp.press("Enter")
         dlg.wait_for(state="detached", timeout=3000)
@@ -1091,7 +1175,7 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
 
         assert not console_errors, f"Console errors during shell smoke: {console_errors}"
         browser.close()
-    print(json.dumps({"overflowPx": overflow_report}, indent=2))
+    print(json.dumps({"browserVersion": browser_version, "overflowPx": overflow_report}, indent=2))
     print("SHELL_SMOKE_PASS")
 
 

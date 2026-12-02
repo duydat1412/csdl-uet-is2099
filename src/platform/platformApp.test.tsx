@@ -1028,14 +1028,38 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     const searchInput = within(dialog).getByRole('combobox');
     expect(searchInput).toBeInTheDocument();
     expect(searchInput).toHaveAttribute('aria-controls');
+    expect(searchInput).toHaveAttribute('aria-expanded', 'true');
     const firstActiveId = searchInput.getAttribute('aria-activedescendant');
     expect(firstActiveId).toBeTruthy();
+
+    // All command options stay out of sequential Tab order (tabIndex=-1)
+    const initialOptions = within(dialog).getAllByRole('option');
+    expect(initialOptions.length).toBeGreaterThan(0);
+    expect(initialOptions.every((opt) => opt.getAttribute('tabindex') === '-1')).toBe(true);
 
     // ArrowUp wraps to last option and updates aria-activedescendant
     fireEvent.keyDown(searchInput, { key: 'ArrowUp' });
     const wrappedActiveId = searchInput.getAttribute('aria-activedescendant');
     expect(wrappedActiveId).toBeTruthy();
     expect(wrappedActiveId).not.toBe(firstActiveId);
+
+    // Empty search query removes dangling aria-controls / aria-activedescendant and ignores Enter
+    fireEvent.change(searchInput, { target: { value: 'xyzzy-absent-studyhub' } });
+    expect(within(dialog).getByRole('status')).toHaveTextContent(/Không tìm thấy mục phù hợp/i);
+    expect(searchInput).toHaveAttribute('aria-expanded', 'false');
+    expect(searchInput).not.toHaveAttribute('aria-controls');
+    expect(searchInput).not.toHaveAttribute('aria-activedescendant');
+    fireEvent.keyDown(searchInput, { key: 'Enter' });
+    expect(screen.getByRole('dialog', { name: /Tìm kiếm nhanh STUDYHUB/i })).toBeInTheDocument();
+
+    // Clearing query restores listbox, aria-controls, aria-activedescendant, and arrow navigation
+    fireEvent.change(searchInput, { target: { value: '' } });
+    expect(searchInput).toHaveAttribute('aria-expanded', 'true');
+    const restoredControls = searchInput.getAttribute('aria-controls');
+    expect(restoredControls).toBeTruthy();
+    expect(document.querySelectorAll(`#${CSS.escape(restoredControls!)}`)).toHaveLength(1);
+    fireEvent.keyDown(searchInput, { key: 'ArrowDown' });
+    expect(searchInput.getAttribute('aria-activedescendant')).toContain('-opt-1');
 
     // Filter to Dashboard item, use ArrowDown + Enter -> executes once & closes
     fireEvent.change(searchInput, { target: { value: 'Study Streak' } });

@@ -86,7 +86,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, a
 
   const resolveFinalFocus = (): boolean | HTMLElement | null => {
     const trigger = triggerRef.current;
-    if (!executedRef.current && trigger && trigger.isConnected) {
+    if (!executedRef.current && trigger && trigger.isConnected && trigger !== document.body) {
       return trigger;
     }
     return pickSceneFocusTarget() ?? true;
@@ -105,8 +105,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, a
     }, 260);
   };
 
+  const hasResults = open && filtered.length > 0;
   const activeOptionId =
-    filtered.length > 0 && filtered[activeIndex] ? `${listId}-opt-${activeIndex}` : undefined;
+    hasResults && filtered[activeIndex] ? `${listId}-opt-${activeIndex}` : undefined;
 
   return (
     <Dialog
@@ -129,8 +130,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, a
           <Input
             ref={inputRef}
             role="combobox"
-            aria-expanded={open && filtered.length > 0}
-            aria-controls={listId}
+            aria-expanded={hasResults}
+            aria-controls={hasResults ? listId : undefined}
             aria-activedescendant={activeOptionId}
             aria-label="Tìm nhanh bài học, công thức, phòng Lab, đề thi"
             placeholder="Tìm nhanh bài học, công thức, phòng Lab, đề thi cuối kỳ, Change Logs..."
@@ -168,11 +169,16 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, a
 
           <Surface
             ref={scrollRef}
+            tabIndex={-1}
             data-testid="command-palette-scroll"
             className="max-h-[54vh] overflow-y-auto p-1.5 space-y-1"
           >
             {filtered.length === 0 ? (
-              <div className="px-4 py-8 text-center text-xs sm:text-sm" style={{ color: 'var(--text-muted)' }}>
+              <div
+                role="status"
+                className="px-4 py-8 text-center text-xs sm:text-sm"
+                style={{ color: 'var(--text-muted)' }}
+              >
                 Không tìm thấy mục phù hợp với &ldquo;{query}&rdquo;.
               </div>
             ) : (
@@ -190,6 +196,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, a
                       id={`${listId}-opt-${idx}`}
                       data-option-index={idx}
                       type="button"
+                      tabIndex={-1}
                       role="option"
                       aria-selected={isActive}
                       onMouseEnter={() => setActiveIndex(idx)}
