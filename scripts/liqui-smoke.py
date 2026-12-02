@@ -789,28 +789,31 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
 
         # 2. Landing ambient motion and the multi-course overview
         ambient = page.get_by_test_id("home-hero-ambient")
-        ambient_selector = '[data-testid="home-hero-ambient"]'
+        glows = ambient.locator(".home-landing__glow")
+        violet = glows.nth(0)
+        assert glows.count() == 2
         page.wait_for_function(
-            """selector => {
-                const el = document.querySelector(selector);
-                return el?.getAnimations().some(animation => animation.playState === 'running');
-            }""",
-            arg=ambient_selector,
+            "el => el.getAnimations({subtree: true}).filter(a => a.playState === 'running').length === 2",
+            arg=ambient.element_handle(),
             timeout=4000,
         )
-        before = ambient.evaluate("el => getComputedStyle(el).transform")
+        before = violet.evaluate("el => new DOMMatrix(getComputedStyle(el).transform).m41")
         page.wait_for_function(
-            """({selector, before}) => getComputedStyle(document.querySelector(selector)).transform !== before""",
-            arg={"selector": ambient_selector, "before": before},
-            timeout=1800,
+            "({el, before}) => Math.abs(new DOMMatrix(getComputedStyle(el).transform).m41 - before) > 20",
+            arg={"el": violet.element_handle(), "before": before},
+            timeout=2000,
         )
-        paint = ambient.evaluate(
-            "el => { const css = getComputedStyle(el); return [css.backgroundImage, css.filter, css.pointerEvents]; }"
+        paint = glows.evaluate_all(
+            "els => els.map(el => { const css = getComputedStyle(el); return [css.backgroundImage, css.filter, css.pointerEvents, css.animationIterationCount]; })"
         )
-        assert "radial-gradient" in paint[0] and paint[1:] == ["none", "none"], paint
-        page.emulate_media(reduced_motion="reduce")
-        assert ambient.evaluate("el => getComputedStyle(el).animationName") == "none"
-        page.emulate_media(reduced_motion="no-preference")
+        assert all("radial-gradient" in glow[0] and glow[1:] == ["none", "none", "infinite"] for glow in paint), paint
+        page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+        page.wait_for_function(
+            "el => el.getAnimations({subtree: true}).filter(a => a.playState === 'paused').length === 2",
+            arg=ambient.element_handle(),
+            timeout=4000,
+        )
+        page.evaluate("window.scrollTo(0, 0)")
         page.evaluate("document.documentElement.classList.add('reduce-transparency')")
         assert ambient.evaluate("el => getComputedStyle(el).display") == "none"
         page.evaluate("document.documentElement.classList.remove('reduce-transparency')")
@@ -825,11 +828,15 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
 
         showcase = overview.get_by_role("tablist", name="Cách học trên STUDYHUB")
         showcase.scroll_into_view_if_needed()
+        cards = overview.locator(".home-workspace__cards")
+        cards.scroll_into_view_if_needed()
         page.wait_for_function(
-            """() => parseFloat(getComputedStyle(document.querySelector('[data-testid="home-showcase-blurfade"]')).opacity) >= 0.999""",
+            "el => el.hasAttribute('data-in-view') && getComputedStyle(el.lastElementChild).opacity === '1'",
+            arg=cards.element_handle(),
             timeout=4000,
         )
-        page.evaluate("() => { window.__bfNode = document.querySelector('[data-testid=\"home-showcase-blurfade\"]'); }")
+        indicator = showcase.locator(".home-showcase__indicator")
+        first_indicator = indicator.evaluate("el => new DOMMatrix(getComputedStyle(el).transform).m41")
         showcase.get_by_role("tab", name="Học bài").focus()
         page.keyboard.press("ArrowRight")
         selected = showcase.get_by_role("tab", name="Thực hành")
@@ -837,16 +844,14 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         panel = overview.get_by_role("tabpanel", name="Thực hành")
         assert selected.get_attribute("aria-controls") == panel.get_attribute("id")
         assert panel.get_by_role("heading", name="Thử nghiệm ngay trên trình duyệt").is_visible()
+        assert panel.evaluate("el => getComputedStyle(el).animationName") == "home-panel-enter"
+        page.wait_for_function(
+            "({el, first}) => new DOMMatrix(getComputedStyle(el).transform).m41 > first + 10",
+            arg={"el": indicator.element_handle(), "first": first_indicator},
+            timeout=1500,
+        )
         showcase.get_by_role("tab", name="Ôn thi").click()
         assert overview.get_by_role("tabpanel", name="Ôn thi").is_visible()
-
-        bf_traj = sample_style_trajectory(page, '[data-testid="home-showcase-blurfade"]', duration_ms=260, interval_ms=16)
-        assert all(s.get("present") and s.get("opacity", 0) >= 0.999 for s in bf_traj), (
-            f"BlurFade re-triggered animation on showcase switch: {bf_traj}"
-        )
-        assert page.evaluate("() => window.__bfNode === document.querySelector('[data-testid=\"home-showcase-blurfade\"]')"), (
-            "BlurFade replaced its wrapper node on showcase switch"
-        )
         page.evaluate("window.scrollTo(0, 0)")
 
         # Home catalog course code must use Be Vietnam Pro (not JetBrains Mono)
@@ -916,6 +921,12 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         rm_page.on("pageerror", lambda err: rm_errors.append(str(err)))
         rm_page.goto(url, wait_until="networkidle")
         assert_tab_panel_integrity(rm_page, "reduced-motion-initial-home")
+        rm_hero = rm_page.get_by_test_id("home-workspace-preview")
+        assert rm_page.get_by_test_id("home-hero-ambient").evaluate("el => el.getAnimations({subtree: true}).length") == 0
+        assert rm_page.locator("#home-landing-title").evaluate("el => getComputedStyle(el).animationName") == "none"
+        rm_hero.get_by_role("tab", name="Ôn thi").click()
+        assert rm_hero.get_by_role("tabpanel", name="Ôn thi").evaluate("el => getComputedStyle(el).animationName") == "none"
+        assert rm_hero.locator(".home-showcase__indicator").evaluate("el => getComputedStyle(el).transitionDuration") == "0s"
         rm_page.get_by_role("tab", name="Tiến độ").click()
         rm_page.wait_for_timeout(850)
         assert_tab_panel_integrity(rm_page, "reduced-motion-dashboard-850ms")
@@ -1167,7 +1178,7 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
             if vw in (768, 390, 320):
                 wait_for_brand_image(page, "studyhub-favicon.png", timeout_ms=5000)
             if vw == 320:
-                assert ambient.evaluate("el => getComputedStyle(el).animationName") == "none"
+                assert glows.evaluate_all("els => els.map(el => getComputedStyle(el).animationName)") == ["home-violet-drift", "none"]
                 assert showcase.evaluate("el => el.scrollWidth === el.clientWidth"), "Home study tab labels overflow at 320px"
                 course_targets = overview_courses.get_by_role("button").evaluate_all(
                     "buttons => buttons.map(btn => ({height: btn.getBoundingClientRect().height, overflows: btn.scrollWidth > btn.clientWidth}))"

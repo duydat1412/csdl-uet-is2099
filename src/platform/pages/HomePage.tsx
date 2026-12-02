@@ -11,7 +11,6 @@ import {
   MagnifyingGlassIcon,
   ReaderIcon,
 } from '@radix-ui/react-icons';
-import { BlurFade } from '@/components/ui/glin/blur-fade';
 import { Button } from '@/components/ui/liqui/button';
 import { useHub } from '../store/hubStore';
 import { CourseManifest, hasEssayExam } from '../types';
@@ -57,7 +56,10 @@ export const HomePage: React.FC<HomePageProps> = ({
 }) => {
   const { navigate, selectCourse } = useHub();
   const ambientRef = useRef<HTMLDivElement>(null);
+  const workspaceCardsRef = useRef<HTMLDivElement>(null);
   const ambientInView = useInView(ambientRef);
+  const workspaceCardsInView = useInView(workspaceCardsRef, { once: true, amount: 0.22 });
+  const canObserveVisibility = typeof IntersectionObserver === 'function';
   const openCourses = courses.filter((course) => course.status === 'active');
 
   const openCourse = (courseId: string) => {
@@ -84,12 +86,15 @@ export const HomePage: React.FC<HomePageProps> = ({
     <div className="w-full min-w-0 min-h-screen flex flex-col justify-between" style={{ fontVariantNumeric: 'tabular-nums' }}>
       <section className="home-landing" aria-labelledby="home-landing-title">
         <div
-          ref={typeof IntersectionObserver === 'function' ? ambientRef : undefined}
+          ref={canObserveVisibility ? ambientRef : undefined}
           className="home-landing__ambient"
           data-testid="home-hero-ambient"
           data-in-view={ambientInView ? '' : undefined}
           aria-hidden="true"
-        />
+        >
+          <span className="home-landing__glow home-landing__glow--violet" />
+          <span className="home-landing__glow home-landing__glow--blue" />
+        </div>
         <div className="home-landing__hero">
           <button
             type="button"
@@ -166,7 +171,11 @@ export const HomePage: React.FC<HomePageProps> = ({
                 </button>
               </div>
 
-              <div className="home-workspace__cards">
+              <div
+                ref={canObserveVisibility ? workspaceCardsRef : undefined}
+                className="home-workspace__cards"
+                data-in-view={workspaceCardsInView ? '' : undefined}
+              >
                 <article className="home-workspace__card">
                   <h3 id="home-workspace-courses">Học phần đang mở</h3>
                   <ul className="home-workspace__courses" aria-labelledby="home-workspace-courses">
@@ -189,16 +198,15 @@ export const HomePage: React.FC<HomePageProps> = ({
                       {STUDY_MODES.map(({ id, label }) => (
                         <Tabs.Tab key={id} value={id} className="home-showcase__tab">{label}</Tabs.Tab>
                       ))}
+                      <Tabs.Indicator className="home-showcase__indicator" />
                     </Tabs.List>
-                    <BlurFade data-testid="home-showcase-blurfade" once duration={240} blur={2} yOffset={6}>
-                      {STUDY_MODES.map(({ id, icon: Icon, title, description }) => (
-                        <Tabs.Panel key={id} value={id} keepMounted className="home-showcase__panel">
-                          <Icon aria-hidden="true" />
-                          <h4>{title}</h4>
-                          <p>{description}</p>
-                        </Tabs.Panel>
-                      ))}
-                    </BlurFade>
+                    {STUDY_MODES.map(({ id, icon: Icon, title, description }) => (
+                      <Tabs.Panel key={id} value={id} keepMounted className="home-showcase__panel">
+                        <Icon aria-hidden="true" />
+                        <h4>{title}</h4>
+                        <p>{description}</p>
+                      </Tabs.Panel>
+                    ))}
                   </Tabs.Root>
                 </article>
               </div>
