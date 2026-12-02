@@ -879,7 +879,7 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         if screenshot_dir:
             page.screenshot(path=str(screenshot_dir / "task2-home-desktop-light.png"))
 
-        # 3. TabBar aria-controls + full unclipped tabs + spring lens movement + Route SceneTransition enter/exit
+        # 3. Flat Home navigation, shared ARIA, and the animated workspace TabBar.
         tab_controls_ok = page.evaluate(
             """() => {
                 const bar = document.querySelector('.lq-shell__nav .liqui-glass');
@@ -898,8 +898,7 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         assert tab_controls_ok.get("ok"), f"Shell TabBar aria-controls or tab bounds invalid: {tab_controls_ok}"
 
         pill_sel = '.lq-shell__nav [data-liqui-lens="pill"]'
-        before_pill = snapshot_element(page, pill_sel)
-        assert before_pill.get("present"), f"Shell TabBar pill hidden on desktop: {before_pill}"
+        assert page.locator(pill_sel).count() == 0, "Home mounted the workspace selection pill"
         page.get_by_role("tab", name="Phòng Lab").click()
         scene_traj = sample_style_trajectory(page, '[data-testid="scene-transition-frame"]', duration_ms=420, interval_ms=14)
         pill_xs_or_scene = [
@@ -911,9 +910,8 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
             f"Route switch lacked Motion enter/exit interpolation frames: {pill_xs_or_scene[:15]}"
         )
 
-        page.keyboard.press("Alt+1")
-        page.wait_for_timeout(420)
-        page.get_by_role("tab", name="Phòng Lab").click()
+        page.locator(pill_sel).wait_for(state="visible", timeout=3000)
+        page.get_by_role("tab", name="Tiến độ").click()
         pill_samples = sample_style_trajectory(page, pill_sel, duration_ms=360, interval_ms=12)
         distinct_xs = sorted({round(s["x"], 1) for s in pill_samples if s.get("present") and s.get("x") is not None})
         assert len(distinct_xs) >= 3, f"Shell TabBar pill did not slide through intermediate positions: xs={distinct_xs}"
@@ -951,8 +949,11 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         assert not rm_errors, f"Console/page errors in reduced-motion check: {rm_errors}"
         rm_ctx.close()
 
-        # 4. Global Course Select open -> select MAT1052 -> Escape focus return check
+        # 4. The Learn-only course picker changes the course and returns focus after Escape.
         course_trigger = page.get_by_test_id("global-course-select")
+        assert course_trigger.count() == 0, "Home rendered the course picker"
+        page.get_by_role("tab", name="Học tập").click()
+        course_trigger.wait_for(state="visible", timeout=3000)
         course_trigger.focus()
         course_trigger.click()
         page.wait_for_timeout(180)
@@ -960,17 +961,22 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         page.get_by_role("option", name=re.compile("Xác suất Thống kê", re.I)).click()
         page.wait_for_timeout(180)
         assert "MAT1052" in (course_trigger.text_content() or ""), "Global course select did not update trigger label"
-        assert overview_courses.get_by_role("button").all_text_contents() == overview_course_names, (
-            "The Home overview changed after switching the global course"
-        )
-
+        page.get_by_role("option", name=re.compile("Xác suất Thống kê", re.I)).wait_for(state="hidden", timeout=3000)
         course_trigger.focus()
         course_trigger.click()
-        page.wait_for_timeout(150)
+        page.get_by_role("option", name=re.compile("Xác suất Thống kê", re.I)).wait_for(state="visible", timeout=3000)
         page.keyboard.press("Escape")
-        page.wait_for_timeout(180)
-        assert page.evaluate("() => document.activeElement?.getAttribute('data-testid')") == "global-course-select", (
-            "Course Select did not restore focus after Escape"
+        page.wait_for_function(
+            "el => document.activeElement === el && el.getAttribute('aria-expanded') === 'false'",
+            arg=course_trigger.element_handle(),
+            timeout=3000,
+        )
+        for name in ("Tiến độ", "Phòng Lab", "Luyện đề", "Trang chủ"):
+            page.get_by_role("tab", name=name).click()
+            assert course_trigger.count() == 0, f"The course picker appeared in {name}"
+        overview_courses.wait_for(state="visible", timeout=3000)
+        assert overview_courses.get_by_role("button").all_text_contents() == overview_course_names, (
+            "The Home overview changed after switching the global course"
         )
 
         # 5. Command Palette Tab/Shift+Tab isolation, empty ARIA sync, scroll sync, Footer/Focus-Tunnel focus recovery & Escape (1440px + 320px)
@@ -1155,8 +1161,11 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         assert page.evaluate("() => document.documentElement.classList.contains('dark')"), "Dark theme did not persist across reload"
 
         # 8. Header clipping + elementFromPoint hit-test across 320..1440 (incl. 820, 821, 900, 980, 1024), mobile 44x44 & Home 320px anchor offset
+        page.evaluate("() => window.scrollTo(0, document.body.scrollHeight)")
+        assert page.evaluate("() => window.scrollY") > 0
         page.keyboard.press("Alt+1")
         page.wait_for_timeout(440)
+        assert page.evaluate("() => window.scrollY") == 0, "Returning Home did not bring back the landing header"
         overflow_report: dict[int, dict[str, Any]] = {}
         for vw, vh in ((1440, 900), (1120, 800), (1024, 768), (980, 800), (900, 800), (821, 800), (820, 800), (768, 1024), (390, 844), (320, 568)):
             page.set_viewport_size({"width": vw, "height": vh})
@@ -1191,7 +1200,7 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
             overflow_report[vw] = {"overflowPx": ov, "headerControlsOk": hdr_audit["count"]}
 
             if vw in (768, 390, 320):
-                wait_for_brand_image(page, "studyhub-favicon.png", timeout_ms=5000)
+                wait_for_brand_image(page, "studyhub-logo.webp", timeout_ms=5000)
             if vw == 320:
                 assert glows.evaluate_all("els => els.map(el => getComputedStyle(el).animationName)") == ["home-violet-drift", "none"]
                 assert showcase.evaluate("el => el.scrollWidth === el.clientWidth"), "Home study tab labels overflow at 320px"
@@ -1202,12 +1211,11 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
                 assert covers.evaluate_all("els => els.every(el => el.scrollWidth <= el.clientWidth)"), "Course cover overflow at 320px"
                 mobile_targets = page.evaluate(
                     """() => {
-                        const ids = ['[data-testid="shell-search-trigger"]', '.lq-shell__brand-btn', '[data-testid="global-course-select"]', '.lq-shell__streak-btn', '[data-testid="home-primary-cta"]'];
+                        const ids = ['[data-testid="shell-search-trigger"]', '.lq-shell__brand-btn', '[data-testid="home-primary-cta"]'];
                         const tabs = [...document.querySelectorAll('.lq-shell__nav [role="tab"]')];
-                        const boxes = ids.map(sel => {
-                            const el = document.querySelector(sel);
+                        const boxes = [...ids.map(sel => document.querySelector(sel)), ...document.querySelectorAll('.lq-shell__theme-toggle')].map(el => {
                             const r = el?.getBoundingClientRect();
-                            return { sel, w: r ? Math.round(r.width) : 0, h: r ? Math.round(r.height) : 0 };
+                            return { target: el?.getAttribute('aria-label') || el?.textContent, w: r ? Math.round(r.width) : 0, h: r ? Math.round(r.height) : 0 };
                         });
                         const tabBoxes = tabs.map(el => {
                             const r = el.getBoundingClientRect();
@@ -1217,7 +1225,7 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
                     }"""
                 )
                 for b in mobile_targets["boxes"]:
-                    assert b["w"] >= 44 and b["h"] >= 44, f"320px primary target {b['sel']} smaller than 44x44: {b}"
+                    assert b["w"] >= 44 and b["h"] >= 44, f"320px primary target {b['target']} smaller than 44x44: {b}"
                 for tb in mobile_targets["tabBoxes"]:
                     assert tb["h"] >= 44, f"320px TabBar tab smaller than 44px height: {tb}"
 
@@ -1397,12 +1405,14 @@ def run_dashboard_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         tab_widths = [t["w"] for t in tab_rail_ok["tabs"]]
         assert max(tab_widths) - min(tab_widths) <= 2, f"Dashboard course tabs unequal widths: {tab_widths}"
 
-        # Also switch global course from header AFTER selecting local tab -> viewed tab resets cleanly
+        # Changing the course in Learn selects its tab when returning to Dashboard.
         page.set_viewport_size({"width": 1440, "height": 900})
         page.wait_for_timeout(120)
+        page.get_by_role("tab", name="Học tập").click()
         page.get_by_test_id("global-course-select").click()
         page.wait_for_timeout(160)
         page.get_by_role("option", name=re.compile("Xác suất Thống kê", re.I)).click()
+        page.get_by_role("tab", name="Tiến độ", exact=True).click()
         page.wait_for_timeout(440)
         assert "Xác suất" in (page.locator("h2", has_text="Tiến độ từng Chặng").text_content() or ""), (
             "Global course switch did not resync local Dashboard progress tab"

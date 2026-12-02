@@ -72,9 +72,10 @@ export const HomePage: React.FC<HomePageProps> = ({
     const target = document.getElementById(sectionId);
     if (!target) return;
     const headerEl = document.querySelector<HTMLElement>('.lq-shell__header');
-    const headerHeight = headerEl ? Math.ceil(headerEl.getBoundingClientRect().height) : 0;
+    const headerHeight = headerEl && getComputedStyle(headerEl).position === 'sticky'
+      ? Math.ceil(headerEl.getBoundingClientRect().height)
+      : 0;
     const offset = headerHeight + 16;
-    target.style.scrollMarginTop = `${offset}px`;
     const reduced =
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;

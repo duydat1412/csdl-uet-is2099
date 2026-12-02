@@ -32,6 +32,14 @@
   inset: 0;
 }
 
+.home-landing__ambient::after {
+  position: absolute;
+  inset: 0 0 auto;
+  height: clamp(3.5rem, 7vw, 7rem);
+  background: linear-gradient(var(--bg-canvas), transparent);
+  content: '';
+}
+
 .home-landing__glow {
   position: absolute;
   inset: -12% -15% 0;

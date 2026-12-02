@@ -18,7 +18,7 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
   it('shares LiquiAppShell across Home, keeps anchor sections reachable, and opens Change Logs from recessed footer', () => {
     render(<App />);
 
-    // Version pill in shell/banner & footer show APP_VERSION cleanly
+    // Home exposes the version in the hero and footer.
     expect(screen.getAllByText(new RegExp(APP_VERSION, 'i')).length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText(/Nhập môn Hệ Cơ sở dữ liệu/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText(/TEMPLATE-101/i)).not.toBeInTheDocument();
@@ -38,7 +38,7 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
 
   it('falls back to a published course when an older session selected the developer template', () => {
     localStorage.setItem(HUB_STORAGE_KEY, JSON.stringify({
-      activeRoute: 'home',
+      activeRoute: 'learn',
       activeCourseId: 'course-template',
       dailyGoalTarget: 8,
     }));
@@ -980,9 +980,11 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     expect(screen.getByRole('button', { name: /Chế độ Tối/i })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('global-course-select-changes-course updates activeCourseId across app scenes', async () => {
+  it('shows the course picker only in Learn and applies the selected course across app scenes', async () => {
     render(<App />);
 
+    expect(screen.queryByTestId('global-course-select')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /^Học tập$/i }));
     const selectTrigger = screen.getByTestId('global-course-select');
     fireEvent.mouseDown(selectTrigger);
     fireEvent.click(selectTrigger);
@@ -993,10 +995,15 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     const storedHub = JSON.parse(window.localStorage.getItem(HUB_STORAGE_KEY) || '{}') as HubState;
     expect(storedHub.activeCourseId).toBe('mat1052');
 
-    fireEvent.click(screen.getByRole('tab', { name: /^Học tập$/i }));
     expect(
       await screen.findByRole('heading', { name: /Câu hỏi Thống kê & Phân loại Dữ liệu/i }),
     ).toBeInTheDocument();
+    for (const label of ['Tiến độ', 'Phòng Lab', 'Luyện đề', 'Trang chủ']) {
+      fireEvent.click(screen.getByRole('tab', { name: label }));
+      expect(screen.queryByTestId('global-course-select')).not.toBeInTheDocument();
+    }
+    fireEvent.click(screen.getByRole('tab', { name: /^Học tập$/i }));
+    expect(screen.getByTestId('global-course-select')).toHaveTextContent('MAT1052');
   });
 
   it('keeps-learn-mounted-when-focus-hides-chrome preserves exact Learn subtree instance across Alt+F', async () => {
@@ -1139,13 +1146,15 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     expect(activePanels).toHaveLength(1);
     expect(inactivePanels.every((p) => p.hasAttribute('inert') && p.getAttribute('aria-hidden') === 'true')).toBe(true);
 
-    // Changing global header course syncs viewedCourseId back to new course
+    // Changing the course in Learn selects it when returning to Dashboard.
+    fireEvent.click(screen.getByRole('tab', { name: /^Học tập$/i }));
     const selectTrigger = screen.getByTestId('global-course-select');
     fireEvent.mouseDown(selectTrigger);
     fireEvent.click(selectTrigger);
     const matOption = await screen.findByRole('option', { name: /Xác suất Thống kê/i });
     fireEvent.pointerDown(matOption);
     fireEvent.click(matOption);
+    fireEvent.click(screen.getByRole('tab', { name: /^Tiến độ$/i }));
     expect(screen.getByText(/Tiến độ từng Chặng — Xác suất Thống kê/i)).toBeVisible();
 
     // Daily goal ToggleGroup changes target and preserves active selection on re-click

@@ -94,24 +94,28 @@
 
 /* Keep the full-color book icon crisp while rendering the wordmark bright in dark mode */
 @supports (mask-image: linear-gradient(black, black)) {
+  .lq-shell__header--landing {
+    --studyhub-brand-wordmark-start: 31.5%;
+  }
+
   @media (width > 1160px) {
-    :is(.dark, [data-theme='dark']) .lq-shell__brand-art {
+    .lq-shell__header {
       --studyhub-brand-wordmark-start: 31.5%;
     }
+  }
 
-    :is(.dark, [data-theme='dark']) .lq-shell__brand-art img {
-      clip-path: inset(0 calc(100% - var(--studyhub-brand-wordmark-start)) 0 0);
-    }
+  :is(.dark, [data-theme='dark']) .lq-shell__brand-art img {
+    clip-path: inset(0 calc(100% - var(--studyhub-brand-wordmark-start, 100%)) 0 0);
+  }
 
-    :is(.dark, [data-theme='dark']) .lq-shell__brand-art::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background-color: #f6f2ff;
-      mask: var(--studyhub-brand-image) center / 100% 100% no-repeat;
-      clip-path: inset(0 0 0 var(--studyhub-brand-wordmark-start));
-      pointer-events: none;
-    }
+  :is(.dark, [data-theme='dark']) .lq-shell__brand-art::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-color: #f6f2ff;
+    mask: var(--studyhub-brand-image) center / 100% 100% no-repeat;
+    clip-path: inset(0 0 0 var(--studyhub-brand-wordmark-start, 100%));
+    pointer-events: none;
   }
 }
 
@@ -232,6 +236,84 @@
   .lq-shell__theme-toggle {
     min-width: 28px !important;
     padding-inline: 5px !important;
+  }
+}
+
+.lq-shell__header--landing {
+  position: relative;
+  padding-block: 10px 4px;
+}
+
+.lq-shell__header--landing .liqui-glass {
+  background-color: transparent !important;
+  box-shadow: none;
+}
+
+.lq-shell__header--landing .liqui-glass > :not(.liqui-glass__content) {
+  display: none;
+}
+
+.lq-shell__header--landing .liqui-glass__content {
+  padding: 0;
+}
+
+.lq-shell__header--landing .lq-shell__brand-btn {
+  padding-inline: 4px;
+}
+
+.lq-shell__header--landing .lq-shell__brand-art img {
+  width: clamp(106px, 18vw, 136px);
+  height: auto;
+}
+
+.lq-shell__header--landing .lq-shell__tabbar-item {
+  color: var(--text-secondary);
+}
+
+.lq-shell__header--landing .lq-shell__tabbar-item:is(:hover, [data-active]) {
+  color: var(--lq-accent);
+}
+
+.lq-shell__header--landing .lq-shell__tabbar-item[data-active]::after {
+  position: absolute;
+  inset: auto auto 2px;
+  width: 1.25rem;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  content: '';
+  pointer-events: none;
+}
+
+.lq-shell__header--landing .lq-shell__theme-toggle {
+  min-width: 44px !important;
+  min-height: 44px !important;
+}
+
+.lq-shell__header--landing .lq-shell__theme-toggle[data-pressed] {
+  background-color: var(--accent-soft);
+  color: var(--lq-accent);
+}
+
+@media (width > 800px) {
+  .lq-shell__header--landing .lq-shell__layout {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-areas: 'identity nav tools';
+  }
+
+  .lq-shell__header--landing .lq-shell__tabbar-item > span > :first-child {
+    display: none;
+  }
+
+  .lq-shell__header--landing .lq-shell__nav-label {
+    font-size: .83rem;
+  }
+}
+
+@media (max-width: 800px) {
+  .lq-shell__header--landing .lq-shell__nav :is([role='tablist'], .liqui-glass),
+  .lq-shell__header--landing .lq-shell__nav > div {
+    width: 100%;
   }
 }
 

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useLayoutEffect, useMemo, useRef } from 'react';
 import {
   DashboardIcon,
   DesktopIcon,
@@ -75,6 +75,7 @@ const brandFaviconUrl = `${brandAssetBase}studyhub-favicon.png`;
 const brandLogoStyle = {
   '--studyhub-brand-image': `url("${brandLogoUrl}")`,
 } as React.CSSProperties;
+const landingGlass = { blur: 0, frost: 0, refraction: 0 };
 
 export const LiquiAppShell: React.FC<LiquiAppShellProps> = ({
   route,
@@ -95,7 +96,17 @@ export const LiquiAppShell: React.FC<LiquiAppShellProps> = ({
     [courses],
   );
   const shortCode = activeCourse.code.replace(/^UET · /, '').split(' / ')[0];
+  const isLanding = route === 'home';
   const hideChrome = focusMode && route === 'learn';
+  const glassOverrides = isLanding ? landingGlass : undefined;
+  const wasLanding = useRef(isLanding);
+
+  useLayoutEffect(() => {
+    if (isLanding && !wasLanding.current && document.scrollingElement) {
+      document.scrollingElement.scrollTop = 0;
+    }
+    wasLanding.current = isLanding;
+  }, [isLanding]);
 
   const chromeStart = (
     <div className="lq-shell__identity">
@@ -103,6 +114,7 @@ export const LiquiAppShell: React.FC<LiquiAppShellProps> = ({
         material="clear"
         radius={24}
         className="lq-shell__brand-seat"
+        {...glassOverrides}
       >
         <button
           type="button"
@@ -112,73 +124,75 @@ export const LiquiAppShell: React.FC<LiquiAppShellProps> = ({
         >
           <span className="lq-shell__brand-art" style={brandLogoStyle}>
             <picture>
-              <source media="(max-width: 1160px)" srcSet={brandFaviconUrl} />
+              {!isLanding && <source media="(max-width: 1160px)" srcSet={brandFaviconUrl} />}
               <img src={brandLogoUrl} width={488} height={93} alt="" />
             </picture>
           </span>
         </button>
       </LiquiGlass>
 
-      <Select
-        value={activeCourse.id}
-        onValueChange={(nextId) => {
-          if (typeof nextId === 'string' && nextId) {
-            onSelectCourse(nextId);
-          }
-        }}
-      >
-        <SelectTrigger
-          data-testid="global-course-select"
-          aria-label={`Chọn môn học · ${activeCourse.code} · ${activeCourse.shortTitle}`}
-          glass={{ material: 'frost', radius: 22, blur: 1 }}
-          className="!min-w-0 max-w-[104px] sm:max-w-[220px] min-h-[44px] cursor-pointer"
+      {route === 'learn' && (
+        <Select
+          value={activeCourse.id}
+          onValueChange={(nextId) => {
+            if (typeof nextId === 'string' && nextId) {
+              onSelectCourse(nextId);
+            }
+          }}
         >
-          <SelectValue className="flex items-center gap-1.5 min-w-0 text-[12px]">
-            <span
-              className="w-2 h-2 rounded-full shrink-0"
-              style={{ backgroundColor: activeCourse.accentHex }}
-              aria-hidden="true"
-            />
-            <span className="font-semibold truncate">{shortCode}</span>
-            <span className="lq-shell__course-name text-[var(--lq-text-dim)] truncate">
-              {activeCourse.shortTitle}
-            </span>
-          </SelectValue>
-        </SelectTrigger>
+          <SelectTrigger
+            data-testid="global-course-select"
+            aria-label={`Chọn môn học · ${activeCourse.code} · ${activeCourse.shortTitle}`}
+            glass={{ material: 'frost', radius: 22, blur: 1 }}
+            className="!min-w-0 max-w-[104px] sm:max-w-[220px] min-h-[44px] cursor-pointer"
+          >
+            <SelectValue className="flex items-center gap-1.5 min-w-0 text-[12px]">
+              <span
+                className="w-2 h-2 rounded-full shrink-0"
+                style={{ backgroundColor: activeCourse.accentHex }}
+                aria-hidden="true"
+              />
+              <span className="font-semibold truncate">{shortCode}</span>
+              <span className="lq-shell__course-name text-[var(--lq-text-dim)] truncate">
+                {activeCourse.shortTitle}
+              </span>
+            </SelectValue>
+          </SelectTrigger>
 
-        <SelectContent
-          align="start"
-          sideOffset={8}
-          className="lq-shell-picker__popup w-[min(310px,calc(100vw-24px))]"
-          glass={{ material: 'frost', elevated: true, radius: 20, blur: 1.5 }}
-        >
-          <SelectGroup>
-            <SelectGroupLabel>Học phần STUDYHUB</SelectGroupLabel>
-            {selectableCourses.map((course) => (
-              <SelectItem
-                key={course.id}
-                value={course.id}
-                label={`${course.shortTitle} · ${course.code}`}
-                className="min-h-[44px] py-1.5 cursor-pointer"
-              >
-                <span className="flex items-center gap-2 min-w-0">
-                  <span
-                    className="w-2 h-2 rounded-full shrink-0"
-                    style={{ backgroundColor: course.accentHex }}
-                    aria-hidden="true"
-                  />
-                  <span className="min-w-0 flex flex-col">
-                    <strong className="text-[13px] font-semibold truncate">{course.shortTitle}</strong>
-                    <small className="text-[11px] opacity-80 truncate">
-                      {course.code} · {course.modules.length} chặng
-                    </small>
+          <SelectContent
+            align="start"
+            sideOffset={8}
+            className="lq-shell-picker__popup w-[min(310px,calc(100vw-24px))]"
+            glass={{ material: 'frost', elevated: true, radius: 20, blur: 1.5 }}
+          >
+            <SelectGroup>
+              <SelectGroupLabel>Học phần STUDYHUB</SelectGroupLabel>
+              {selectableCourses.map((course) => (
+                <SelectItem
+                  key={course.id}
+                  value={course.id}
+                  label={`${course.shortTitle} · ${course.code}`}
+                  className="min-h-[44px] py-1.5 cursor-pointer"
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: course.accentHex }}
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 flex flex-col">
+                      <strong className="text-[13px] font-semibold truncate">{course.shortTitle}</strong>
+                      <small className="text-[11px] opacity-80 truncate">
+                        {course.code} · {course.modules.length} chặng
+                      </small>
+                    </span>
                   </span>
-                </span>
-              </SelectItem>
-            ))}
-          </SelectGroup>
-        </SelectContent>
-      </Select>
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      )}
     </div>
   );
 
@@ -186,29 +200,33 @@ export const LiquiAppShell: React.FC<LiquiAppShellProps> = ({
     <div className="lq-shell__tools">
       <Toolbar
         aria-label="Công cụ nhanh STUDYHUB"
-        glass={{ material: 'clear', radius: 22 }}
+        glass={{ material: 'clear', radius: 22, ...glassOverrides }}
       >
         <ToolbarGroup>
-          <ToolbarButton
-            type="button"
-            onClick={onOpenChangelog}
-            title="Xem nhật ký cập nhật"
-            aria-label={`Phiên bản ${APP_VERSION} · Xem nhật ký cập nhật`}
-            className="lq-shell__version-btn min-h-[36px] text-[12px] font-semibold cursor-pointer"
-          >
-            {APP_VERSION}
-          </ToolbarButton>
+          {!isLanding && (
+            <>
+              <ToolbarButton
+                type="button"
+                onClick={onOpenChangelog}
+                title="Xem nhật ký cập nhật"
+                aria-label={`Phiên bản ${APP_VERSION} · Xem nhật ký cập nhật`}
+                className="lq-shell__version-btn min-h-[36px] text-[12px] font-semibold cursor-pointer"
+              >
+                {APP_VERSION}
+              </ToolbarButton>
 
-          <ToolbarButton
-            type="button"
-            onClick={() => onNavigate('dashboard')}
-            aria-label={`Chuỗi học: ${streakCount} ngày – mở Tiến độ`}
-            className="lq-shell__streak-btn min-h-[36px] text-[12px] font-semibold cursor-pointer"
-            style={{ color: 'var(--warning-text)' }}
-          >
-            <LightningBoltIcon className="w-4 h-4" aria-hidden />
-            <span>{streakCount}</span>
-          </ToolbarButton>
+              <ToolbarButton
+                type="button"
+                onClick={() => onNavigate('dashboard')}
+                aria-label={`Chuỗi học: ${streakCount} ngày – mở Tiến độ`}
+                className="lq-shell__streak-btn min-h-[36px] text-[12px] font-semibold cursor-pointer"
+                style={{ color: 'var(--warning-text)' }}
+              >
+                <LightningBoltIcon className="w-4 h-4" aria-hidden />
+                <span>{streakCount}</span>
+              </ToolbarButton>
+            </>
+          )}
 
           <ToolbarButton
             type="button"
@@ -232,7 +250,7 @@ export const LiquiAppShell: React.FC<LiquiAppShellProps> = ({
             onThemeChange(next);
           }
         }}
-        glass={{ material: 'clear', radius: 22 }}
+        glass={{ material: 'clear', radius: 22, ...glassOverrides }}
       >
         {THEMES.map(({ id, label, Icon }) => (
           <Toggle
@@ -303,11 +321,12 @@ export const LiquiAppShell: React.FC<LiquiAppShellProps> = ({
           }
         }}
         lens={{ curvature: 0.2, dispersion: 0 }}
-        glass={{ material: 'clear', radius: 28 }}
+        glass={{ material: 'clear', radius: 28, ...glassOverrides }}
+        showPill={!isLanding}
         chromeStart={chromeStart}
         chromeEnd={chromeEnd}
         chromeHidden={hideChrome}
-        chromeClassName="lq-shell__header"
+        chromeClassName={isLanding ? 'lq-shell__header lq-shell__header--landing' : 'lq-shell__header'}
         chromeInnerClassName="lq-shell__layout"
         navClassName="lq-shell__nav"
         listAriaLabel="Điều hướng phân khu STUDYHUB"

@@ -424,6 +424,8 @@ const Pill = React.forwardRef<PillHandle, PillProps>(function Pill(
 export interface TabBarProps extends BaseTabs.Root.Props {
   /** Overrides for the bar's own glass (radius, refraction, bezel…). */
   glass?: Partial<LiquiGlassProps>;
+  /** Keeps the selected tab indicated by its own styles without a floating pill. */
+  showPill?: boolean;
   /**
    * The selection pill's lens. `false` keeps a plain highlight; an object
    * tunes it — `{ curvature, dispersion }`, each 0–1, over the pill's own
@@ -467,6 +469,7 @@ function splitSearch(children: React.ReactNode) {
 
 export function TabBar({
   glass,
+  showPill = true,
   lens,
   chromeStart,
   chromeEnd,
@@ -484,6 +487,7 @@ export function TabBar({
   const searchProps = React.isValidElement<TabBarSearchProps>(search[0])
     ? search[0].props
     : undefined;
+  const useOptics = showPill || Boolean(searchProps);
 
   const [uncontrolledOpen, setUncontrolledOpen] = React.useState(false);
   const open = searchProps?.open ?? uncontrolledOpen;
@@ -646,7 +650,7 @@ export function TabBar({
   }, []);
 
   React.useEffect(() => {
-    if (chromeHidden) return;
+    if (chromeHidden || !useOptics) return;
     const row = rowRef.current;
     if (!row) return;
     const measureRow = () => {
@@ -683,7 +687,7 @@ export function TabBar({
       observer.disconnect();
       resize.disconnect();
     };
-  }, [paintField, settle, chromeHidden]);
+  }, [paintField, settle, chromeHidden, useOptics]);
 
   const release = React.useCallback(() => {
     window.removeEventListener('pointerup', release);
@@ -724,7 +728,7 @@ export function TabBar({
   const barRow = (
     <div
       ref={rowRef}
-      onPointerDown={onPointerDown}
+      onPointerDown={useOptics ? onPointerDown : undefined}
       className={cn('relative inline-flex max-w-full items-center gap-2 select-none', className)}
     >
       <LiquiGlass
@@ -742,7 +746,7 @@ export function TabBar({
           aria-label={listAriaLabel}
           className="relative isolate flex items-stretch"
         >
-          <Pill ref={pill} height={ITEM_H} lens={lens} />
+          {showPill ? <Pill ref={pill} height={ITEM_H} lens={lens} /> : null}
           {items}
         </BaseTabs.List>
       </LiquiGlass>

@@ -119,9 +119,15 @@ def measure_number_fields(page: Any) -> list[dict[str, Any]]:
 
 
 def pick_course(page: Any, pattern: str) -> None:
+    nav = page.get_by_role("navigation", name="Điều hướng phân khu STUDYHUB")
+    previous_tab = nav.locator('[role="tab"][aria-selected="true"]').get_attribute("aria-label")
+    if previous_tab != "Học tập":
+        nav.get_by_role("tab", name="Học tập", exact=True).click()
     page.get_by_test_id("global-course-select").click()
     page.wait_for_timeout(160)
     page.get_by_role("option", name=re.compile(pattern, re.I)).click()
+    if previous_tab and previous_tab != "Học tập":
+        nav.get_by_role("tab", name=previous_tab, exact=True).click()
     page.wait_for_timeout(280)
 
 
