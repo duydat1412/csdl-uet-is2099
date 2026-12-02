@@ -1,5 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Plus, Trash2, Zap } from 'lucide-react';
+import { Surface } from '@/components/common/Surface';
+import { Button } from '@/components/ui/liqui/button';
+import { Checkbox, CheckboxLabel } from '@/components/ui/liqui/checkbox';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/liqui/select';
+import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@/components/ui/liqui/tabs';
 import { solveElectrostatics } from '../../domain/physics/electrostatics';
 import { ElectrostaticsInput, PointChargeSpec } from '../../domain/physics/types';
 import { RichText } from '../common/RichText';
@@ -90,53 +101,54 @@ export const PhysicsElectrostaticsWorkbench: React.FC<PhysicsElectrostaticsWorkb
   };
 
   return (
-    <div
-      className="rounded-2xl p-4 border space-y-3.5"
-      style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-start gap-2">
-          <Zap className="w-4 h-4 mt-1 shrink-0" style={{ color: 'var(--accent-primary)' }} />
-          <div>
-            <h2 className="text-sm sm:text-base font-bold">{title}</h2>
-            {caption && (
-              <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                {caption}
-              </p>
-            )}
+    <Surface className="p-4 space-y-3.5">
+      <Tabs
+        value={localInput.model}
+        onValueChange={(nextModel) => {
+          if (nextModel === 'point-charges' || nextModel === 'gauss-sphere' || nextModel === 'dielectric') {
+            switchModel(nextModel);
+          }
+        }}
+        className="space-y-3.5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-start gap-2">
+            <Zap className="w-4 h-4 mt-1 shrink-0" style={{ color: 'var(--accent-primary)' }} aria-hidden />
+            <div>
+              <h2 className="text-sm sm:text-base font-bold">{title}</h2>
+              {caption && (
+                <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                  {caption}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div
+            data-testid="physics-electrostatics-tabs-scroll"
+            className="w-full sm:w-auto max-w-full min-w-0 overflow-x-auto"
+          >
+            <TabsList aria-label="Mô hình Tĩnh điện" className="w-max">
+              {(
+                [
+                  ['point-charges', 'Điện tích điểm'],
+                  ['gauss-sphere', 'Gauss cầu'],
+                  ['dielectric', 'Tụ điện môi'],
+                ] as const
+              ).map(([id, label]) => (
+                <TabsTab key={id} value={id} className="text-xs px-2.5 py-1 cursor-pointer">
+                  {label}
+                </TabsTab>
+              ))}
+              <TabsIndicator />
+            </TabsList>
           </div>
         </div>
 
-        <div
-          className="inline-flex flex-wrap rounded-lg p-0.5 border text-xs"
-          style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}
-        >
-          {(
-            [
-              ['point-charges', 'Điện tích điểm'],
-              ['gauss-sphere', 'Gauss cầu'],
-              ['dielectric', 'Tụ điện môi'],
-            ] as const
-          ).map(([id, label]) => {
-            const active = localInput.model === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => switchModel(id)}
-                className="px-2.5 py-1 rounded-md font-semibold cursor-pointer transition-colors"
-                style={{
-                  backgroundColor: active ? 'var(--accent-primary)' : 'transparent',
-                  color: active ? '#FFFFFF' : 'var(--text-secondary)',
-                }}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
+        {(['point-charges', 'gauss-sphere', 'dielectric'] as const).map((tabId) => (
+          <TabsPanel key={tabId} keepMounted value={tabId} className="pt-0 space-y-3.5">
+            {localInput.model === tabId && (
+              <>
       {/* Controls */}
       {localInput.model === 'point-charges' && (
         <div className="space-y-3">
@@ -176,16 +188,17 @@ export const PhysicsElectrostaticsWorkbench: React.FC<PhysicsElectrostaticsWorkb
               <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
                 Danh sách điện tích ({localInput.charges.length}/8)
               </span>
-              <button
+              <Button
                 type="button"
+                variant="glass"
+                size="sm"
                 disabled={localInput.charges.length >= 8}
                 onClick={addCharge}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer disabled:opacity-50"
-                style={{ borderColor: 'var(--border-strong)', color: 'var(--accent-primary)' }}
+                className="text-xs font-semibold cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" />
-                Thêm điện tích
-              </button>
+                <Plus className="w-3.5 h-3.5" aria-hidden />
+                <span>Thêm điện tích</span>
+              </Button>
             </div>
 
             {localInput.charges.map((ch, idx) => (
@@ -308,16 +321,17 @@ export const PhysicsElectrostaticsWorkbench: React.FC<PhysicsElectrostaticsWorkb
               }}
             />
           </label>
-          <label className="flex items-center gap-2 pt-5 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={localInput.sphericalSymmetry}
-              onChange={(e) =>
-                setLocalInput({ ...localInput, sphericalSymmetry: e.target.checked })
-              }
-            />
-            <span>Có đối xứng cầu</span>
-          </label>
+          <div className="flex items-center pt-5">
+            <CheckboxLabel className="text-xs font-medium cursor-pointer">
+              <Checkbox
+                checked={localInput.sphericalSymmetry}
+                onCheckedChange={(checked) =>
+                  setLocalInput({ ...localInput, sphericalSymmetry: Boolean(checked) })
+                }
+              />
+              <span>Có đối xứng cầu</span>
+            </CheckboxLabel>
+          </div>
         </div>
       )}
 
@@ -367,27 +381,28 @@ export const PhysicsElectrostaticsWorkbench: React.FC<PhysicsElectrostaticsWorkb
                 }}
               />
             </label>
-            <label className="space-y-1">
+            <div className="space-y-1">
               <span style={{ color: 'var(--text-muted)' }}>Chế độ giữ</span>
-              <select
+              <Select
                 value={localInput.held}
-                onChange={(e) =>
+                onValueChange={(val) =>
                   setLocalInput({
                     ...localInput,
-                    held: e.target.value === 'voltage' ? 'voltage' : 'charge',
+                    held: val === 'voltage' ? 'voltage' : 'charge',
                   })
                 }
-                className="w-full px-2 py-1.5 rounded-lg border text-xs"
-                style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor: 'var(--border-strong)',
-                  color: 'var(--text-primary)',
-                }}
               >
-                <option value="charge">Giữ Q (ngắt nguồn)</option>
-                <option value="voltage">Giữ V (nối nguồn)</option>
-              </select>
-            </label>
+                <SelectTrigger aria-label="Chế độ giữ" className="w-full cursor-pointer">
+                  <SelectValue>
+                    {localInput.held === 'voltage' ? 'Giữ V (nối nguồn)' : 'Giữ Q (ngắt nguồn)'}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="charge">Giữ Q (ngắt nguồn)</SelectItem>
+                  <SelectItem value="voltage">Giữ V (nối nguồn)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         </div>
       )}
@@ -523,6 +538,11 @@ export const PhysicsElectrostaticsWorkbench: React.FC<PhysicsElectrostaticsWorkb
           </div>
         </div>
       )}
-    </div>
+              </>
+            )}
+          </TabsPanel>
+        ))}
+      </Tabs>
+    </Surface>
   );
 };

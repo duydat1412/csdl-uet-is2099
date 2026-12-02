@@ -1,15 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle,
-  CheckCircle2,
-  GitFork,
-  KeyRound,
-  Layers,
-  Plus,
-  RotateCcw,
-  Sparkles,
-  Trash2,
-} from 'lucide-react';
+  CheckCircledIcon,
+  ExclamationTriangleIcon,
+  LayersIcon,
+  MagicWandIcon,
+  PlusIcon,
+  ResetIcon,
+  Share1Icon,
+  TrashIcon,
+} from '@radix-ui/react-icons';
+import { Surface } from '@/components/common/Surface';
+import { Button } from '@/components/ui/liqui/button';
+import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@/components/ui/liqui/tabs';
 import {
   analyzeNormalForms,
   computeAttributeClosure,
@@ -203,31 +205,25 @@ export const NormalizationWorkbench: React.FC<NormalizationWorkbenchProps> = ({
   return (
     <div className="space-y-4">
       {/* Header & UET Presets */}
-      <div className="rounded-2xl ios-frosted-panel p-4 space-y-3">
+      <Surface className="p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <GitFork className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
+            <Share1Icon className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} aria-hidden />
             <h3 className="text-sm font-bold">{title}</h3>
           </div>
           {!challenge && (
             <div className="flex flex-wrap gap-1.5">
               {UET_FD_PRESETS.map((p) => (
-                <button
+                <Button
                   key={p.id}
                   type="button"
+                  variant={relationName === p.relationName ? 'accent' : 'glass'}
+                  size="sm"
                   onClick={() => loadPreset(p.id)}
-                  className="font-mono text-[11px] font-semibold px-2.5 py-1 rounded-lg border cursor-pointer transition-colors"
-                  style={{
-                    backgroundColor:
-                      relationName === p.relationName ? 'var(--accent-soft)' : 'var(--bg-surface)',
-                    color:
-                      relationName === p.relationName ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                    borderColor:
-                      relationName === p.relationName ? 'var(--accent-border)' : 'var(--border-subtle)',
-                  }}
+                  className="font-mono text-[11px] font-semibold cursor-pointer"
                 >
                   {p.relationName}
-                </button>
+                </Button>
               ))}
             </div>
           )}
@@ -275,7 +271,7 @@ export const NormalizationWorkbench: React.FC<NormalizationWorkbenchProps> = ({
                     aria-label="Xóa phụ thuộc hàm"
                     className="opacity-60 hover:opacity-100 cursor-pointer"
                   >
-                    <Trash2 className="w-3 h-3" />
+                    <TrashIcon className="w-3 h-3" aria-hidden />
                   </button>
                 )}
               </span>
@@ -331,8 +327,10 @@ export const NormalizationWorkbench: React.FC<NormalizationWorkbenchProps> = ({
                   className="flex-1 px-2.5 py-1 rounded-lg font-mono text-xs border"
                   style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }}
                 />
-                <button
+                <Button
                   type="button"
+                  variant="accent"
+                  size="sm"
                   onClick={() => {
                     const fd = parseFdLine(newFdInput);
                     if (fd) {
@@ -340,22 +338,22 @@ export const NormalizationWorkbench: React.FC<NormalizationWorkbenchProps> = ({
                       setNewFdInput('');
                     }
                   }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
-                  style={{ backgroundColor: 'var(--accent-primary)', color: '#FFFFFF' }}
+                  className="text-xs font-semibold cursor-pointer"
                 >
-                  <Plus className="w-3 h-3" />
+                  <PlusIcon className="w-3 h-3" aria-hidden />
                   <span>Thêm FD</span>
-                </button>
+                </Button>
               </div>
             </div>
           )}
         </div>
-      </div>
+      </Surface>
 
       {/* Challenge Interactive Box (when embedded in a Lesson Step) */}
       {challenge && (
-        <div
-          className="rounded-2xl ios-frosted-strong p-4 border space-y-3"
+        <Surface
+          tone="elevated"
+          className="p-4 space-y-3"
           style={{ borderColor: 'var(--accent-border)' }}
         >
           <div className="flex items-center justify-between gap-2">
@@ -377,7 +375,7 @@ export const NormalizationWorkbench: React.FC<NormalizationWorkbenchProps> = ({
               className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-lg border cursor-pointer"
               style={{ borderColor: 'var(--border-subtle)' }}
             >
-              <RotateCcw className="w-3 h-3" />
+              <ResetIcon className="w-3 h-3" aria-hidden />
               <span>Chọn lại</span>
             </button>
           </div>
@@ -432,14 +430,15 @@ export const NormalizationWorkbench: React.FC<NormalizationWorkbenchProps> = ({
             </div>
           )}
 
-          <button
+          <Button
             type="button"
+            variant="accent"
+            size="sm"
             onClick={handleCheckChallenge}
-            className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer"
-            style={{ backgroundColor: 'var(--accent-primary)', color: '#FFFFFF' }}
+            className="text-xs sm:text-sm font-semibold cursor-pointer"
           >
             Kiểm tra đáp án
-          </button>
+          </Button>
 
           {gradeFeedback && (
             <div
@@ -451,49 +450,55 @@ export const NormalizationWorkbench: React.FC<NormalizationWorkbenchProps> = ({
               }}
             >
               {gradeFeedback.ok ? (
-                <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" />
+                <CheckCircledIcon className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />
               ) : (
-                <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+                <ExclamationTriangleIcon className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />
               )}
               <div>{gradeFeedback.text}</div>
             </div>
           )}
-        </div>
+        </Surface>
       )}
 
       {/* Analysis Engine Tabs (Hide full spoilers when grading that exact mode unless solved!) */}
-      <div className="rounded-2xl ios-frosted-panel overflow-hidden">
-        <div
-          className="px-3 pt-2 border-b flex flex-wrap gap-1.5"
-          style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-subtle)' }}
+      <Surface className="overflow-hidden">
+        <Tabs
+          value={activeTab}
+          onValueChange={(nextTab) => {
+            if (
+              nextTab === 'closure' ||
+              nextTab === 'keys' ||
+              nextTab === 'norm' ||
+              nextTab === 'bcnf'
+            ) {
+              setActiveTab(nextTab);
+            }
+          }}
         >
-          {[
-            { id: 'closure' as const, label: '1. Máy tính Bao đóng X+', Icon: Sparkles },
-            { id: 'keys' as const, label: '2. Phân hoạch L/M/R & Tìm Khóa', Icon: KeyRound },
-            { id: 'norm' as const, label: '3. Kiểm tra 1NF → BCNF', Icon: Layers },
-            { id: 'bcnf' as const, label: '4. Phân rã BCNF & Phủ tối tiểu', Icon: GitFork },
-          ].map(({ id, label, Icon }) => {
-            const active = activeTab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setActiveTab(id)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border-b-2 cursor-pointer"
-                style={{
-                  borderColor: active ? 'var(--accent-primary)' : 'transparent',
-                  color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                }}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{label}</span>
-              </button>
-            );
-          })}
-        </div>
+          <div
+            data-testid="norm-tabs-scroll"
+            className="px-3 py-2 border-b overflow-x-auto"
+            style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-subtle)' }}
+          >
+            <TabsList aria-label="Công cụ phân tích chuẩn hóa" className="w-max min-w-full">
+              {[
+                { id: 'closure' as const, label: '1. Máy tính Bao đóng X+', Icon: MagicWandIcon },
+                { id: 'keys' as const, label: '2. Phân hoạch L/M/R & Tìm Khóa', Icon: CheckCircledIcon },
+                { id: 'norm' as const, label: '3. Kiểm tra 1NF → BCNF', Icon: LayersIcon },
+                { id: 'bcnf' as const, label: '4. Phân rã BCNF & Phủ tối tiểu', Icon: Share1Icon },
+              ].map(({ id, label, Icon }) => (
+                <TabsTab key={id} value={id} className="text-xs px-3 py-1.5 cursor-pointer">
+                  <Icon className="w-3.5 h-3.5" aria-hidden />
+                  <span>{label}</span>
+                </TabsTab>
+              ))}
+              <TabsIndicator />
+            </TabsList>
+          </div>
 
-        <div className="p-4 space-y-3 text-xs sm:text-sm">
-          {activeTab === 'closure' && (
+          <div className="p-4 space-y-3 text-xs sm:text-sm">
+            <TabsPanel keepMounted value="closure" className="pt-0">
+              {activeTab === 'closure' && (
             <div className="space-y-3">
               <div>
                 <div className="text-xs font-semibold mb-1.5" style={{ color: 'var(--text-secondary)' }}>
@@ -552,9 +557,11 @@ export const NormalizationWorkbench: React.FC<NormalizationWorkbenchProps> = ({
                 )}
               </div>
             </div>
-          )}
+              )}
+            </TabsPanel>
 
-          {activeTab === 'keys' && (
+            <TabsPanel keepMounted value="keys" className="pt-0">
+              {activeTab === 'keys' && (
             <div className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div className="p-3 rounded-xl border" style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
@@ -598,9 +605,11 @@ export const NormalizationWorkbench: React.FC<NormalizationWorkbenchProps> = ({
                 </div>
               )}
             </div>
-          )}
+              )}
+            </TabsPanel>
 
-          {activeTab === 'norm' && (
+            <TabsPanel keepMounted value="norm" className="pt-0">
+              {activeTab === 'norm' && (
             <div className="space-y-3">
               {challenge?.mode === 'normal-form' && !gradeFeedback?.ok ? (
                 <div className="p-3 rounded-xl border text-xs italic" style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}>
@@ -653,9 +662,11 @@ export const NormalizationWorkbench: React.FC<NormalizationWorkbenchProps> = ({
                 </>
               )}
             </div>
-          )}
+              )}
+            </TabsPanel>
 
-          {activeTab === 'bcnf' && (
+            <TabsPanel keepMounted value="bcnf" className="pt-0">
+              {activeTab === 'bcnf' && (
             <div className="space-y-3">
               <div className="p-3 rounded-xl border space-y-1" style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
                 <div className="text-xs font-bold">Phủ tối tiểu (Minimal Cover) của F:</div>
@@ -698,9 +709,11 @@ export const NormalizationWorkbench: React.FC<NormalizationWorkbenchProps> = ({
                 </div>
               )}
             </div>
-          )}
-        </div>
-      </div>
+              )}
+            </TabsPanel>
+          </div>
+        </Tabs>
+      </Surface>
     </div>
   );
 };

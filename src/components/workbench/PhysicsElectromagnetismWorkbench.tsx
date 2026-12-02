@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Magnet } from 'lucide-react';
+import { Surface } from '@/components/common/Surface';
+import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@/components/ui/liqui/tabs';
 import { solveElectromagnetism } from '../../domain/physics/electromagnetism';
 import { ElectromagnetismInput, PHYSICS_CONSTANTS } from '../../domain/physics/types';
 import { RichText } from '../common/RichText';
@@ -65,53 +67,60 @@ export const PhysicsElectromagnetismWorkbench: React.FC<
   };
 
   return (
-    <div
-      className="rounded-2xl p-4 border space-y-3.5"
-      style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-start gap-2">
-          <Magnet className="w-4 h-4 mt-1 shrink-0" style={{ color: 'var(--accent-primary)' }} />
-          <div>
-            <h2 className="text-sm sm:text-base font-bold">{title}</h2>
-            {caption && (
-              <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                {caption}
-              </p>
-            )}
+    <Surface className="p-4 space-y-3.5">
+      <Tabs
+        value={localInput.model}
+        onValueChange={(nextModel) => {
+          if (
+            nextModel === 'lorentz' ||
+            nextModel === 'long-wire' ||
+            nextModel === 'faraday' ||
+            nextModel === 'plane-wave'
+          ) {
+            switchModel(nextModel);
+          }
+        }}
+        className="space-y-3.5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-start gap-2">
+            <Magnet className="w-4 h-4 mt-1 shrink-0" style={{ color: 'var(--accent-primary)' }} aria-hidden />
+            <div>
+              <h2 className="text-sm sm:text-base font-bold">{title}</h2>
+              {caption && (
+                <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                  {caption}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div
+            data-testid="physics-em-tabs-scroll"
+            className="w-full sm:w-auto max-w-full min-w-0 overflow-x-auto"
+          >
+            <TabsList aria-label="Mô hình Điện từ" className="w-max">
+              {(
+                [
+                  ['lorentz', 'Lực Lorentz'],
+                  ['long-wire', 'Dây thẳng dài'],
+                  ['faraday', 'Faraday–Lenz'],
+                  ['plane-wave', 'Sóng phẳng EM'],
+                ] as const
+              ).map(([id, label]) => (
+                <TabsTab key={id} value={id} className="text-xs px-2.5 py-1 cursor-pointer">
+                  {label}
+                </TabsTab>
+              ))}
+              <TabsIndicator />
+            </TabsList>
           </div>
         </div>
 
-        <div
-          className="inline-flex flex-wrap rounded-lg p-0.5 border text-xs"
-          style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}
-        >
-          {(
-            [
-              ['lorentz', 'Lực Lorentz'],
-              ['long-wire', 'Dây thẳng dài'],
-              ['faraday', 'Faraday–Lenz'],
-              ['plane-wave', 'Sóng phẳng EM'],
-            ] as const
-          ).map(([id, label]) => {
-            const active = localInput.model === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => switchModel(id)}
-                className="px-2.5 py-1 rounded-md font-semibold cursor-pointer transition-colors"
-                style={{
-                  backgroundColor: active ? 'var(--accent-primary)' : 'transparent',
-                  color: active ? '#FFFFFF' : 'var(--text-secondary)',
-                }}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+        {(['lorentz', 'long-wire', 'faraday', 'plane-wave'] as const).map((tabId) => (
+          <TabsPanel key={tabId} keepMounted value={tabId} className="pt-0 space-y-3.5">
+            {localInput.model === tabId && (
+              <>
 
       {localInput.model === 'lorentz' && (
         <div className="space-y-2 text-xs">
@@ -351,6 +360,11 @@ export const PhysicsElectromagnetismWorkbench: React.FC<
           </div>
         </div>
       )}
-    </div>
+              </>
+            )}
+          </TabsPanel>
+        ))}
+      </Tabs>
+    </Surface>
   );
 };

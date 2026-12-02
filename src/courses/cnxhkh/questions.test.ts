@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import katex from 'katex';
 import { describe, expect, it } from 'vitest';
 import { getCriteriaForBlock, validateRubricCriteria } from '../../domain/essay/rubric';
@@ -83,6 +85,11 @@ describe('CNXHKH full 9-question bank, fixtures, and manifest', () => {
         expect((b.fullReading ?? '').trim().length).toBeGreaterThan(b.reading.length);
         expect(hasBalancedDelimiters(b.fullReading ?? '')).toBe(true);
         assertAllKatexValid(b.fullReading ?? '');
+        if (b.mnemonicImage) {
+          expect(b.mnemonicImage).toMatch(/^\/assets\/cnxhkh\/q\d+-b\d+\.(jpg|jpeg|png|webp)$/);
+          const diskPath = path.resolve(process.cwd(), 'public', b.mnemonicImage.slice(1));
+          expect(fs.existsSync(diskPath)).toBe(true);
+        }
 
         const blockCriteria = getCriteriaForBlock(q, b.id);
         expect(blockCriteria.some((c) => c.kind === 'content')).toBe(true);

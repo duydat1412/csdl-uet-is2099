@@ -5,6 +5,7 @@ export interface SceneTransitionProps {
   sceneKey: string;
   children: React.ReactNode;
   className?: string;
+  onExitComplete?: () => void;
 }
 
 /**
@@ -15,18 +16,25 @@ export const SceneTransition: React.FC<SceneTransitionProps> = ({
   sceneKey,
   children,
   className = '',
+  onExitComplete,
 }) => {
   const prefersReduced = useReducedMotion();
   const isJsdom = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent);
 
   if (prefersReduced || isJsdom) {
-    return <div className={className}>{children}</div>;
+    return (
+      <div data-testid="scene-transition-frame" data-scene-key={sceneKey} className={className}>
+        {children}
+      </div>
+    );
   }
 
   return (
-    <AnimatePresence mode="wait" initial={false}>
+    <AnimatePresence mode="wait" initial={false} onExitComplete={onExitComplete}>
       <motion.div
         key={sceneKey}
+        data-testid="scene-transition-frame"
+        data-scene-key={sceneKey}
         initial={{ opacity: 0, y: 12, scale: 0.992 }}
         animate={{ opacity: 1, y: 0, scale: 1, transition: { duration: 0.24, ease: [0.22, 1, 0.36, 1] } }}
         exit={{ opacity: 0, y: -6, scale: 0.996, transition: { duration: 0.14, ease: [0.22, 1, 0.36, 1] } }}

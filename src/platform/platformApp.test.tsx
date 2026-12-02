@@ -15,28 +15,28 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     window.localStorage.clear();
   });
 
-  it('renders clean Home without top nav dock, displays Beta v1.1, and opens Change Logs from recessed footer', () => {
+  it('shares LiquiAppShell across Home, keeps anchor sections reachable, and opens Change Logs from recessed footer', () => {
     render(<App />);
 
-    // Top Hero version pill & footer show Beta v1.1 cleanly
+    // Version pill in shell/banner & footer show APP_VERSION cleanly
     expect(screen.getAllByText(new RegExp(APP_VERSION, 'i')).length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText(/Nhập môn Hệ Cơ sở dữ liệu/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/TEMPLATE-101/i).length).toBeGreaterThanOrEqual(1);
 
-    // Home must NOT show the heavy workspace navigation dock at top
+    // Unified Liqui Tab Bar navigation is shared on Home too
     expect(
-      screen.queryByRole('navigation', { name: /Điều hướng phân khu STUDYHUB/i }),
-    ).not.toBeInTheDocument();
+      screen.getByRole('navigation', { name: /Điều hướng phân khu STUDYHUB/i }),
+    ).toBeInTheDocument();
 
-    // Recessed footer Change Logs button opens ChangelogModal
+    // Recessed footer Change Logs button opens Liqui Dialog ChangelogModal
     const changelogBtn = screen.getByRole('button', { name: /Xem Change Logs/i });
     fireEvent.click(changelogBtn);
     expect(
-      screen.getByRole('dialog', { name: /Nhật ký cập nhật phiên bản STUDYHUB/i }),
+      screen.getByRole('dialog', { name: /Nhật ký Cập nhật/i }),
     ).toBeInTheDocument();
   });
 
-  it('reveals workspace navigation dock on Tham gia học ngay and switches across Learn, Dashboard, Labs, and Exams', () => {
+  it('reveals workspace navigation dock on Tham gia học ngay and switches across Learn, Dashboard, Labs, and Exams', async () => {
     render(<App />);
 
     // Enter learning workspace via primary CTA
@@ -45,28 +45,28 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
       screen.getByRole('navigation', { name: /Điều hướng phân khu STUDYHUB/i }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', {
+      await screen.findByRole('heading', {
         name: /Dữ liệu, CSDL, Hệ QTCSDL & Nỗi đau của Tệp phẳng/i,
       }),
     ).toBeInTheDocument();
 
-    // Switch to Dashboard -> Study Streak & 56-day heatmap visible
-    fireEvent.click(screen.getAllByRole('button', { name: /^Dashboard$/i })[0]);
+    // Switch to Tiến độ (Dashboard) -> Study Streak & 56-day heatmap visible
+    fireEvent.click(screen.getByRole('tab', { name: /^Tiến độ$/i }));
     expect(screen.getByText(/Study Streak Toàn Hub/i)).toBeInTheDocument();
     expect(screen.getByText(/Lịch nhiệt Hoạt động 8 Tuần Gần nhất/i)).toBeInTheDocument();
 
     // Switch to Labs -> interactive FD / Algebra / SQL tools available
-    fireEvent.click(screen.getAllByRole('button', { name: /Phòng Lab/i })[0]);
-    expect(screen.getByText(/Máy tính Phụ thuộc hàm & Chuẩn hóa/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /^Phòng Lab$/i }));
+    expect(await screen.findByText(/Máy tính Phụ thuộc hàm & Chuẩn hóa/i)).toBeInTheDocument();
 
     // Switch to Exam Arena -> LaTeX Final Exam paper visible
-    fireEvent.click(screen.getAllByRole('button', { name: /Luyện đề/i })[0]);
-    expect(screen.getByText(/Đề Thi Thử Cuối Kỳ Chuẩn Cấu Trúc/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /^Luyện đề$/i }));
+    expect(await screen.findByText(/Đề Thi Thử Cuối Kỳ Chuẩn Cấu Trúc/i)).toBeInTheDocument();
     expect(screen.getByText(/Phần I\. Trắc nghiệm Chuyên sâu/i)).toBeInTheDocument();
     expect(screen.getByText(/Phần II\. Tự luận Tổng hợp/i)).toBeInTheDocument();
 
     // Switch back to Learn -> 7-Module deep curriculum opens
-    fireEvent.click(screen.getAllByRole('button', { name: /^Học tập$/i })[0]);
+    fireEvent.click(screen.getByRole('tab', { name: /^Học tập$/i }));
     expect(
       screen.getByRole('heading', {
         name: /Dữ liệu, CSDL, Hệ QTCSDL & Nỗi đau của Tệp phẳng/i,
@@ -74,7 +74,7 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     ).toBeInTheDocument();
   });
 
-  it('launches MAT1052 Probability, verifies ReferenceDrawer Z/t table, Alt+F Focus Tunnel, Labs & Exam Arena', () => {
+  it('launches MAT1052 Probability, verifies ReferenceDrawer Z/t table, Alt+F Focus Tunnel, Labs & Exam Arena', async () => {
     render(<App />);
 
     // Both IS2099 and MAT1052 have active "Tham gia học phần" buttons on Home
@@ -84,7 +84,7 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
 
     // Lesson 1.1 of MAT1052 loads cleanly
     expect(
-      screen.getByRole('heading', {
+      await screen.findByRole('heading', {
         name: /Câu hỏi Thống kê & Phân loại Dữ liệu/i,
       }),
     ).toBeInTheDocument();
@@ -108,19 +108,24 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     ).toBeInTheDocument();
 
     // Open MAT1052 ReferenceDrawer & switch to Z/t table tab
-    fireEvent.click(screen.getByRole('button', { name: /Sổ tay Ký hiệu/i }));
+    const matRefBtn = screen.getByRole('button', { name: /Sổ tay Ký hiệu/i });
+    matRefBtn.focus();
+    fireEvent.click(matRefBtn);
     expect(screen.getByText(/MAT1052 · Sổ tay Công thức/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Bảng tra Z & Student-t/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Bảng tra Z & Student-t/i }));
     expect(screen.getAllByText(/1\.960/i).length).toBeGreaterThanOrEqual(1);
     fireEvent.click(screen.getByRole('button', { name: /Đóng sổ tay/i }));
+    await waitFor(() => {
+      expect(document.activeElement).toBe(matRefBtn);
+    });
 
     // Labs page loads all 4 stats engines
-    fireEvent.click(screen.getAllByRole('button', { name: /Phòng Lab/i })[0]);
-    expect(screen.getByRole('button', { name: /Cây Bayes & Lưới 1\.000 người/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /^Phòng Lab$/i }));
+    expect(await screen.findByRole('button', { name: /Cây Bayes & Lưới 1\.000 người/i })).toBeInTheDocument();
 
     // Exam Arena loads MAT1052-DE01
-    fireEvent.click(screen.getAllByRole('button', { name: /Luyện đề/i })[0]);
-    expect(screen.getByText(/MAT1052-DE01/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /^Luyện đề$/i }));
+    expect(await screen.findByText(/MAT1052-DE01/i)).toBeInTheDocument();
   });
 
   it('saves a written-only attempt and renders its history', () => {
@@ -342,17 +347,17 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     expect(screen.getByText(/Đã nắm vững/i)).toBeVisible();
   });
 
-  it('launches INT2210 and saves a written final from the normal routes', () => {
+  it('launches INT2210 and saves a written final from the normal routes', async () => {
     render(<App />);
 
     const courseButtons = screen.getAllByRole('button', { name: /Tham gia học phần/i });
     expect(courseButtons.length).toBeGreaterThanOrEqual(3);
     fireEvent.click(courseButtons[2]);
 
-    expect(screen.getByText('15:00')).toBeVisible();
+    expect(await screen.findByText('15:00')).toBeVisible();
 
     fireEvent.click(screen.getByRole('button', { name: /Sổ tay Ký hiệu/i }));
-    const bigOButton = screen.getByRole('button', {
+    const bigOButton = screen.getByRole('tab', {
       name: 'Bảng tra Big-O & Chọn Cấu trúc dữ liệu UET',
     });
     expect(bigOButton).toBeVisible();
@@ -360,7 +365,7 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     expect(screen.getAllByText(/Insertion Sort/i).length).toBeGreaterThanOrEqual(1);
     fireEvent.click(screen.getByRole('button', { name: /Đóng sổ tay/i }));
 
-    fireEvent.click(screen.getAllByRole('button', { name: /Phòng Lab/i })[0]);
+    fireEvent.click(screen.getByRole('tab', { name: /^Phòng Lab$/i }));
     const expectedLabNames = [
       'Stack, Queue & Độ phức tạp',
       'Sắp xếp & Binary Heap',
@@ -368,7 +373,7 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
       'Đồ thị',
     ];
     for (const label of expectedLabNames) {
-      expect(screen.getByRole('button', { name: new RegExp(label, 'i') })).toBeVisible();
+      expect(await screen.findByRole('button', { name: new RegExp(label, 'i') })).toBeVisible();
     }
 
     fireEvent.click(screen.getByRole('button', { name: /Đồ thị/i }));
@@ -379,8 +384,8 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
       true,
     );
 
-    fireEvent.click(screen.getAllByRole('button', { name: /Luyện đề/i })[0]);
-    expect(screen.getByText(/Đề thi Tự luận Chuẩn Đề In.*10\.0/)).toBeVisible();
+    fireEvent.click(screen.getByRole('tab', { name: /^Luyện đề$/i }));
+    expect(await screen.findByText(/Đề thi Tự luận Chuẩn Đề In.*10\.0/)).toBeVisible();
     expect(screen.queryByText(/Phần I\. Trắc nghiệm/)).toBeNull();
 
     fireEvent.click(screen.getAllByRole('button', { name: /Xem lời giải LaTeX/i })[0]);
@@ -396,7 +401,7 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
       writtenTotal: 10,
     });
 
-    fireEvent.click(screen.getAllByRole('button', { name: /^Dashboard$/i })[0]);
+    fireEvent.click(screen.getByRole('tab', { name: /^Tiến độ$/i }));
     expect(screen.getByText(/TL: 0\.25\/10đ/)).toBeVisible();
   });
 
@@ -508,7 +513,7 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     expect(totalCountReopen).toBe(1);
   });
 
-  it('records 0 -> 1 -> 1 -> 1 dailyActivityByDate on INT2210 2.3 step 2 trace across first submit, resubmit, and reload in real App', () => {
+  it('records 0 -> 1 -> 1 -> 1 dailyActivityByDate on INT2210 2.3 step 2 trace across first submit, resubmit, and reload in real App', async () => {
     const readActivityTotal = () => {
       const st = JSON.parse(window.localStorage.getItem(HUB_STORAGE_KEY) || '{}') as HubState;
       return Object.values(st.dailyActivityByDate ?? {}).reduce((a, b) => a + b, 0);
@@ -543,7 +548,7 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     const view1 = render(<App />);
     expect(readActivityTotal()).toBe(0);
 
-    const input = screen.getByRole('textbox', { name: 'Dãy trạng thái' });
+    const input = await screen.findByRole('textbox', { name: 'Dãy trạng thái' });
     const submitBtn = screen.getByRole('button', { name: /Kiểm tra đáp án/i });
 
     fireEvent.change(input, { target: { value: '1 2' } });
@@ -580,7 +585,7 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     expect(readActivityTotal()).toBe(2);
   });
 
-  it('launches VLDC2 and writes a single completion plus a written-only attempt', () => {
+  it('launches VLDC2 and writes a single completion plus a written-only attempt', async () => {
     const readActivityTotal = () => {
       const st = JSON.parse(window.localStorage.getItem(HUB_STORAGE_KEY) || '{}') as HubState;
       return Object.values(st.dailyActivityByDate ?? {}).reduce((a, b) => a + b, 0);
@@ -594,36 +599,36 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
       within(epnCard as HTMLElement).getByRole('button', { name: /Tham gia học phần/i }),
     );
 
-    expect(screen.getByText(/UET · EPN1096/i)).toBeVisible();
+    expect(screen.getAllByText(/EPN1096/i).length).toBeGreaterThanOrEqual(1);
 
     // Reference button preserves accessible name on all viewports including mobile (<640px)
-    const refBtn = screen.getByRole('button', { name: /Sổ tay Ký hiệu/i });
+    const refBtn = await screen.findByRole('button', { name: /Sổ tay Ký hiệu/i });
     expect(refBtn).toHaveAttribute('aria-label', 'Sổ tay Ký hiệu');
 
     // Reference drawer tab "Đổi đơn vị & Chọn công thức"
     fireEvent.click(refBtn);
-    const unitsTab = screen.getByRole('button', { name: /Đổi đơn vị & Chọn công thức/i });
+    const unitsTab = screen.getByRole('tab', { name: /Đổi đơn vị & Chọn công thức/i });
     expect(unitsTab).toBeVisible();
     fireEvent.click(unitsTab);
     expect(screen.getAllByText(/Quy ước dấu/i).length).toBeGreaterThanOrEqual(1);
     fireEvent.click(screen.getByRole('button', { name: /Đóng sổ tay/i }));
 
     // All 4 physics labs
-    fireEvent.click(screen.getAllByRole('button', { name: /Phòng Lab/i })[0]);
+    fireEvent.click(screen.getByRole('tab', { name: /^Phòng Lab$/i }));
     for (const label of [
       'Điện tĩnh (Coulomb · Gauss · Tụ)',
       'Mạch điện DC/AC & Quá độ',
       'Từ trường, Cảm ứng & Sóng EM',
       'Quang học & Hiệu ứng Quang điện',
     ]) {
-      const btn = screen.getByRole('button', { name: label });
+      const btn = await screen.findByRole('button', { name: label });
       expect(btn).toBeVisible();
       fireEvent.click(btn);
     }
 
     // Written-only DE01 attempt with Q1 +0.25 self-grading
-    fireEvent.click(screen.getAllByRole('button', { name: /Luyện đề/i })[0]);
-    expect(screen.getByText(/EPN1096-DE01/i)).toBeVisible();
+    fireEvent.click(screen.getByRole('tab', { name: /^Luyện đề$/i }));
+    expect(await screen.findByText(/EPN1096-DE01/i)).toBeVisible();
     expect(screen.queryByText(/Phần I\. Trắc nghiệm/)).toBeNull();
 
     const q1Heading = screen.getByText(/Câu 1 · Chồng chất trường/i);
@@ -677,7 +682,7 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     ) as HubState;
     expect(storedAfterSecond.examAttempts).toHaveLength(2);
 
-    fireEvent.click(screen.getAllByRole('button', { name: /^Dashboard$/i })[0]);
+    fireEvent.click(screen.getByRole('tab', { name: /^Tiến độ$/i }));
     const writtenHistoryBadges = screen.getAllByText(/TL: 0\.25\/10đ/);
     expect(writtenHistoryBadges).toHaveLength(2);
     expect(writtenHistoryBadges[0]).toBeVisible();
@@ -754,7 +759,7 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     );
 
     // Learn phase: 2-mode reading -> per-block pop-out TipTap write -> Groq mock grade across 4 blocks -> Complete
-    expect(screen.getByRole('button', { name: /Bản gốc đầy đủ \(LaTeX\)/i })).toHaveAttribute(
+    expect(await screen.findByRole('button', { name: /Bản gốc đầy đủ \(LaTeX\)/i })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -863,14 +868,14 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     expect(readActivityTotal()).toBe(1);
 
     // Switch to Labs -> pick Câu 5 -> verify activity does NOT increase
-    fireEvent.click(screen.getAllByRole('button', { name: /Phòng Lab/i })[0]);
-    fireEvent.click(screen.getByRole('button', { name: /^Câu 5$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Phòng Lab$/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Câu 5$/i }));
     expect(screen.getByText(/Bản đồ trí nhớ hình ảnh/i)).toBeInTheDocument();
     expect(readActivityTotal()).toBe(1);
 
     // Switch to Exams -> start 2/9 attempt -> write Q1 in TipTap -> submit -> self-grade -> save -> check Dashboard
-    fireEvent.click(screen.getAllByRole('button', { name: /Luyện đề/i })[0]);
-    fireEvent.click(screen.getByRole('button', { name: /Bắt đầu làm đề/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Luyện đề$/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Bắt đầu làm đề/i }));
     const examTextboxes = screen.getAllByRole('textbox');
     await act(async () => {
       const p = examTextboxes[0].querySelector('p') ?? examTextboxes[0];
@@ -887,7 +892,7 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận điểm tự chấm/i }));
     fireEvent.click(screen.getByRole('button', { name: /Lưu kết quả/i }));
 
-    fireEvent.click(screen.getAllByRole('button', { name: /^Dashboard$/i })[0]);
+    fireEvent.click(screen.getByRole('tab', { name: /^Tiến độ$/i }));
     expect(screen.getByText(/cnxhkh-random/i)).toBeInTheDocument();
     const finalHub = JSON.parse(window.localStorage.getItem(HUB_STORAGE_KEY) || '{}') as HubState;
     expect(finalHub.examAttempts).toHaveLength(1);
@@ -901,4 +906,407 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     fetchSpy.mockRestore();
     app2.unmount();
   }, 15_000);
+
+  it('keeps-shell-mounted-while-routing and verifies valid aria-controls across all 5 Tab Bar routes + theme reload persistence', () => {
+    const view1 = render(<App />);
+
+    const shellEl = screen.getByTestId('liqui-app-shell');
+    const navEl = screen.getByRole('navigation', { name: /Điều hướng phân khu STUDYHUB/i });
+
+    const assertAllTabPanelsUniqueAndPresent = () => {
+      const currentNav = screen.getByRole('navigation', { name: /Điều hướng phân khu STUDYHUB/i });
+      const currentTabs = within(currentNav).getAllByRole('tab');
+      expect(currentTabs).toHaveLength(5);
+      for (const tab of currentTabs) {
+        const panelId = tab.getAttribute('aria-controls');
+        expect(panelId).toBeTruthy();
+        const matches = document.querySelectorAll(`[id="${panelId}"]`);
+        expect(matches).toHaveLength(1);
+        const isSelected = tab.getAttribute('aria-selected') === 'true';
+        expect(matches[0].hasAttribute('hidden')).toBe(!isSelected);
+      }
+    };
+
+    assertAllTabPanelsUniqueAndPresent();
+
+    fireEvent.click(screen.getByRole('tab', { name: /^Tiến độ$/i }));
+    expect(screen.getByTestId('liqui-app-shell')).toBe(shellEl);
+    expect(screen.getByRole('navigation', { name: /Điều hướng phân khu STUDYHUB/i })).toBe(navEl);
+    assertAllTabPanelsUniqueAndPresent();
+
+    fireEvent.click(screen.getByRole('tab', { name: /^Học tập$/i }));
+    expect(screen.getByTestId('liqui-app-shell')).toBe(shellEl);
+    assertAllTabPanelsUniqueAndPresent();
+
+    fireEvent.click(screen.getByRole('tab', { name: /^Phòng Lab$/i }));
+    expect(screen.getByTestId('liqui-app-shell')).toBe(shellEl);
+    assertAllTabPanelsUniqueAndPresent();
+
+    fireEvent.click(screen.getByRole('tab', { name: /^Luyện đề$/i }));
+    expect(screen.getByTestId('liqui-app-shell')).toBe(shellEl);
+    assertAllTabPanelsUniqueAndPresent();
+
+    // Rapid consecutive switches keep every tab aria-controls target unique and present
+    fireEvent.click(screen.getByRole('tab', { name: /^Trang chủ$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Tiến độ$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Học tập$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Phòng Lab$/i }));
+    assertAllTabPanelsUniqueAndPresent();
+
+    // Selecting dark theme via ToggleGroup persists through reload
+    fireEvent.click(screen.getByRole('button', { name: /Chế độ Tối/i }));
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    // Re-clicking active theme option keeps it pressed
+    fireEvent.click(screen.getByRole('button', { name: /Chế độ Tối/i }));
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    view1.unmount();
+
+    const storedProgress = JSON.parse(window.localStorage.getItem(PROGRESS_STORAGE_KEY) || '{}');
+    expect(storedProgress.theme).toBe('dark');
+    render(<App />);
+    expect(screen.getByRole('button', { name: /Chế độ Tối/i })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('global-course-select-changes-course updates activeCourseId across app scenes', async () => {
+    render(<App />);
+
+    const selectTrigger = screen.getByTestId('global-course-select');
+    fireEvent.mouseDown(selectTrigger);
+    fireEvent.click(selectTrigger);
+    const option = await screen.findByRole('option', { name: /Xác suất Thống kê/i });
+    fireEvent.pointerDown(option);
+    fireEvent.click(option);
+
+    const storedHub = JSON.parse(window.localStorage.getItem(HUB_STORAGE_KEY) || '{}') as HubState;
+    expect(storedHub.activeCourseId).toBe('mat1052');
+
+    fireEvent.click(screen.getByRole('tab', { name: /^Học tập$/i }));
+    expect(
+      await screen.findByRole('heading', { name: /Câu hỏi Thống kê & Phân loại Dữ liệu/i }),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps-learn-mounted-when-focus-hides-chrome preserves exact Learn subtree instance across Alt+F', async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('tab', { name: /^Học tập$/i }));
+    const lessonHeadingBefore = await screen.findByRole('heading', {
+      name: /Dữ liệu, CSDL, Hệ QTCSDL & Nỗi đau của Tệp phẳng/i,
+    });
+
+    // Enable Focus Tunnel -> shell chrome hides while Learn subtree stays mounted
+    fireEvent.keyDown(window, { key: 'f', altKey: true });
+    expect(
+      screen.queryByRole('navigation', { name: /Điều hướng phân khu STUDYHUB/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', {
+        name: /Dữ liệu, CSDL, Hệ QTCSDL & Nỗi đau của Tệp phẳng/i,
+      }),
+    ).toBe(lessonHeadingBefore);
+
+    // Disable Focus Tunnel -> chrome returns cleanly without remounting Learn
+    fireEvent.keyDown(window, { key: 'f', altKey: true });
+    expect(
+      screen.getByRole('navigation', { name: /Điều hướng phân khu STUDYHUB/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', {
+        name: /Dữ liệu, CSDL, Hệ QTCSDL & Nỗi đau của Tệp phẳng/i,
+      }),
+    ).toBe(lessonHeadingBefore);
+  });
+
+  it('command-palette-focus-and-keyboard navigates options with arrows, runs once on Enter, and restores focus on Escape', async () => {
+    render(<App />);
+
+    const searchBtn = screen.getByTestId('shell-search-trigger');
+    searchBtn.focus();
+    fireEvent.click(searchBtn);
+
+    const dialog = await screen.findByRole('dialog', { name: /Tìm kiếm nhanh STUDYHUB/i });
+    const searchInput = within(dialog).getByRole('combobox');
+    expect(searchInput).toBeInTheDocument();
+    expect(searchInput).toHaveAttribute('aria-controls');
+    expect(searchInput).toHaveAttribute('aria-expanded', 'true');
+    const firstActiveId = searchInput.getAttribute('aria-activedescendant');
+    expect(firstActiveId).toBeTruthy();
+
+    // All command options stay out of sequential Tab order (tabIndex=-1)
+    const initialOptions = within(dialog).getAllByRole('option');
+    expect(initialOptions.length).toBeGreaterThan(0);
+    expect(initialOptions.every((opt) => opt.getAttribute('tabindex') === '-1')).toBe(true);
+
+    // ArrowUp wraps to last option and updates aria-activedescendant
+    fireEvent.keyDown(searchInput, { key: 'ArrowUp' });
+    const wrappedActiveId = searchInput.getAttribute('aria-activedescendant');
+    expect(wrappedActiveId).toBeTruthy();
+    expect(wrappedActiveId).not.toBe(firstActiveId);
+
+    // Empty search query removes dangling aria-controls / aria-activedescendant and ignores Enter
+    fireEvent.change(searchInput, { target: { value: 'xyzzy-absent-studyhub' } });
+    expect(within(dialog).getByRole('status')).toHaveTextContent(/Không tìm thấy mục phù hợp/i);
+    expect(searchInput).toHaveAttribute('aria-expanded', 'false');
+    expect(searchInput).not.toHaveAttribute('aria-controls');
+    expect(searchInput).not.toHaveAttribute('aria-activedescendant');
+    fireEvent.keyDown(searchInput, { key: 'Enter' });
+    expect(screen.getByRole('dialog', { name: /Tìm kiếm nhanh STUDYHUB/i })).toBeInTheDocument();
+
+    // Clearing query restores listbox, aria-controls, aria-activedescendant, and arrow navigation
+    fireEvent.change(searchInput, { target: { value: '' } });
+    expect(searchInput).toHaveAttribute('aria-expanded', 'true');
+    const restoredControls = searchInput.getAttribute('aria-controls');
+    expect(restoredControls).toBeTruthy();
+    expect(document.querySelectorAll(`#${CSS.escape(restoredControls!)}`)).toHaveLength(1);
+    fireEvent.keyDown(searchInput, { key: 'ArrowDown' });
+    expect(searchInput.getAttribute('aria-activedescendant')).toContain('-opt-1');
+
+    // Filter to Dashboard item, use ArrowDown + Enter -> executes once & closes
+    fireEvent.change(searchInput, { target: { value: 'Study Streak' } });
+    fireEvent.keyDown(searchInput, { key: 'Enter' });
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: /Tìm kiếm nhanh STUDYHUB/i })).not.toBeInTheDocument();
+    });
+    expect(screen.getByText(/Study Streak Toàn Hub/i)).toBeInTheDocument();
+
+    // Reopen from Home footer trigger -> execute Dashboard -> focus must NOT stay on document.body
+    fireEvent.click(screen.getByRole('tab', { name: /^Trang chủ$/i }));
+    const footerSearch = screen.getByRole('button', { name: /Tìm kiếm toàn Hub/i });
+    footerSearch.focus();
+    fireEvent.click(footerSearch);
+    const footerDlg = await screen.findByRole('dialog', { name: /Tìm kiếm nhanh STUDYHUB/i });
+    const footerInput = within(footerDlg).getByRole('combobox');
+    fireEvent.change(footerInput, { target: { value: 'Study Streak' } });
+    fireEvent.keyDown(footerInput, { key: 'Enter' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Tìm kiếm nhanh STUDYHUB/i })).not.toBeInTheDocument());
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+
+    // Reopen with Ctrl+K and press Escape -> closes cleanly
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    const dialog2 = await screen.findByRole('dialog', { name: /Tìm kiếm nhanh STUDYHUB/i });
+    expect(dialog2).toBeInTheDocument();
+    fireEvent.keyDown(within(dialog2).getByRole('combobox'), { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: /Tìm kiếm nhanh STUDYHUB/i })).not.toBeInTheDocument();
+    });
+  });
+
+  it('only-dashboard-progress-panel-changes-when-switching-viewed-course keeps global course, hero CTA, heatmap and history nodes unchanged', async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('tab', { name: /^Tiến độ$/i }));
+
+    const storedBefore = JSON.parse(window.localStorage.getItem(HUB_STORAGE_KEY) || '{}') as HubState;
+    expect(storedBefore.activeCourseId).toBe('is2099');
+
+    const spotlightCardBefore = screen.getByTestId('dashboard-hero-spotlight');
+    const orbitBefore = screen.getByTestId('dashboard-hero-orbit');
+    expect(orbitBefore).toHaveTextContent(/%/);
+    expect(orbitBefore).toHaveTextContent(/0\/31 bài đã học/i);
+    const heatmapCardBefore = screen.getByTestId('dashboard-heatmap-card');
+    const historyCardBefore = screen.getByTestId('dashboard-history-card');
+
+    // Switch local Dashboard tab to PHI1002 (6 modules) -> global course, hero, heatmap, history unchanged
+    const phiTab = screen.getByRole('tab', { name: /PHI1002/i });
+    fireEvent.click(phiTab);
+
+    const storedAfter = JSON.parse(window.localStorage.getItem(HUB_STORAGE_KEY) || '{}') as HubState;
+    expect(storedAfter.activeCourseId).toBe('is2099');
+    expect(screen.getByTestId('dashboard-hero-spotlight')).toBe(spotlightCardBefore);
+    expect(screen.getByTestId('dashboard-heatmap-card')).toBe(heatmapCardBefore);
+    expect(screen.getByTestId('dashboard-history-card')).toBe(historyCardBefore);
+    expect(screen.getByText(/Tiến độ từng Chặng — CNXHKH/i)).toBeVisible();
+
+    // Inactive IS2099 panel is inert & hidden from accessibility tree while height stays reserved
+    const panels = document.querySelectorAll('[data-panel-active]');
+    expect(panels.length).toBeGreaterThanOrEqual(2);
+    const activePanels = [...panels].filter((p) => p.getAttribute('data-panel-active') === 'true');
+    const inactivePanels = [...panels].filter((p) => p.getAttribute('data-panel-active') === 'false');
+    expect(activePanels).toHaveLength(1);
+    expect(inactivePanels.every((p) => p.hasAttribute('inert') && p.getAttribute('aria-hidden') === 'true')).toBe(true);
+
+    // Changing global header course syncs viewedCourseId back to new course
+    const selectTrigger = screen.getByTestId('global-course-select');
+    fireEvent.mouseDown(selectTrigger);
+    fireEvent.click(selectTrigger);
+    const matOption = await screen.findByRole('option', { name: /Xác suất Thống kê/i });
+    fireEvent.pointerDown(matOption);
+    fireEvent.click(matOption);
+    expect(screen.getByText(/Tiến độ từng Chặng — Xác suất Thống kê/i)).toBeVisible();
+
+    // Daily goal ToggleGroup changes target and preserves active selection on re-click
+    const goal10 = screen.getByRole('button', { name: /Mục tiêu 10 bước mỗi ngày/i });
+    fireEvent.click(goal10);
+    expect(JSON.parse(window.localStorage.getItem(HUB_STORAGE_KEY) || '{}').dailyGoalTarget).toBe(10);
+    fireEvent.click(goal10);
+    expect(JSON.parse(window.localStorage.getItem(HUB_STORAGE_KEY) || '{}').dailyGoalTarget).toBe(10);
+
+    // AlertDialog Reset Streak: Hủy preserves data, Xác nhận đặt lại resets cleanly
+    fireEvent.click(screen.getByRole('button', { name: /Đặt lại Streak/i }));
+    const resetDialog = await screen.findByRole('alertdialog');
+    fireEvent.click(within(resetDialog).getByRole('button', { name: /^Hủy$/i }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('button', { name: /Đặt lại Streak/i }));
+    const resetDialog2 = await screen.findByRole('alertdialog');
+    fireEvent.click(within(resetDialog2).getByRole('button', { name: /Xác nhận đặt lại/i }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(JSON.parse(window.localStorage.getItem(HUB_STORAGE_KEY) || '{}').streak.currentStreak).toBe(0);
+  });
+
+  it('preserves-workbench-across-mobile-pane-and-width-change retains exact editor instance and draft across pane switches & resize', async () => {
+    window.localStorage.setItem(
+      HUB_STORAGE_KEY,
+      JSON.stringify({
+        activeRoute: 'learn',
+        activeCourseId: 'cnxhkh',
+        focusMode: false,
+        streak: { currentStreak: 0, longestStreak: 0, lastStudyDate: null },
+        dailyActivityByDate: {},
+        dailyGoalTarget: 5,
+        examAttempts: [],
+      }),
+    );
+
+    render(<App />);
+
+    // Open block 0 TipTap editor and write draft
+    const [openBtn] = await screen.findAllByRole('button', { name: /Đã đọc xong · Mở box viết/i });
+    fireEvent.click(openBtn);
+    const editorsBefore = screen.getAllByRole('textbox');
+    expect(editorsBefore).toHaveLength(1);
+    const editorElBefore = editorsBefore[0];
+
+    await act(async () => {
+      const p = editorElBefore.querySelector('p') ?? editorElBefore;
+      p.textContent = 'Bản nháp giữ nguyên qua đổi tab mobile và resize';
+      fireEvent.input(editorElBefore);
+      await Promise.resolve();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    // Switch mobile tabs using Liqui Tabs (role="tab") and toggle viewport width across 1024px breakpoint
+    const workbenchTab = screen.getByRole('tab', { name: /Sơ đồ & Tổng điểm/i });
+    const storyTab = screen.getByRole('tab', { name: /Đọc & Viết theo phần/i });
+    expect(workbenchTab).toBeInTheDocument();
+    expect(storyTab).toBeInTheDocument();
+
+    // Bidirectional tab <-> tabpanel ARIA wiring on mobile SplitStudyWorkspace
+    for (const tabEl of [storyTab, workbenchTab]) {
+      const panelId = tabEl.getAttribute('aria-controls');
+      expect(panelId).toBeTruthy();
+      const targets = document.querySelectorAll(`#${CSS.escape(panelId!)}`);
+      expect(targets).toHaveLength(1);
+      expect(targets[0]).toHaveAttribute('role', 'tabpanel');
+      expect(tabEl.id).toBeTruthy();
+      expect(targets[0].getAttribute('aria-labelledby')).toContain(tabEl.id);
+    }
+
+    fireEvent.click(workbenchTab);
+    window.innerWidth = 390;
+    fireEvent(window, new Event('resize'));
+    expect(screen.getAllByRole('textbox')).toHaveLength(1);
+    expect(screen.getAllByRole('textbox')[0]).toBe(editorElBefore);
+
+    window.innerWidth = 1280;
+    fireEvent(window, new Event('resize'));
+    fireEvent.click(storyTab);
+    expect(screen.getAllByRole('textbox')).toHaveLength(1);
+    expect(screen.getAllByRole('textbox')[0]).toBe(editorElBefore);
+    expect(editorElBefore.textContent).toContain('Bản nháp giữ nguyên qua đổi tab mobile và resize');
+  });
+
+  it('uses keyboard-accessible Collapsible trigger (aria-expanded + Enter/Space) for Focus Mode completed micro-steps while keeping Predict-Then-Reveal', async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Tham gia học ngay/i }));
+
+    // Complete Step 1 of IS2099 Lesson 1.1 to advance to Step 2
+    fireEvent.click(await screen.findByRole('button', { name: /Tiếp tục bước tiếp theo/i }));
+    expect(screen.getAllByText(/Bước 2\//i).length).toBeGreaterThanOrEqual(1);
+
+    // Enable Focus Mode (Alt+F) -> Step 1 collapses into a focusable Collapsible button with aria-expanded="false"
+    fireEvent.keyDown(window, { key: 'f', altKey: true });
+
+    const reopenBtn = screen.getByRole('button', { name: /Bước 1.*Mở lại/i });
+    expect(reopenBtn).toHaveAttribute('aria-expanded', 'false');
+    reopenBtn.focus();
+    expect(document.activeElement).toBe(reopenBtn);
+
+    // Enter expands CollapsiblePanel and keeps Focus Mode trigger semantic state
+    fireEvent.keyDown(reopenBtn, { key: 'Enter' });
+    await waitFor(() => {
+      expect(reopenBtn).toHaveAttribute('aria-expanded', 'true');
+    });
+    // Space toggles it collapsed again
+    fireEvent.keyDown(reopenBtn, { key: ' ', code: 'Space' });
+    fireEvent.keyUp(reopenBtn, { key: ' ', code: 'Space' });
+    await waitFor(() => {
+      expect(reopenBtn).toHaveAttribute('aria-expanded', 'false');
+    });
+  });
+
+  it('syncs TopStudyBar Toolbar tabstop across 1440px <-> 320px resize and includes Học dẫn dắt in arrow roving focus', async () => {
+    window.innerWidth = 1440;
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Tham gia học ngay/i }));
+
+    const refBtn = await screen.findByTestId('open-reference-drawer-btn');
+    expect(refBtn.className).toContain('min-w-[44px]');
+    expect(refBtn.className).toContain('min-h-[44px]');
+
+    // ArrowLeft from Sổ tay Ký hiệu -> Đặt lại tiến độ -> Học dẫn dắt
+    await act(async () => {
+      refBtn.focus();
+    });
+    await waitFor(() => expect(refBtn).toHaveAttribute('tabindex', '0'));
+    fireEvent.keyDown(refBtn, { key: 'ArrowLeft' });
+    const resetBtn = screen.getByRole('button', { name: /Đặt lại tiến độ/i });
+    await waitFor(() => expect(document.activeElement).toBe(resetBtn));
+
+    fireEvent.keyDown(resetBtn, { key: 'ArrowLeft' });
+    const guidedBtn = screen.getByRole('button', { name: /Học dẫn dắt/i });
+    await waitFor(() => expect(document.activeElement).toBe(guidedBtn));
+    expect(guidedBtn).toHaveAttribute('aria-pressed', 'false');
+
+    // Space / click toggles Học dẫn dắt once and keeps pressed state
+    fireEvent.click(guidedBtn);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Ôn thi tự do: Bật/i })).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    // Move toolbar tabstop to Đặt lại tiến độ, then shrink to 320px -> tabstop must sync to Sổ tay Ký hiệu
+    await act(async () => {
+      resetBtn.focus();
+    });
+    await waitFor(() => expect(resetBtn).toHaveAttribute('tabindex', '0'));
+    await act(async () => {
+      window.innerWidth = 320;
+      fireEvent(window, new Event('resize'));
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /Đặt lại tiến độ/i })).toBeNull();
+      expect(refBtn).toHaveAttribute('tabindex', '0');
+    });
+
+    // Resize back to 1440px -> desktop toolbar buttons return and ArrowLeft reaches them again
+    await act(async () => {
+      window.innerWidth = 1440;
+      fireEvent(window, new Event('resize'));
+    });
+    const resetBtnRestored = await screen.findByRole('button', { name: /Đặt lại tiến độ/i });
+    await act(async () => {
+      refBtn.focus();
+    });
+    await waitFor(() => expect(refBtn).toHaveAttribute('tabindex', '0'));
+    fireEvent.keyDown(refBtn, { key: 'ArrowLeft' });
+    await waitFor(() => expect(document.activeElement).toBe(resetBtnRestored));
+
+    // Close button in ReferenceDrawer keeps 44x44 mobile hit target classes
+    fireEvent.click(refBtn);
+    const closeBtn = await screen.findByRole('button', { name: /Đóng sổ tay/i });
+    expect(closeBtn.className).toContain('min-w-[44px]');
+    expect(closeBtn.className).toContain('min-h-[44px]');
+  });
 });

@@ -119,9 +119,6 @@ export default defineConfig({
             return 'motion';
           }
           if (id.includes('node_modules/lucide-react')) return 'icons';
-          if (id.includes('node_modules/konsta') || id.includes('@nkzw/liquid-glass')) {
-            return 'glass-ui';
-          }
           if (
             id.includes('/src/curriculum/') ||
             id.includes('\\src\\curriculum\\') ||
@@ -139,5 +136,10 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/testSetup.ts'],
     css: false,
+    server: {
+      deps: {
+        inline: ['@liqui-design/glass'],
+      },
+    },
   },
 });

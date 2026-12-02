@@ -1,15 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowRight,
-  BookOpen,
-  CheckCircle2,
-  Eye,
-  FileText,
-  Lightbulb,
-  RotateCcw,
-  Send,
-  Sparkles,
-} from 'lucide-react';
+  ArrowRightIcon,
+  CheckCircledIcon,
+  EyeOpenIcon,
+  FileTextIcon,
+  LightningBoltIcon,
+  PaperPlaneIcon,
+  ReaderIcon,
+  ResetIcon,
+  StarIcon,
+} from '@radix-ui/react-icons';
+import { Button } from '@/components/ui/liqui/button';
+import { Toggle } from '@/components/ui/liqui/toggle';
+import { ToggleGroup } from '@/components/ui/liqui/toggle-group';
 import { getCriteriaForBlock } from '../../domain/essay/rubric';
 import type {
   EssayBlock,
@@ -30,6 +33,7 @@ import {
   writePracticeDraft,
 } from '../../platform/essay/practiceDraft';
 import { RichText } from '../common/RichText';
+import { Surface } from '../common/Surface';
 import { SplitStudyWorkspace } from '../layout/SplitStudyWorkspace';
 import { EssayRubricFeedback } from './EssayRubricFeedback';
 import { RichEssayEditor } from './RichEssayEditor';
@@ -135,6 +139,26 @@ function renderHighlightedSegments(
   }
 
   return nodes;
+}
+
+function renderMnemonicImageBox(block: EssayBlock) {
+  if (!block.mnemonicImage) return null;
+  return (
+    <div
+      className="rounded-lg overflow-hidden border"
+      style={{
+        backgroundColor: '#FAF8F3',
+        borderColor: 'var(--coach-border)',
+      }}
+    >
+      <img
+        src={block.mnemonicImage}
+        alt={`Minh họa nhớ ảnh: ${block.mnemonic}`}
+        loading="lazy"
+        className="w-full max-h-56 object-contain mx-auto block"
+      />
+    </div>
+  );
 }
 
 function getBlockDraft(draft: EssayPracticeDraft, blockId: string): EssayBlockDraft {
@@ -546,48 +570,27 @@ export const EssayRecallWorkspace: React.FC<EssayRecallWorkspaceProps> = ({
           </span>
         </div>
 
-        {/* 2-mode reading switcher */}
-        <div
-          role="group"
+        {/* 2-mode reading switcher (single-value Liqui ToggleGroup) */}
+        <ToggleGroup
           aria-label="Chế độ xem tài liệu"
-          className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl border"
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-subtle)',
+          value={[draft.readingMode]}
+          onValueChange={(values) => {
+            const next = values[0];
+            if (next === 'full' || next === 'summary') {
+              handleSetReadingMode(next);
+            }
           }}
         >
-          <button
-            type="button"
-            aria-pressed={draft.readingMode === 'full'}
-            onClick={() => handleSetReadingMode('full')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors"
-            style={{
-              backgroundColor:
-                draft.readingMode === 'full' ? 'var(--accent-primary)' : 'transparent',
-              color:
-                draft.readingMode === 'full' ? '#FFFFFF' : 'var(--text-secondary)',
-            }}
-          >
-            <FileText className="w-3.5 h-3.5" />
+          <Toggle value="full" className="min-h-[36px] text-xs font-semibold cursor-pointer">
+            <FileTextIcon className="w-3.5 h-3.5" aria-hidden />
             <span>Bản gốc đầy đủ (LaTeX)</span>
-          </button>
+          </Toggle>
 
-          <button
-            type="button"
-            aria-pressed={draft.readingMode === 'summary'}
-            onClick={() => handleSetReadingMode('summary')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors"
-            style={{
-              backgroundColor:
-                draft.readingMode === 'summary' ? 'var(--accent-primary)' : 'transparent',
-              color:
-                draft.readingMode === 'summary' ? '#FFFFFF' : 'var(--text-secondary)',
-            }}
-          >
-            <BookOpen className="w-3.5 h-3.5" />
+          <Toggle value="summary" className="min-h-[36px] text-xs font-semibold cursor-pointer">
+            <ReaderIcon className="w-3.5 h-3.5" aria-hidden />
             <span>Tóm tắt nhớ ảnh</span>
-          </button>
-        </div>
+          </Toggle>
+        </ToggleGroup>
       </div>
 
       {/* Per-block Reading OR Popped-out Writing Box */}
@@ -606,7 +609,7 @@ export const EssayRecallWorkspace: React.FC<EssayRecallWorkspaceProps> = ({
             : 0;
 
           return (
-            <article
+            <Surface
               key={block.id}
               ref={(el) => {
                 readingBlockRefs.current[block.id] = el;
@@ -682,32 +685,32 @@ export const EssayRecallWorkspace: React.FC<EssayRecallWorkspaceProps> = ({
                       </p>
 
                       <div
-                        className="rounded-xl p-2.5 border text-xs flex items-start gap-2"
+                        className="rounded-xl p-2.5 border text-xs space-y-2.5"
                         style={{
                           backgroundColor: 'var(--coach-bg)',
                           borderColor: 'var(--coach-border)',
                           color: 'var(--coach-text)',
                         }}
                       >
-                        <Lightbulb className="w-4 h-4 mt-0.5 shrink-0" />
-                        <span>{block.mnemonic}</span>
+                        {renderMnemonicImageBox(block)}
+                        <div className="flex items-start gap-2">
+                          <LightningBoltIcon className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />
+                          <span>{block.mnemonic}</span>
+                        </div>
                       </div>
                     </div>
                   )}
 
                   <div className="pt-1">
-                    <button
+                    <Button
                       type="button"
+                      variant="accent"
                       onClick={() => handleOpenBlockEditor(block.id)}
-                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold cursor-pointer"
-                      style={{
-                        backgroundColor: 'var(--accent-primary)',
-                        color: '#FFFFFF',
-                      }}
+                      className="w-full min-h-[44px] font-bold cursor-pointer"
                     >
                       <span>Đã đọc xong · Mở box viết</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
+                      <ArrowRightIcon className="w-4 h-4" aria-hidden />
+                    </Button>
                   </div>
                 </div>
               ) : (
@@ -749,7 +752,7 @@ export const EssayRecallWorkspace: React.FC<EssayRecallWorkspaceProps> = ({
                           color: isPeeking ? 'var(--coach-text)' : 'var(--text-secondary)',
                         }}
                       >
-                        <Eye className="w-3.5 h-3.5" />
+                        <EyeOpenIcon className="w-3.5 h-3.5" aria-hidden />
                         <span>{isPeeking ? 'Đóng xem nhanh' : 'Xem lại 3 giây'}</span>
                       </button>
 
@@ -763,7 +766,7 @@ export const EssayRecallWorkspace: React.FC<EssayRecallWorkspaceProps> = ({
                           color: 'var(--text-secondary)',
                         }}
                       >
-                        <BookOpen className="w-3.5 h-3.5" />
+                        <ReaderIcon className="w-3.5 h-3.5" aria-hidden />
                         <span>Mở lại bản đọc</span>
                       </button>
                     </div>
@@ -789,7 +792,7 @@ export const EssayRecallWorkspace: React.FC<EssayRecallWorkspaceProps> = ({
                   {/* 3-second transient peek */}
                   {isPeeking && (
                     <div
-                      className="rounded-xl p-3 border space-y-1.5 text-xs"
+                      className="rounded-xl p-3 border space-y-2 text-xs"
                       style={{
                         backgroundColor: 'var(--coach-bg)',
                         borderColor: 'var(--coach-border)',
@@ -804,6 +807,7 @@ export const EssayRecallWorkspace: React.FC<EssayRecallWorkspaceProps> = ({
                           <p>{block.reading}</p>
                         )}
                       </div>
+                      {renderMnemonicImageBox(block)}
                       <p className="italic">{block.mnemonic}</p>
                     </div>
                   )}
@@ -825,7 +829,7 @@ export const EssayRecallWorkspace: React.FC<EssayRecallWorkspaceProps> = ({
                         Nội dung phần này sẽ gửi tới Groq khi bạn bấm Chấm phần này.
                       </span>
                       <span
-                        className="font-mono tabular-nums"
+                        className="tabular-nums"
                         style={{ color: 'var(--text-muted)' }}
                       >
                         {wordCount} từ · {bd.answerText.length} ký tự
@@ -864,58 +868,48 @@ export const EssayRecallWorkspace: React.FC<EssayRecallWorkspaceProps> = ({
                         }}
                       >
                         <span className="flex-1 min-w-0">{errorMsg}</span>
-                        <button
+                        <Button
                           type="button"
+                          variant="glass"
+                          size="sm"
                           onClick={() => handleGradeBlockWithGroq(block)}
                           disabled={isGradingThis}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer"
-                          style={{
-                            backgroundColor: 'var(--bg-surface)',
-                            borderColor: 'var(--coach-border)',
-                            color: 'var(--text-primary)',
-                          }}
+                          className="cursor-pointer"
                         >
-                          <RotateCcw className="w-3.5 h-3.5" />
+                          <ResetIcon className="w-3.5 h-3.5" aria-hidden />
                           <span>Thử lại</span>
-                        </button>
+                        </Button>
                       </div>
                     )}
 
                     <div className="flex flex-wrap items-center gap-2">
-                      <button
+                      <Button
                         type="button"
+                        variant="accent"
                         onClick={() => handleGradeBlockWithGroq(block)}
                         disabled={isGradingThis}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-60"
-                        style={{
-                          backgroundColor: 'var(--accent-primary)',
-                          color: '#FFFFFF',
-                        }}
+                        className="font-bold cursor-pointer"
                       >
-                        <Send className="w-3.5 h-3.5" />
+                        <PaperPlaneIcon className="w-3.5 h-3.5" aria-hidden />
                         <span>
                           {isGradingThis ? 'Đang chấm...' : 'Chấm phần này với Groq'}
                         </span>
-                      </button>
+                      </Button>
 
-                      <button
+                      <Button
                         type="button"
+                        variant="glass"
                         onClick={() =>
                           setSelfOpenBlocks((prev) => ({
                             ...prev,
                             [block.id]: !prev[block.id],
                           }))
                         }
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border cursor-pointer"
-                        style={{
-                          backgroundColor: 'var(--bg-surface)',
-                          borderColor: 'var(--border-subtle)',
-                          color: 'var(--text-primary)',
-                        }}
+                        className="font-semibold cursor-pointer"
                       >
-                        <Sparkles className="w-3.5 h-3.5" />
+                        <StarIcon className="w-3.5 h-3.5" aria-hidden />
                         <span>Tự chấm phần này</span>
-                      </button>
+                      </Button>
                     </div>
                   </div>
 
@@ -934,7 +928,7 @@ export const EssayRecallWorkspace: React.FC<EssayRecallWorkspaceProps> = ({
                   )}
                 </div>
               )}
-            </article>
+            </Surface>
           );
         })}
       </div>
@@ -944,7 +938,7 @@ export const EssayRecallWorkspace: React.FC<EssayRecallWorkspaceProps> = ({
   const workbenchPane = (
     <div className="space-y-4">
       {/* Cumulative Progress & Completion Card */}
-      <div
+      <Surface
         className="rounded-2xl border p-4 space-y-3"
         style={{
           backgroundColor: 'var(--bg-surface)',
@@ -971,34 +965,35 @@ export const EssayRecallWorkspace: React.FC<EssayRecallWorkspaceProps> = ({
           </div>
 
           {onComplete && (
-            <button
+            <Button
               type="button"
+              variant="accent"
               disabled={!allBlocksCompleted || localCompleted}
               onClick={handleMarkLessonComplete}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              style={{
-                backgroundColor: localCompleted
-                  ? 'var(--success-bg)'
-                  : 'var(--accent-primary)',
-                borderColor: localCompleted
-                  ? 'var(--success-border)'
-                  : 'var(--accent-primary)',
-                color: localCompleted ? 'var(--success-text)' : '#FFFFFF',
-              }}
+              style={
+                localCompleted
+                  ? {
+                      backgroundColor: 'var(--success-bg)',
+                      color: 'var(--success-text)',
+                      border: '1px solid var(--success-border)',
+                    }
+                  : undefined
+              }
+              className="font-bold cursor-pointer"
             >
-              <CheckCircle2 className="w-4 h-4" />
+              <CheckCircledIcon className="w-4 h-4" aria-hidden />
               <span>{localCompleted ? 'Đã hoàn thành bài' : 'Hoàn thành bài'}</span>
-            </button>
+            </Button>
           )}
         </div>
 
         <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
           Học đến khối ý nào, bấm <strong>Đã đọc xong · Mở box viết</strong> ngay bên dưới khối đó để soạn thảo và chấm điểm trực tiếp phần nhỏ vừa đọc.
         </p>
-      </div>
+      </Surface>
 
       {/* SVG Image Memory Map & Interactive Block Navigator */}
-      <div
+      <Surface
         className="rounded-2xl border p-4 space-y-3"
         style={{
           backgroundColor: 'var(--bg-surface)',
@@ -1130,7 +1125,7 @@ export const EssayRecallWorkspace: React.FC<EssayRecallWorkspaceProps> = ({
             );
           })}
         </div>
-      </div>
+      </Surface>
     </div>
   );
 

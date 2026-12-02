@@ -83,4 +83,37 @@ if (typeof window !== 'undefined') {
       textProto.getBoundingClientRect = emptyRect;
     }
   }
+
+  // JSDOM omits CSS.supports and ResizeObserver used by Liqui Glass & Base UI controls.
+  const globalCss = (globalThis as { CSS?: { supports?: (...args: string[]) => boolean } }).CSS ?? {};
+  if (typeof globalCss.supports !== 'function') {
+    (globalThis as { CSS: { supports: (...args: string[]) => boolean } }).CSS = {
+      ...globalCss,
+      supports: () => false,
+    };
+  }
+  if (typeof globalThis.ResizeObserver === 'undefined') {
+    globalThis.ResizeObserver = class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+  }
+  if (typeof window.PointerEvent === 'undefined') {
+    window.PointerEvent = window.MouseEvent as unknown as typeof PointerEvent;
+    globalThis.PointerEvent = window.PointerEvent;
+  }
+  if (typeof window.matchMedia !== 'function') {
+    window.matchMedia = (query: string): MediaQueryList =>
+      ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      }) as MediaQueryList;
+  }
 }

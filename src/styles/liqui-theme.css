@@ -1,0 +1,197 @@
+@import "@liqui-design/glass/tokens.css";
+
+/* STUDYHUB × Liqui Design token mapping for Light, Dark & Portal roots */
+:root {
+  --lq-text: var(--text-primary);
+  --lq-text-dim: var(--text-secondary);
+  --lq-tint: var(--glass-bg-strong);
+  --lq-tint-deep: var(--bg-surface);
+  --lq-rim-hi: var(--glass-border);
+  --lq-rim-lo: var(--border-subtle);
+  --lq-shadow: var(--shadow-lg), var(--shadow-sm);
+  --lq-highlight: rgba(255, 255, 255, 0.58);
+  --lq-control: var(--bg-elevated);
+  --lq-control-rim: var(--border-strong);
+  --lq-accent: var(--accent-primary-hover);
+  --lq-accent-hover: #004fa8;
+  --lq-accent-fg: #ffffff;
+  --lq-danger: #c62828;
+  --lq-danger-hover: #a71d1d;
+  --lq-danger-text: var(--error-text);
+  --lq-scrim: rgba(15, 23, 42, 0.34);
+  --lq-aurora-a: var(--accent-primary);
+  --lq-aurora-b: color-mix(in srgb, var(--info-text) 55%, var(--accent-primary));
+}
+
+[data-theme="dark"],
+html.dark {
+  --lq-text: var(--text-primary);
+  --lq-text-dim: var(--text-secondary);
+  --lq-tint: var(--glass-bg-strong);
+  --lq-tint-deep: var(--bg-surface);
+  --lq-rim-hi: var(--glass-border);
+  --lq-rim-lo: var(--border-subtle);
+  --lq-shadow: 0 24px 60px rgba(2, 6, 23, 0.62), 0 4px 14px rgba(2, 6, 23, 0.36);
+  --lq-highlight: rgba(255, 255, 255, 0.16);
+  --lq-control: var(--bg-elevated);
+  --lq-control-rim: var(--border-strong);
+  --lq-accent: var(--accent-primary);
+  --lq-accent-hover: var(--accent-primary-hover);
+  --lq-accent-fg: var(--bg-canvas);
+  --lq-danger: #b91c1c;
+  --lq-danger-hover: #991b1b;
+  --lq-danger-text: var(--error-text);
+  --lq-scrim: rgba(2, 6, 23, 0.56);
+  --lq-aurora-a: var(--accent-primary);
+  --lq-aurora-b: color-mix(in srgb, var(--info-text) 65%, var(--accent-primary));
+}
+
+/* Ensure Base UI portals under body keep STUDYHUB typography */
+[data-base-ui-portal],
+.lq-portal-root {
+  font-family: var(--font-sans);
+  color: var(--lq-text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Reduced transparency accessibility fallback: genuinely opaque solid surfaces, zero blur/refraction */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --lq-tint: var(--bg-surface-solid);
+    --lq-tint-deep: var(--bg-surface-solid);
+    --lq-control: var(--bg-surface-solid);
+    --lq-scrim: rgba(15, 23, 42, 0.72);
+  }
+
+  [data-theme="dark"],
+  html.dark {
+    --lq-tint: var(--bg-surface-solid);
+    --lq-tint-deep: var(--bg-surface-solid);
+    --lq-control: var(--bg-surface-solid);
+    --lq-scrim: rgba(2, 6, 23, 0.82);
+  }
+
+  [class*="lq-"],
+  .lq-glass,
+  .lq-surface,
+  .liqui-glass,
+  .liqui-glass__backdrop,
+  .liqui-glass__refract,
+  [data-liqui-glass],
+  [data-liqui-backdrop],
+  [data-liqui-lens],
+  [class*="backdrop-blur"] {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .liqui-glass__backdrop,
+  .liqui-glass__refract {
+    display: none !important;
+  }
+
+  .liqui-glass {
+    background-color: var(--bg-surface-solid) !important;
+  }
+
+  .liqui-glass__tint {
+    opacity: 1 !important;
+    background: var(--bg-surface-solid) !important;
+  }
+
+  [data-liqui-lens="thumb"] {
+    background-color: var(--bg-surface-solid) !important;
+    border: 1px solid var(--border-strong) !important;
+    opacity: 1 !important;
+  }
+
+  [data-liqui-lens="pill"] {
+    background-color: color-mix(in srgb, var(--lq-accent) 18%, var(--bg-surface-solid)) !important;
+  }
+}
+
+.reduce-transparency {
+  --lq-tint: var(--bg-surface-solid);
+  --lq-tint-deep: var(--bg-surface-solid);
+  --lq-control: var(--bg-surface-solid);
+  --lq-scrim: rgba(15, 23, 42, 0.72);
+}
+
+[data-theme="dark"].reduce-transparency,
+html.dark.reduce-transparency {
+  --lq-tint: var(--bg-surface-solid);
+  --lq-tint-deep: var(--bg-surface-solid);
+  --lq-control: var(--bg-surface-solid);
+  --lq-scrim: rgba(2, 6, 23, 0.82);
+}
+
+.reduce-transparency [data-liqui-glass],
+.reduce-transparency [data-liqui-backdrop],
+.reduce-transparency [data-liqui-lens],
+.reduce-transparency [class*="backdrop-blur"],
+.reduce-transparency .liqui-glass,
+.reduce-transparency .liqui-glass__backdrop,
+.reduce-transparency .liqui-glass__refract,
+.reduce-transparency .lq-surface {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.reduce-transparency .liqui-glass__backdrop,
+.reduce-transparency .liqui-glass__refract {
+  display: none !important;
+}
+
+.reduce-transparency .liqui-glass {
+  background-color: var(--bg-surface-solid) !important;
+}
+
+.reduce-transparency .liqui-glass__tint {
+  opacity: 1 !important;
+  background: var(--bg-surface-solid) !important;
+}
+
+.reduce-transparency [data-liqui-lens="thumb"] {
+  background-color: var(--bg-surface-solid) !important;
+  border: 1px solid var(--border-strong) !important;
+  opacity: 1 !important;
+}
+
+.reduce-transparency [data-liqui-lens="pill"] {
+  background-color: color-mix(in srgb, var(--lq-accent) 18%, var(--bg-surface-solid)) !important;
+}
+
+/* Reduced motion: zero CSS transition & animation durations on actual animated Liqui primitives while keeping focus & keyboard */
+@media (prefers-reduced-motion: reduce) {
+  .lq-surface,
+  .lq-squircle,
+  [data-liqui-motion],
+  [data-liqui-backdrop],
+  [data-liqui-lens],
+  .liqui-glass,
+  .liqui-glass *,
+  [data-open],
+  [data-closed],
+  [data-starting-style],
+  [data-ending-style],
+  [role="listbox"],
+  [role="dialog"],
+  [role="alertdialog"],
+  [role="tooltip"],
+  [role="tablist"] *,
+  [role="toolbar"] *,
+  [aria-expanded],
+  [aria-expanded] *,
+  [data-panel-open],
+  [data-panel-open] *,
+  [role="switch"],
+  [role="switch"] *,
+  [role="slider"],
+  [role="slider"] * {
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
+}

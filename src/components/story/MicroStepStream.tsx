@@ -1,21 +1,27 @@
 import React, { useState } from 'react';
 import {
-  ArrowRight,
-  CheckCircle2,
-  ChevronDown,
-  Clock,
-  Compass,
-  Eye,
-  FlaskConical,
-  HelpCircle,
-  Lightbulb,
-  Sparkles,
-} from 'lucide-react';
+  ArrowRightIcon,
+  CheckCircledIcon,
+  ClockIcon,
+  Component1Icon,
+  Crosshair1Icon,
+  EyeOpenIcon,
+  LightningBoltIcon,
+  QuestionMarkCircledIcon,
+  StarIcon,
+} from '@radix-ui/react-icons';
+import { Button } from '@/components/ui/liqui/button';
+import {
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+} from '@/components/ui/liqui/collapsible';
 import { LessonSpec, MicroStepSpec, ModuleSpec } from '../../domain/types';
 import { useHub } from '../../platform/store/hubStore';
 import { useProgress } from '../../store/progressStore';
 import { MathFormula } from '../common/MathFormula';
 import { RichText } from '../common/RichText';
+import { Surface } from '../common/Surface';
 import { ConceptCallout } from './ConceptCallout';
 import { InlineQuizCheck } from './InlineQuizCheck';
 import { WorkedExampleCard } from './WorkedExampleCard';
@@ -177,13 +183,13 @@ export const MicroStepStream: React.FC<MicroStepStreamProps> = ({
             Chặng {module.order} · {module.sourceFile}
           </span>
           <span>{lesson.slideRange}</span>
-          <span className="inline-flex items-center gap-1">
-            <Clock className="w-3.5 h-3.5" />~{lesson.estimatedMinutes} phút
+          <span className="inline-flex items-center gap-1 tabular-nums">
+            <ClockIcon className="w-3.5 h-3.5" aria-hidden />~{lesson.estimatedMinutes} phút
           </span>
         </div>
 
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight leading-snug">
-          <span className="font-mono mr-2" style={{ color: 'var(--accent-primary)' }}>
+          <span className="tabular-nums mr-2" style={{ color: 'var(--accent-primary)' }}>
             {lesson.orderLabel}
           </span>
           {lesson.title}
@@ -204,70 +210,17 @@ export const MicroStepStream: React.FC<MicroStepStreamProps> = ({
           const hintLevel = revealedHintCountByStep[step.id] ?? 0;
           const showSolution = Boolean(showSolutionByStep[step.id]);
 
-          if (hubState.focusMode && stepDone && !isFocused && !expandedDoneSteps[step.id]) {
-            return (
-              <div
-                key={step.id}
-                ref={(el) => {
-                  stepRefs.current[idx] = el;
-                }}
-                onClick={() => {
-                  setExpandedDoneSteps((prev) => ({ ...prev, [step.id]: true }));
-                  setActiveStepIndex(lesson.id, idx);
-                }}
-                className="rounded-xl px-4 py-2.5 border flex items-center justify-between gap-2 cursor-pointer transition-colors"
-                style={{
-                  backgroundColor: 'var(--success-bg)',
-                  borderColor: 'var(--success-border)',
-                }}
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: 'var(--success-text)' }} />
-                  <span className="font-mono text-xs font-bold shrink-0" style={{ color: 'var(--success-text)' }}>
-                    Bước {idx + 1}
-                  </span>
-                  <span className="text-xs sm:text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
-                    {step.title}
-                  </span>
-                </div>
-                <span
-                  className="inline-flex items-center gap-1 text-xs font-semibold shrink-0"
-                  style={{ color: 'var(--success-text)' }}
-                >
-                  <span>Mở lại</span>
-                  <ChevronDown className="w-3.5 h-3.5" />
-                </span>
-              </div>
-            );
-          }
-
           const hasPredictionGate = Boolean(
             step.predictionPrompt && !predictionChoiceByStep[step.id] && !stepDone,
           );
 
-          return (
-            <article
-              key={step.id}
-              ref={(el) => {
-                stepRefs.current[idx] = el;
-              }}
-              onClick={() => {
-                if (activeStepIdx !== idx) {
-                  setActiveStepIndex(lesson.id, idx);
-                }
-              }}
-              className="animate-step-reveal rounded-2xl p-5 sm:p-6 border transition-all"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: isFocused ? 'var(--accent-primary)' : 'var(--border-subtle)',
-                boxShadow: isFocused ? 'var(--shadow-md)' : 'var(--shadow-sm)',
-              }}
-            >
+          const stepBody = (
+            <>
               {/* Step Top Metadata */}
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div className="flex items-center gap-2">
                   <span
-                    className="font-mono text-xs font-bold px-2 py-0.5 rounded"
+                    className="tabular-nums text-xs font-bold px-2 py-0.5 rounded"
                     style={{
                       backgroundColor: 'var(--bg-subtle)',
                       color: 'var(--text-secondary)',
@@ -294,7 +247,7 @@ export const MicroStepStream: React.FC<MicroStepStreamProps> = ({
                       className="inline-flex items-center gap-1 text-xs font-semibold"
                       style={{ color: 'var(--success-text)' }}
                     >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <CheckCircledIcon className="w-3.5 h-3.5" aria-hidden />
                       Đã nắm vững
                     </span>
                   )}
@@ -312,7 +265,7 @@ export const MicroStepStream: React.FC<MicroStepStreamProps> = ({
                         color: 'var(--accent-primary)',
                       }}
                     >
-                      <Compass className="w-3 h-3" />
+                      <Crosshair1Icon className="w-3 h-3" aria-hidden />
                       <span>Đồng bộ bàn thực hành</span>
                     </button>
                   )}
@@ -359,7 +312,7 @@ export const MicroStepStream: React.FC<MicroStepStreamProps> = ({
                   }}
                 >
                   <div className="flex items-start gap-2">
-                    <Lightbulb className="w-4 h-4 mt-0.5 shrink-0" style={{ color: 'var(--coach-text)' }} />
+                    <LightningBoltIcon className="w-4 h-4 mt-0.5 shrink-0" style={{ color: 'var(--coach-text)' }} aria-hidden />
                     <div className="text-xs sm:text-sm font-semibold leading-relaxed" style={{ color: 'var(--coach-text)' }}>
                       Đoán nhanh trước khi mở lời giải: <RichText content={step.predictionPrompt.question} />
                     </div>
@@ -423,9 +376,10 @@ export const MicroStepStream: React.FC<MicroStepStreamProps> = ({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-start gap-2">
-                      <FlaskConical
+                      <Component1Icon
                         className="w-4 h-4 mt-0.5 shrink-0"
                         style={{ color: stepDone ? 'var(--success-text)' : 'var(--accent-primary)' }}
+                        aria-hidden
                       />
                       <div>
                         <div
@@ -457,14 +411,14 @@ export const MicroStepStream: React.FC<MicroStepStreamProps> = ({
                                 [step.id]: (prev[step.id] ?? 0) + 1,
                               }));
                             }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer tabular-nums"
                             style={{
                               backgroundColor: 'var(--bg-surface)',
                               color: 'var(--text-primary)',
                               border: '1px solid var(--border-strong)',
                             }}
                           >
-                            <HelpCircle className="w-3.5 h-3.5" />
+                            <QuestionMarkCircledIcon className="w-3.5 h-3.5" aria-hidden />
                             <span>Xem gợi ý {hintLevel + 1}/{hints.length}</span>
                           </button>
                         )}
@@ -483,7 +437,7 @@ export const MicroStepStream: React.FC<MicroStepStreamProps> = ({
                               border: '1px solid var(--accent-border)',
                             }}
                           >
-                            <Eye className="w-3.5 h-3.5" />
+                            <EyeOpenIcon className="w-3.5 h-3.5" aria-hidden />
                             <span>Xem lời giải chuẩn</span>
                           </button>
                         )}
@@ -530,25 +484,29 @@ export const MicroStepStream: React.FC<MicroStepStreamProps> = ({
 
                   {stepDone && idx < lesson.steps.length - 1 && (
                     <div className="pt-2 flex justify-end">
-                      <button
+                      <Button
                         type="button"
+                        variant="accent"
+                        size="sm"
                         onClick={(e) => {
                           e.stopPropagation();
+                          setExpandedDoneSteps((prev) => {
+                            if (!(step.id in prev)) return prev;
+                            const next = { ...prev };
+                            delete next[step.id];
+                            return next;
+                          });
                           setActiveStepIndex(lesson.id, idx + 1);
                           const nextEl = stepRefs.current[idx + 1];
                           if (nextEl && typeof nextEl.scrollIntoView === 'function') {
                             nextEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
                           }
                         }}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
-                        style={{
-                          backgroundColor: 'var(--accent-primary)',
-                          color: '#FFFFFF',
-                        }}
+                        className="cursor-pointer"
                       >
                         <span>Sang Bước {idx + 2} (đồng bộ bàn thực hành)</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
+                        <ArrowRightIcon className="w-3.5 h-3.5" aria-hidden />
+                      </Button>
                     </div>
                   )}
                 </div>
@@ -556,24 +514,27 @@ export const MicroStepStream: React.FC<MicroStepStreamProps> = ({
 
               {/* Narrative-only Step Unlock Button */}
               {!step.challenge && (
-                <div className="mt-5 pt-3 border-t flex items-center justify-between" style={{ borderColor: 'var(--border-subtle)' }}>
+                <div className="mt-5 pt-3 border-t flex items-center justify-between gap-2" style={{ borderColor: 'var(--border-subtle)' }}>
                   <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
                     {idx < lesson.steps.length - 1
                       ? 'Đọc kỹ và thử tương tác ở khung bên phải trước khi sang bước kế tiếp.'
                       : 'Bạn đã đi tới bước tổng kết của bài học này.'}
                   </span>
-                  <button
+                  <Button
                     type="button"
+                    variant={stepDone ? 'glass' : 'accent'}
+                    size="sm"
                     onClick={(e) => {
                       e.stopPropagation();
+                      setExpandedDoneSteps((prev) => {
+                        if (!(step.id in prev)) return prev;
+                        const next = { ...prev };
+                        delete next[step.id];
+                        return next;
+                      });
                       completeStep(lesson.id, step.id, idx, lesson.steps.length, true);
                     }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer shrink-0"
-                    style={{
-                      backgroundColor: stepDone ? 'var(--bg-subtle)' : 'var(--accent-primary)',
-                      color: stepDone ? 'var(--text-primary)' : '#FFFFFF',
-                      border: stepDone ? '1px solid var(--border-strong)' : 'none',
-                    }}
+                    className="cursor-pointer shrink-0"
                   >
                     <span>
                       {idx < lesson.steps.length - 1
@@ -584,11 +545,105 @@ export const MicroStepStream: React.FC<MicroStepStreamProps> = ({
                           ? 'Đã hoàn thành bài học'
                           : 'Đánh dấu hoàn thành bài'}
                     </span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
+                    <ArrowRightIcon className="w-3.5 h-3.5" aria-hidden />
+                  </Button>
                 </div>
               )}
-            </article>
+            </>
+          );
+
+          if (hubState.focusMode && stepDone) {
+            const isStepExpanded = expandedDoneSteps[step.id] ?? isFocused;
+            return (
+              <div
+                key={step.id}
+                ref={(el) => {
+                  stepRefs.current[idx] = el;
+                }}
+              >
+                <Collapsible
+                  open={isStepExpanded}
+                  onOpenChange={(nextOpen) => {
+                    setExpandedDoneSteps((prev) => ({ ...prev, [step.id]: nextOpen }));
+                    if (nextOpen) {
+                      setActiveStepIndex(lesson.id, idx);
+                    }
+                  }}
+                >
+                  <CollapsibleTrigger
+                    className="rounded-xl cursor-pointer border transition-colors"
+                    style={{
+                      backgroundColor: 'var(--success-bg)',
+                      borderColor: 'var(--success-border)',
+                    }}
+                    glass={{ radius: 12, blur: 1, refraction: 40, bezel: 12 }}
+                  >
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <CheckCircledIcon
+                          className="w-4 h-4 shrink-0"
+                          style={{ color: 'var(--success-text)' }}
+                          aria-hidden
+                        />
+                        <span
+                          className="tabular-nums text-xs font-bold shrink-0"
+                          style={{ color: 'var(--success-text)' }}
+                        >
+                          Bước {idx + 1}
+                        </span>
+                        <span
+                          className="text-xs sm:text-sm font-semibold truncate"
+                          style={{ color: 'var(--text-primary)' }}
+                        >
+                          {step.title}
+                        </span>
+                      </div>
+                      <span
+                        className="text-xs font-semibold shrink-0"
+                        style={{ color: 'var(--success-text)' }}
+                      >
+                        {isStepExpanded ? 'Thu gọn' : 'Mở lại'}
+                      </span>
+                    </div>
+                  </CollapsibleTrigger>
+
+                  <CollapsiblePanel keepMounted className="mt-2 rounded-2xl" glass={{ radius: 16, blur: 1 }}>
+                    <div
+                      onClick={() => {
+                        if (activeStepIdx !== idx) {
+                          setActiveStepIndex(lesson.id, idx);
+                        }
+                      }}
+                      className="p-1 sm:p-2"
+                    >
+                      {stepBody}
+                    </div>
+                  </CollapsiblePanel>
+                </Collapsible>
+              </div>
+            );
+          }
+
+          return (
+            <Surface
+              key={step.id}
+              ref={(el) => {
+                stepRefs.current[idx] = el;
+              }}
+              onClick={() => {
+                if (activeStepIdx !== idx) {
+                  setActiveStepIndex(lesson.id, idx);
+                }
+              }}
+              className="animate-step-reveal rounded-2xl p-5 sm:p-6 border transition-all"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: isFocused ? 'var(--accent-primary)' : 'var(--border-subtle)',
+                boxShadow: isFocused ? 'var(--shadow-md)' : 'var(--shadow-sm)',
+              }}
+            >
+              {stepBody}
+            </Surface>
           );
         })}
       </div>
@@ -603,9 +658,9 @@ export const MicroStepStream: React.FC<MicroStepStreamProps> = ({
           }}
         >
           <div className="flex items-start gap-3">
-            <Sparkles className="w-5 h-5 mt-0.5 shrink-0" style={{ color: 'var(--success-text)' }} />
+            <StarIcon className="w-5 h-5 mt-0.5 shrink-0" style={{ color: 'var(--success-text)' }} aria-hidden />
             <div>
-              <div className="text-sm font-bold" style={{ color: 'var(--success-text)' }}>
+              <div className="text-sm font-bold tabular-nums" style={{ color: 'var(--success-text)' }}>
                 Hoàn thành {lesson.orderLabel}: {lesson.title}
               </div>
               <p className="text-xs sm:text-sm mt-0.5" style={{ color: 'var(--text-secondary)' }}>
@@ -617,18 +672,15 @@ export const MicroStepStream: React.FC<MicroStepStreamProps> = ({
           </div>
 
           {nextLesson && (
-            <button
+            <Button
               type="button"
+              variant="accent"
               onClick={() => selectLesson(nextLesson.id)}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer shrink-0"
-              style={{
-                backgroundColor: 'var(--accent-primary)',
-                color: '#FFFFFF',
-              }}
+              className="cursor-pointer shrink-0"
             >
               <span>Sang {nextLesson.orderLabel}</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
+              <ArrowRightIcon className="w-4 h-4" aria-hidden />
+            </Button>
           )}
         </div>
       )}

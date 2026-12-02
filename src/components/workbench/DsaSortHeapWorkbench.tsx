@@ -1,4 +1,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Surface } from '@/components/common/Surface';
+import { Button } from '@/components/ui/liqui/button';
+import {
+  NumberField,
+  NumberFieldDecrement,
+  NumberFieldGroup,
+  NumberFieldIncrement,
+  NumberFieldInput,
+} from '@/components/ui/liqui/number-field';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/liqui/select';
+import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@/components/ui/liqui/tabs';
 import {
   DsaRun,
   SortHeapInput,
@@ -220,13 +237,7 @@ export const DsaSortHeapWorkbench: React.FC<DsaSortHeapWorkbenchProps> = ({
   const activeError = activeTab === 'sort' ? sortValidationError : heapValidationError;
 
   return (
-    <section
-      className="rounded-2xl border p-4 sm:p-5 space-y-4"
-      style={{
-        backgroundColor: 'var(--bg-surface)',
-        borderColor: 'var(--border-subtle)',
-      }}
-    >
+    <Surface className="p-4 sm:p-5 space-y-4">
       <div className="space-y-1">
         <h3 className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>
           {title}
@@ -238,96 +249,112 @@ export const DsaSortHeapWorkbench: React.FC<DsaSortHeapWorkbenchProps> = ({
         )}
       </div>
 
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Chế độ Sắp xếp và Heap">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'sort'}
-          onClick={() => setActiveTab('sort')}
-          className="px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer"
-          style={{
-            backgroundColor: activeTab === 'sort' ? 'var(--accent-primary)' : 'var(--bg-elevated)',
-            color: activeTab === 'sort' ? '#fff' : 'var(--text-primary)',
-            borderColor: activeTab === 'sort' ? 'var(--accent-primary)' : 'var(--border-subtle)',
-          }}
+      <Tabs
+        value={activeTab}
+        onValueChange={(nextTab) => {
+          if (nextTab === 'sort' || nextTab === 'heap') {
+            setActiveTab(nextTab);
+          }
+        }}
+        className="space-y-4"
+      >
+        <div
+          data-testid="dsa-sort-tabs-scroll"
+          className="max-w-full min-w-0 overflow-x-auto"
         >
-          Sắp xếp & Tính ổn định
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'heap'}
-          onClick={() => setActiveTab('heap')}
-          className="px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer"
-          style={{
-            backgroundColor: activeTab === 'heap' ? 'var(--accent-primary)' : 'var(--bg-elevated)',
-            color: activeTab === 'heap' ? '#fff' : 'var(--text-primary)',
-            borderColor: activeTab === 'heap' ? 'var(--accent-primary)' : 'var(--border-subtle)',
-          }}
-        >
-          Binary Max-Heap
-        </button>
-      </div>
+          <TabsList aria-label="Chế độ Sắp xếp và Heap" className="w-max min-w-full sm:min-w-0 max-w-md">
+            <TabsTab value="sort" className="text-xs cursor-pointer">
+              Sắp xếp &amp; Tính ổn định
+            </TabsTab>
+            <TabsTab value="heap" className="text-xs cursor-pointer">
+              Binary Max-Heap
+            </TabsTab>
+            <TabsIndicator />
+          </TabsList>
+        </div>
+
+        {(['sort', 'heap'] as const).map((tabId) => (
+          <TabsPanel key={tabId} keepMounted value={tabId} className="pt-0 space-y-4">
+            {activeTab === tabId && (
+              <>
 
       {activeTab === 'sort' ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          <label className="space-y-1 block">
-            <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
+          <div className="space-y-1 block">
+            <span className="font-semibold block" style={{ color: 'var(--text-secondary)' }}>
               Bài toán
             </span>
-            <select
+            <Select
               value={sortMode}
-              onChange={(e) => setSortMode(e.target.value as 'sort' | 'select')}
-              className="w-full rounded-lg border px-2.5 py-1.5"
-              style={{
-                backgroundColor: 'var(--bg-elevated)',
-                borderColor: 'var(--border-subtle)',
-                color: 'var(--text-primary)',
+              onValueChange={(val) => {
+                if (val === 'sort' || val === 'select') setSortMode(val);
               }}
             >
-              <option value="sort">Sắp xếp tăng dần (Insertion / Merge / Quick)</option>
-              <option value="select">Tìm hạng k giảm dần (Quickselect / Counting 0–30)</option>
-            </select>
-          </label>
+              <SelectTrigger aria-label="Bài toán" className="w-full cursor-pointer">
+                <SelectValue>
+                  {sortMode === 'sort'
+                    ? 'Sắp xếp tăng dần (Insertion / Merge / Quick)'
+                    : 'Tìm hạng k giảm dần (Quickselect / Counting 0–30)'}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="sort">Sắp xếp tăng dần (Insertion / Merge / Quick)</SelectItem>
+                <SelectItem value="select">Tìm hạng k giảm dần (Quickselect / Counting 0–30)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
 
           {sortMode === 'sort' ? (
-            <label className="space-y-1 block">
-              <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
+            <div className="space-y-1 block">
+              <span className="font-semibold block" style={{ color: 'var(--text-secondary)' }}>
                 Thuật toán
               </span>
-              <select
+              <Select
                 value={algorithm}
-                onChange={(e) => setAlgorithm(e.target.value as 'insertion' | 'merge' | 'quick')}
-                className="w-full rounded-lg border px-2.5 py-1.5"
-                style={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--text-primary)',
+                onValueChange={(val) => {
+                  if (val === 'insertion' || val === 'merge' || val === 'quick') {
+                    setAlgorithm(val);
+                  }
                 }}
               >
-                <option value="insertion">Insertion Sort (Ổn định)</option>
-                <option value="merge">Mergesort (Ổn định)</option>
-                <option value="quick">Quicksort Hoare (Không ổn định)</option>
-              </select>
-            </label>
+                <SelectTrigger aria-label="Thuật toán" className="w-full cursor-pointer">
+                  <SelectValue>
+                    {algorithm === 'insertion'
+                      ? 'Insertion Sort (Ổn định)'
+                      : algorithm === 'merge'
+                        ? 'Mergesort (Ổn định)'
+                        : 'Quicksort Hoare (Không ổn định)'}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="insertion">Insertion Sort (Ổn định)</SelectItem>
+                  <SelectItem value="merge">Mergesort (Ổn định)</SelectItem>
+                  <SelectItem value="quick">Quicksort Hoare (Không ổn định)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           ) : (
-            <label className="space-y-1 block">
-              <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
+            <div className="space-y-1 block">
+              <span className="font-semibold block" style={{ color: 'var(--text-secondary)' }}>
                 Hạng k cần tìm (1 = lớn nhất)
               </span>
-              <input
-                type="number"
-                min={1}
+              <NumberField
                 value={rank}
-                onChange={(e) => setRank(Number(e.target.value))}
-                className="w-full rounded-lg border px-2.5 py-1.5"
-                style={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--text-primary)',
+                min={1}
+                step={1}
+                onValueChange={(val) => {
+                  if (typeof val === 'number' && Number.isFinite(val)) {
+                    setRank(Math.max(1, Math.round(val)));
+                  }
                 }}
-              />
-            </label>
+              >
+                <NumberFieldGroup className="w-full">
+                  <NumberFieldDecrement aria-label="Giảm hạng k" />
+                  <NumberFieldInput aria-label="Hạng k cần tìm (1 = lớn nhất)" />
+                  <NumberFieldIncrement aria-label="Tăng hạng k" />
+                </NumberFieldGroup>
+              </NumberField>
+            </div>
           )}
 
           <label className="space-y-1 block sm:col-span-2">
@@ -348,45 +375,58 @@ export const DsaSortHeapWorkbench: React.FC<DsaSortHeapWorkbenchProps> = ({
           </label>
 
           {(sortMode === 'select' || algorithm === 'quick') && (
-            <label className="space-y-1 block">
-              <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
+            <div className="space-y-1 block">
+              <span className="font-semibold block" style={{ color: 'var(--text-secondary)' }}>
                 Seed ngẫu nhiên
               </span>
-              <input
-                type="number"
+              <NumberField
                 value={seed}
-                onChange={(e) => setSeed(Number(e.target.value))}
-                className="w-full rounded-lg border px-2.5 py-1.5"
-                style={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--text-primary)',
+                step={1}
+                onValueChange={(val) => {
+                  if (typeof val === 'number' && Number.isFinite(val)) {
+                    setSeed(Math.round(val));
+                  }
                 }}
-              />
-            </label>
+              >
+                <NumberFieldGroup className="w-full">
+                  <NumberFieldDecrement aria-label="Giảm seed" />
+                  <NumberFieldInput aria-label="Seed ngẫu nhiên" />
+                  <NumberFieldIncrement aria-label="Tăng seed" />
+                </NumberFieldGroup>
+              </NumberField>
+            </div>
           )}
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <label className="space-y-1 block">
-            <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
+          <div className="space-y-1 block">
+            <span className="font-semibold block" style={{ color: 'var(--text-secondary)' }}>
               Thao tác Heap
             </span>
-            <select
+            <Select
               value={heapAction}
-              onChange={(e) => setHeapAction(e.target.value as 'insert' | 'delMax' | 'heapify')}
-              className="w-full rounded-lg border px-2.5 py-1.5"
-              style={{
-                backgroundColor: 'var(--bg-elevated)',
-                borderColor: 'var(--border-subtle)',
-                color: 'var(--text-primary)',
+              onValueChange={(val) => {
+                if (val === 'insert' || val === 'delMax' || val === 'heapify') {
+                  setHeapAction(val);
+                }
               }}
             >
-              <option value="insert">Chèn khóa (Insert + Swim)</option>
-              <option value="delMax">Xóa cực đại (DelMax + Sink)</option>
-              <option value="heapify">Dựng Heap từ dưới lên (Heapify)</option>
-            </select>
-          </label>
+              <SelectTrigger aria-label="Thao tác Heap" className="w-full cursor-pointer">
+                <SelectValue>
+                  {heapAction === 'insert'
+                    ? 'Chèn khóa (Insert + Swim)'
+                    : heapAction === 'delMax'
+                      ? 'Xóa cực đại (DelMax + Sink)'
+                      : 'Dựng Heap từ dưới lên (Heapify)'}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="insert">Chèn khóa (Insert + Swim)</SelectItem>
+                <SelectItem value="delMax">Xóa cực đại (DelMax + Sink)</SelectItem>
+                <SelectItem value="heapify">Dựng Heap từ dưới lên (Heapify)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
 
           <label className="space-y-1 block">
             <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
@@ -438,14 +478,15 @@ export const DsaSortHeapWorkbench: React.FC<DsaSortHeapWorkbenchProps> = ({
         >
           <span>{activeError}</span>
           {activeTab === 'heap' && heapAction !== 'heapify' && !parsedHeap.error && (
-            <button
+            <Button
               type="button"
+              variant="accent"
+              size="sm"
               onClick={() => setHeapAction('heapify')}
-              className="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer"
-              style={{ backgroundColor: 'var(--accent-primary)', color: '#fff' }}
+              className="text-xs font-bold cursor-pointer"
             >
               Chạy Heapify ngay
-            </button>
+            </Button>
           )}
         </div>
       ) : (
@@ -591,6 +632,11 @@ export const DsaSortHeapWorkbench: React.FC<DsaSortHeapWorkbenchProps> = ({
           )}
         </div>
       )}
-    </section>
+              </>
+            )}
+          </TabsPanel>
+        ))}
+      </Tabs>
+    </Surface>
   );
 };

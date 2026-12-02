@@ -1,4 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Surface } from '@/components/common/Surface';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/liqui/select';
+import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@/components/ui/liqui/tabs';
 import {
   DsaRun,
   TreeHashInput,
@@ -195,10 +204,7 @@ export const DsaTreeHashWorkbench: React.FC<DsaTreeHashWorkbenchProps> = ({
   const snapshot = run[Math.min(activeIndex, Math.max(0, run.length - 1))];
 
   return (
-    <section
-      className="rounded-2xl border p-4 sm:p-5 space-y-4"
-      style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-    >
+    <Surface className="p-4 sm:p-5 space-y-4">
       <div className="space-y-1">
         <h3 className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>
           {title}
@@ -210,31 +216,39 @@ export const DsaTreeHashWorkbench: React.FC<DsaTreeHashWorkbenchProps> = ({
         )}
       </div>
 
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Chế độ Cây và Bảng băm">
-        {(
-          [
-            ['bst', 'BST & Xóa Hibbard'],
-            ['balanced', 'AVL / LLRB Cân bằng'],
-            ['hash', 'Bảng băm (Chaining / Probing)'],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            onClick={() => setTab(id)}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer"
-            style={{
-              backgroundColor: tab === id ? 'var(--accent-primary)' : 'var(--bg-elevated)',
-              color: tab === id ? '#fff' : 'var(--text-primary)',
-              borderColor: tab === id ? 'var(--accent-primary)' : 'var(--border-subtle)',
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        value={tab}
+        onValueChange={(nextTab) => {
+          if (nextTab === 'bst' || nextTab === 'balanced' || nextTab === 'hash') {
+            setTab(nextTab);
+          }
+        }}
+        className="space-y-4"
+      >
+        <div
+          data-testid="dsa-tree-tabs-scroll"
+          className="max-w-full min-w-0 overflow-x-auto"
+        >
+          <TabsList aria-label="Chế độ Cây và Bảng băm" className="w-max min-w-full sm:min-w-0 max-w-2xl">
+            {(
+              [
+                ['bst', 'BST & Xóa Hibbard'],
+                ['balanced', 'AVL / LLRB Cân bằng'],
+                ['hash', 'Bảng băm (Chaining / Probing)'],
+              ] as const
+            ).map(([id, label]) => (
+              <TabsTab key={id} value={id} className="text-xs cursor-pointer">
+                {label}
+              </TabsTab>
+            ))}
+            <TabsIndicator />
+          </TabsList>
+        </div>
+
+        {(['bst', 'balanced', 'hash'] as const).map((tabId) => (
+          <TabsPanel key={tabId} keepMounted value={tabId} className="pt-0 space-y-4">
+            {tab === tabId && (
+              <>
 
       {tab !== 'hash' ? (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
@@ -273,24 +287,27 @@ export const DsaTreeHashWorkbench: React.FC<DsaTreeHashWorkbenchProps> = ({
               />
             </label>
           ) : (
-            <label className="space-y-1 block">
-              <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
+            <div className="space-y-1 block">
+              <span className="font-semibold block" style={{ color: 'var(--text-secondary)' }}>
                 Biến thể cân bằng
               </span>
-              <select
+              <Select
                 value={balancedKind}
-                onChange={(e) => setBalancedKind(e.target.value as 'avl' | 'llrb')}
-                className="w-full rounded-lg border px-2.5 py-1.5"
-                style={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--text-primary)',
+                onValueChange={(val) => {
+                  if (val === 'avl' || val === 'llrb') setBalancedKind(val);
                 }}
               >
-                <option value="avl">Cây AVL (xoay đơn / kép)</option>
-                <option value="llrb">Cây Đỏ-Đen LLRB</option>
-              </select>
-            </label>
+                <SelectTrigger aria-label="Biến thể cân bằng" className="w-full cursor-pointer">
+                  <SelectValue>
+                    {balancedKind === 'avl' ? 'Cây AVL (xoay đơn / kép)' : 'Cây Đỏ-Đen LLRB'}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="avl">Cây AVL (xoay đơn / kép)</SelectItem>
+                  <SelectItem value="llrb">Cây Đỏ-Đen LLRB</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           )}
         </div>
       ) : (
@@ -522,6 +539,11 @@ export const DsaTreeHashWorkbench: React.FC<DsaTreeHashWorkbenchProps> = ({
           )}
         </div>
       )}
-    </section>
+              </>
+            )}
+          </TabsPanel>
+        ))}
+      </Tabs>
+    </Surface>
   );
 };
