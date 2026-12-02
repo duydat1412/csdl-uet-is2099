@@ -944,19 +944,16 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         dlg.wait_for(state="visible", timeout=3000)
         inp = dlg.get_by_role("combobox")
         inp.wait_for(state="visible", timeout=3000)
-        page.wait_for_function("el => document.activeElement === el", arg=inp.element_handle(), timeout=3000)
+        input_element = inp.element_handle()
+        is_input_focused = "el => document.activeElement === el"
+        page.wait_for_function(is_input_focused, arg=input_element, timeout=3000)
 
         # Options must remain out of sequential Tab/Shift+Tab order
-        page.keyboard.press("Tab")
-        page.wait_for_timeout(60)
-        assert page.evaluate("() => document.activeElement?.getAttribute('role')") == "combobox", (
-            f"Tab moved focus into CommandPalette option: {page.evaluate('() => document.activeElement?.outerHTML')}"
-        )
-        page.keyboard.press("Shift+Tab")
-        page.wait_for_timeout(60)
-        assert page.evaluate("() => document.activeElement?.getAttribute('role')") == "combobox", (
-            "Shift+Tab moved focus out of CommandPalette combobox"
-        )
+        assert dlg.get_by_role("option").count() > 0
+        assert dlg.locator('[role="option"]:not([tabindex="-1"])').count() == 0
+        for key in ("Tab", "Shift+Tab"):
+            page.keyboard.press(key)
+            page.wait_for_function(is_input_focused, arg=input_element, timeout=3000)
 
         # Empty query removes dangling aria-controls / aria-activedescendant; Enter does not navigate
         route_before_empty = page.evaluate("() => document.querySelector('.lq-shell__nav [role=\"tab\"][aria-selected=\"true\"]')?.textContent?.trim()")
