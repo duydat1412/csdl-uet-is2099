@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   ArrowRightIcon,
   CheckCircledIcon,
-  ChevronDownIcon,
   ClockIcon,
   Component1Icon,
   Crosshair1Icon,
@@ -12,6 +11,11 @@ import {
   StarIcon,
 } from '@radix-ui/react-icons';
 import { Button } from '@/components/ui/liqui/button';
+import {
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+} from '@/components/ui/liqui/collapsible';
 import { LessonSpec, MicroStepSpec, ModuleSpec } from '../../domain/types';
 import { useHub } from '../../platform/store/hubStore';
 import { useProgress } from '../../store/progressStore';
@@ -206,65 +210,12 @@ export const MicroStepStream: React.FC<MicroStepStreamProps> = ({
           const hintLevel = revealedHintCountByStep[step.id] ?? 0;
           const showSolution = Boolean(showSolutionByStep[step.id]);
 
-          if (hubState.focusMode && stepDone && !isFocused && !expandedDoneSteps[step.id]) {
-            return (
-              <div
-                key={step.id}
-                ref={(el) => {
-                  stepRefs.current[idx] = el;
-                }}
-                onClick={() => {
-                  setExpandedDoneSteps((prev) => ({ ...prev, [step.id]: true }));
-                  setActiveStepIndex(lesson.id, idx);
-                }}
-                className="rounded-xl px-4 py-2.5 border flex items-center justify-between gap-2 cursor-pointer transition-colors"
-                style={{
-                  backgroundColor: 'var(--success-bg)',
-                  borderColor: 'var(--success-border)',
-                }}
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <CheckCircledIcon className="w-4 h-4 shrink-0" style={{ color: 'var(--success-text)' }} aria-hidden />
-                  <span className="tabular-nums text-xs font-bold shrink-0" style={{ color: 'var(--success-text)' }}>
-                    Bước {idx + 1}
-                  </span>
-                  <span className="text-xs sm:text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
-                    {step.title}
-                  </span>
-                </div>
-                <span
-                  className="inline-flex items-center gap-1 text-xs font-semibold shrink-0"
-                  style={{ color: 'var(--success-text)' }}
-                >
-                  <span>Mở lại</span>
-                  <ChevronDownIcon className="w-3.5 h-3.5" aria-hidden />
-                </span>
-              </div>
-            );
-          }
-
           const hasPredictionGate = Boolean(
             step.predictionPrompt && !predictionChoiceByStep[step.id] && !stepDone,
           );
 
-          return (
-            <Surface
-              key={step.id}
-              ref={(el) => {
-                stepRefs.current[idx] = el;
-              }}
-              onClick={() => {
-                if (activeStepIdx !== idx) {
-                  setActiveStepIndex(lesson.id, idx);
-                }
-              }}
-              className="animate-step-reveal rounded-2xl p-5 sm:p-6 border transition-all"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: isFocused ? 'var(--accent-primary)' : 'var(--border-subtle)',
-                boxShadow: isFocused ? 'var(--shadow-md)' : 'var(--shadow-sm)',
-              }}
-            >
+          const stepBody = (
+            <>
               {/* Step Top Metadata */}
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div className="flex items-center gap-2">
@@ -539,6 +490,12 @@ export const MicroStepStream: React.FC<MicroStepStreamProps> = ({
                         size="sm"
                         onClick={(e) => {
                           e.stopPropagation();
+                          setExpandedDoneSteps((prev) => {
+                            if (!(step.id in prev)) return prev;
+                            const next = { ...prev };
+                            delete next[step.id];
+                            return next;
+                          });
                           setActiveStepIndex(lesson.id, idx + 1);
                           const nextEl = stepRefs.current[idx + 1];
                           if (nextEl && typeof nextEl.scrollIntoView === 'function') {
@@ -569,6 +526,12 @@ export const MicroStepStream: React.FC<MicroStepStreamProps> = ({
                     size="sm"
                     onClick={(e) => {
                       e.stopPropagation();
+                      setExpandedDoneSteps((prev) => {
+                        if (!(step.id in prev)) return prev;
+                        const next = { ...prev };
+                        delete next[step.id];
+                        return next;
+                      });
                       completeStep(lesson.id, step.id, idx, lesson.steps.length, true);
                     }}
                     className="cursor-pointer shrink-0"
@@ -586,6 +549,100 @@ export const MicroStepStream: React.FC<MicroStepStreamProps> = ({
                   </Button>
                 </div>
               )}
+            </>
+          );
+
+          if (hubState.focusMode && stepDone) {
+            const isStepExpanded = expandedDoneSteps[step.id] ?? isFocused;
+            return (
+              <div
+                key={step.id}
+                ref={(el) => {
+                  stepRefs.current[idx] = el;
+                }}
+              >
+                <Collapsible
+                  open={isStepExpanded}
+                  onOpenChange={(nextOpen) => {
+                    setExpandedDoneSteps((prev) => ({ ...prev, [step.id]: nextOpen }));
+                    if (nextOpen) {
+                      setActiveStepIndex(lesson.id, idx);
+                    }
+                  }}
+                >
+                  <CollapsibleTrigger
+                    className="rounded-xl cursor-pointer border transition-colors"
+                    style={{
+                      backgroundColor: 'var(--success-bg)',
+                      borderColor: 'var(--success-border)',
+                    }}
+                    glass={{ radius: 12, blur: 1, refraction: 40, bezel: 12 }}
+                  >
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <CheckCircledIcon
+                          className="w-4 h-4 shrink-0"
+                          style={{ color: 'var(--success-text)' }}
+                          aria-hidden
+                        />
+                        <span
+                          className="tabular-nums text-xs font-bold shrink-0"
+                          style={{ color: 'var(--success-text)' }}
+                        >
+                          Bước {idx + 1}
+                        </span>
+                        <span
+                          className="text-xs sm:text-sm font-semibold truncate"
+                          style={{ color: 'var(--text-primary)' }}
+                        >
+                          {step.title}
+                        </span>
+                      </div>
+                      <span
+                        className="text-xs font-semibold shrink-0"
+                        style={{ color: 'var(--success-text)' }}
+                      >
+                        {isStepExpanded ? 'Thu gọn' : 'Mở lại'}
+                      </span>
+                    </div>
+                  </CollapsibleTrigger>
+
+                  <CollapsiblePanel keepMounted className="mt-2 rounded-2xl" glass={{ radius: 16, blur: 1 }}>
+                    <div
+                      onClick={() => {
+                        if (activeStepIdx !== idx) {
+                          setActiveStepIndex(lesson.id, idx);
+                        }
+                      }}
+                      className="p-1 sm:p-2"
+                    >
+                      {stepBody}
+                    </div>
+                  </CollapsiblePanel>
+                </Collapsible>
+              </div>
+            );
+          }
+
+          return (
+            <Surface
+              key={step.id}
+              ref={(el) => {
+                stepRefs.current[idx] = el;
+              }}
+              onClick={() => {
+                if (activeStepIdx !== idx) {
+                  setActiveStepIndex(lesson.id, idx);
+                }
+              }}
+              className="animate-step-reveal rounded-2xl p-5 sm:p-6 border transition-all"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: isFocused ? 'var(--accent-primary)' : 'var(--border-subtle)',
+                boxShadow: isFocused ? 'var(--shadow-md)' : 'var(--shadow-sm)',
+              }}
+            >
+              {stepBody}
             </Surface>
           );
         })}

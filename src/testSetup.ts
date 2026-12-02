@@ -99,6 +99,10 @@ if (typeof window !== 'undefined') {
       disconnect() {}
     };
   }
+  if (typeof window.PointerEvent === 'undefined') {
+    window.PointerEvent = window.MouseEvent as unknown as typeof PointerEvent;
+    globalThis.PointerEvent = window.PointerEvent;
+  }
   if (typeof window.matchMedia !== 'function') {
     window.matchMedia = (query: string): MediaQueryList =>
       ({

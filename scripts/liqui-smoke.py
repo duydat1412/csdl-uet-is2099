@@ -18,7 +18,7 @@ from playwright.sync_api import sync_playwright
 
 
 def launch_chromium(p: Any) -> Any:
-    for kwargs in ({}, {"channel": "chrome"}, {"channel": "msedge"}):
+    for kwargs in ({"channel": "chrome"}, {}, {"channel": "msedge"}):
         try:
             return p.chromium.launch(**kwargs)
         except Exception:
@@ -1100,6 +1100,7 @@ def run_dashboard_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         screenshot_dir.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p:
         browser = launch_chromium(p)
+        browser_version = browser.version
         context = browser.new_context(viewport={"width": 1440, "height": 900})
         page = context.new_page()
         console_errors: list[str] = []
@@ -1291,6 +1292,7 @@ def run_learn_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         screenshot_dir.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p:
         browser = launch_chromium(p)
+        browser_version = browser.version
         context = browser.new_context(viewport={"width": 1440, "height": 900})
         page = context.new_page()
         console_errors: list[str] = []
@@ -1308,6 +1310,27 @@ def run_learn_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         page.wait_for_timeout(440)
         lesson_sel = page.get_by_test_id("lesson-switcher-select")
         lesson_sel.wait_for(state="visible", timeout=4000)
+
+        # 1a. Complete Step 1 of Lesson 1.1 -> Focus Mode -> keyboard Collapsible reopen (aria-expanded)
+        page.get_by_role("button", name=re.compile("Tiếp tục bước tiếp theo", re.I)).click()
+        page.wait_for_timeout(120)
+        focus_sw = page.get_by_role("switch", name="Tập trung")
+        focus_sw.click()
+        page.wait_for_timeout(140)
+        reopen_btn = page.locator('[role="button"][aria-expanded]').filter(has_text="Bước 1").first
+        assert "Mở lại" in (reopen_btn.text_content() or "")
+        assert reopen_btn.get_attribute("aria-expanded") == "false"
+        reopen_btn.focus()
+        page.keyboard.press("Enter")
+        page.wait_for_timeout(100)
+        assert reopen_btn.get_attribute("aria-expanded") == "true"
+        assert "Thu gọn" in (reopen_btn.text_content() or "")
+        page.keyboard.press(" ")
+        page.wait_for_timeout(100)
+        assert reopen_btn.get_attribute("aria-expanded") == "false"
+        page.keyboard.press("Alt+f")
+        page.wait_for_timeout(140)
+        assert focus_sw.get_attribute("aria-checked") == "false"
 
         lesson_sel.focus()
         lesson_sel.click()
@@ -1407,7 +1430,117 @@ def run_learn_smoke(url: str, screenshot_dir: Path | None = None) -> None:
             f"Mobile ReferenceDrawer did not restore focus to trigger after close button (got {page.evaluate('() => document.activeElement?.outerHTML')})"
         )
 
-        # 4. PHI1002 Dual-Coding image + text anchor + TipTap range selection + resize + reload
+        # 3b. TopStudyBar Toolbar tabstop sync across 1440px <-> 320px/390px/1023px/1024px + Học dẫn dắt Space toggle + 44x44 touch hitboxes
+        page.set_viewport_size({"width": 1440, "height": 900})
+        page.wait_for_timeout(140)
+        ref_btn = page.get_by_test_id("open-reference-drawer-btn")
+        ref_btn.focus()
+        page.keyboard.press("ArrowLeft")
+        page.wait_for_timeout(80)
+        assert page.evaluate("() => document.activeElement?.getAttribute('aria-label')") == "Đặt lại tiến độ", (
+            "Desktop ArrowLeft from Sổ tay Ký hiệu did not reach Đặt lại tiến độ"
+        )
+        page.keyboard.press("ArrowLeft")
+        page.wait_for_timeout(80)
+        guided_label = page.evaluate("() => document.activeElement?.getAttribute('aria-label')")
+        assert guided_label == "Học dẫn dắt", f"Desktop ArrowLeft skipped Học dẫn dắt: got {guided_label}"
+        page.keyboard.press(" ")
+        page.wait_for_timeout(100)
+        assert page.evaluate("() => document.activeElement?.getAttribute('aria-pressed')") == "true", (
+            "Space did not toggle Học dẫn dắt pressed state once"
+        )
+        page.keyboard.press(" ")
+        page.wait_for_timeout(100)
+        assert page.evaluate("() => document.activeElement?.getAttribute('aria-pressed')") == "false"
+
+        # Exact repro: Sổ tay -> ArrowLeft -> Đặt lại tiến độ -> shrink to 320px & 390px -> lesson select -> Tab -> MUST hit Sổ tay Ký hiệu
+        ref_btn.focus()
+        page.keyboard.press("ArrowLeft")
+        page.wait_for_timeout(80)
+        assert page.evaluate("() => document.activeElement?.getAttribute('aria-label')") == "Đặt lại tiến độ"
+
+        touch_boxes: dict[int, dict[str, Any]] = {}
+        for vw, vh in ((320, 568), (390, 844)):
+            page.set_viewport_size({"width": vw, "height": vh})
+            page.wait_for_timeout(160)
+            lesson_sel.focus()
+            page.keyboard.press("Tab")
+            page.wait_for_timeout(80)
+            tab_landed = page.evaluate("() => document.activeElement?.getAttribute('data-testid')")
+            assert tab_landed == "open-reference-drawer-btn", (
+                f"At {vw}px after shrinking from desktop Toolbar, Tab skipped Sổ tay Ký hiệu and hit {page.evaluate('() => document.activeElement?.outerHTML')}"
+            )
+            open_box = page.evaluate(
+                "() => { const r = document.querySelector('[data-testid=\"open-reference-drawer-btn\"]')?.getBoundingClientRect(); return r ? { w: Math.round(r.width), h: Math.round(r.height) } : null; }"
+            )
+            assert open_box and open_box["w"] >= 44 and open_box["h"] >= 44, (
+                f"open-reference-drawer-btn below 44x44 at {vw}px: {open_box}"
+            )
+            page.keyboard.press("Enter")
+            page.locator(drawer_sel).wait_for(state="visible", timeout=3000)
+            close_box = page.evaluate(
+                "() => { const r = document.querySelector('[aria-label=\"Đóng sổ tay\"]')?.getBoundingClientRect(); return r ? { w: Math.round(r.width), h: Math.round(r.height) } : null; }"
+            )
+            assert close_box and close_box["w"] >= 44 and close_box["h"] >= 44, (
+                f"Close drawer button below 44x44 at {vw}px: {close_box}"
+            )
+            touch_boxes[vw] = {"open": open_box, "close": close_box}
+            page.keyboard.press("Escape")
+            page.locator(drawer_sel).wait_for(state="detached", timeout=3000)
+            page.wait_for_timeout(80)
+            assert page.evaluate("() => document.activeElement?.getAttribute('data-testid')") == "open-reference-drawer-btn"
+
+        # Check reduced motion 320px click + reverse resize across 1023/1024px
+        cdp_learn = context.new_cdp_session(page)
+        cdp_learn.send("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": "reduce"}]})
+        page.set_viewport_size({"width": 320, "height": 568})
+        page.wait_for_timeout(100)
+        ref_btn.click()
+        page.locator(drawer_sel).wait_for(state="visible", timeout=3000)
+        page.get_by_role("button", name="Đóng sổ tay").click()
+        page.locator(drawer_sel).wait_for(state="detached", timeout=3000)
+        cdp_learn.send("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": "no-preference"}]})
+
+        page.set_viewport_size({"width": 1023, "height": 800})
+        page.wait_for_timeout(120)
+        assert page.get_by_role("button", name="Đặt lại tiến độ").count() == 0
+        page.set_viewport_size({"width": 1024, "height": 800})
+        page.wait_for_timeout(140)
+        ref_btn.focus()
+        page.keyboard.press("ArrowLeft")
+        page.wait_for_timeout(80)
+        assert page.evaluate("() => document.activeElement?.getAttribute('aria-label')") == "Đặt lại tiến độ", (
+            "Reverse resize across 1023->1024px did not restore desktop Toolbar arrow navigation"
+        )
+
+        # Verify Drawer tabpanel ARIA uniqueness on IS2099 & MAT1052
+        for course_pat in ("Cơ sở dữ liệu", "Xác suất Thống kê"):
+            course_sel.click()
+            page.wait_for_timeout(150)
+            page.get_by_role("option", name=re.compile(course_pat, re.I)).click()
+            page.wait_for_timeout(200)
+            ref_btn.click()
+            page.locator(drawer_sel).wait_for(state="visible", timeout=3000)
+            drawer_tab_audit = page.evaluate(
+                """(dsel) => {
+                    const d = document.querySelector(dsel);
+                    const tabs = [...(d?.querySelectorAll('[role="tab"]') || [])];
+                    return tabs.map(t => {
+                        const cid = t.getAttribute('aria-controls');
+                        const matches = cid ? document.querySelectorAll('#' + CSS.escape(cid)) : [];
+                        const p = matches.length === 1 ? matches[0] : null;
+                        return { text: t.textContent?.trim(), count: matches.length, hasLabel: Boolean(p?.getAttribute('aria-labelledby')?.includes(t.id)) };
+                    });
+                }""",
+                drawer_sel,
+            )
+            assert drawer_tab_audit and all(t["count"] == 1 and t["hasLabel"] for t in drawer_tab_audit), (
+                f"Drawer ARIA tabpanel integrity failed for {course_pat}: {drawer_tab_audit}"
+            )
+            page.keyboard.press("Escape")
+            page.locator(drawer_sel).wait_for(state="detached", timeout=3000)
+
+        # 4. PHI1002 Dual-Coding image + text anchor + TipTap caret & range selection + resize + reload
         page.set_viewport_size({"width": 1440, "height": 900})
         page.wait_for_timeout(160)
         course_sel.click()
@@ -1451,9 +1584,44 @@ def run_learn_smoke(url: str, screenshot_dir: Path | None = None) -> None:
             "q1-b1 mnemonic image remained visible after opening editor"
         )
 
+        # Verify TipTap caret marks (Font + Size + Bold + Italic -> type -> check new text HTML)
         editor_loc = page.locator('[aria-label^="Bài viết phần "]').first
         editor_loc.wait_for(state="visible", timeout=3000)
         editor_loc.click()
+        page.get_by_label("Phông chữ").click()
+        page.wait_for_timeout(120)
+        page.get_by_role("option", name=re.compile("Trang trọng", re.I)).click()
+        page.wait_for_timeout(200)
+        page.get_by_label("Cỡ chữ").click()
+        page.wait_for_timeout(120)
+        page.get_by_role("option", name="19px").click()
+        page.wait_for_timeout(200)
+        page.get_by_role("button", name="In đậm").click()
+        page.get_by_role("button", name="In nghiêng").click()
+        page.keyboard.type("Chữ đậm nghiêng")
+        caret_html = editor_loc.evaluate("el => el.innerHTML")
+        assert (
+            ("<strong>" in caret_html or "<b>" in caret_html)
+            and ("<em>" in caret_html or "<i>" in caret_html)
+            and "Georgia" in caret_html
+            and "19px" in caret_html
+        ), f"Caret Font+Size+Bold+Italic marks did not apply to typed text: {caret_html}"
+        # Clear caret marks & reset text before range check
+        editor_loc.click()
+        page.keyboard.press("Control+a")
+        page.keyboard.press("Backspace")
+        page.get_by_label("Phông chữ").click()
+        page.wait_for_timeout(100)
+        page.get_by_role("option", name=re.compile("Mặc định", re.I)).click()
+        page.wait_for_timeout(180)
+        page.get_by_label("Cỡ chữ").click()
+        page.wait_for_timeout(100)
+        page.get_by_role("option", name="15px").click()
+        page.wait_for_timeout(180)
+        if page.get_by_role("button", name="In đậm").get_attribute("aria-pressed") == "true":
+            page.get_by_role("button", name="In đậm").click()
+        if page.get_by_role("button", name="In nghiêng").get_attribute("aria-pressed") == "true":
+            page.get_by_role("button", name="In nghiêng").click()
         page.keyboard.type("Mở đầu Cụm từ cần tô đoạn cuối.")
         page.keyboard.press("Enter")
         page.keyboard.type("Khối hai giữ nguyên.")
@@ -1465,7 +1633,15 @@ def run_learn_smoke(url: str, screenshot_dir: Path | None = None) -> None:
                 const ed = document.querySelector('[aria-label^="Bài viết phần "]');
                 window.__lqPhiEditor = ed;
                 const p0 = ed?.querySelectorAll('p')[0];
-                const tn = p0?.firstChild;
+                if (!p0) return false;
+                const walker = document.createTreeWalker(p0, NodeFilter.SHOW_TEXT);
+                let tn = null;
+                while (walker.nextNode()) {
+                    if (walker.currentNode.textContent && walker.currentNode.textContent.includes('Cụm từ cần tô')) {
+                        tn = walker.currentNode;
+                        break;
+                    }
+                }
                 if (!tn || !tn.textContent) return false;
                 const start = tn.textContent.indexOf('Cụm từ cần tô');
                 if (start < 0) return false;
@@ -1513,11 +1689,29 @@ def run_learn_smoke(url: str, screenshot_dir: Path | None = None) -> None:
             and "Georgia" in range_audit["p0Html"]
             and "19px" not in range_audit["p1Html"]
             and any("Cụm từ cần tô" in sp["text"] for sp in range_audit["spans"])
+            and all(
+                "Mở đầu" not in sp["text"] and "đoạn cuối" not in sp["text"]
+                for sp in range_audit["spans"]
+                if "19px" in (sp.get("style") or "") or "Georgia" in (sp.get("style") or "")
+            )
         ), f"TipTap range preservation failed across Font/Size Liqui Selects: {range_audit}"
 
-        # Mobile 390px pane switch + resize back to desktop 1280px must preserve exact DOM editor + draft + selection
-        page.set_viewport_size({"width": 390, "height": 844})
-        page.wait_for_timeout(160)
+        # Mobile 390px + 320px PHI1002 two tabs visible & clickable + TipTap toolbar arrow navigation & 320px clickable
+        for vw, vh in ((320, 568), (390, 844)):
+            page.set_viewport_size({"width": vw, "height": vh})
+            page.wait_for_timeout(140)
+            t1 = page.get_by_role("tab", name="Đọc & Viết theo phần")
+            t2 = page.get_by_role("tab", name="Sơ đồ & Tổng điểm")
+            assert t1.is_visible() and t2.is_visible(), f"PHI1002 mobile tabs not visible at {vw}px"
+
+        page.get_by_role("button", name="In đậm").focus()
+        page.keyboard.press("ArrowRight")
+        page.wait_for_timeout(60)
+        assert page.evaluate("() => document.activeElement?.getAttribute('aria-label')") == "In nghiêng"
+        page.get_by_role("button", name="In nghiêng").click()
+        assert page.get_by_role("button", name="In nghiêng").get_attribute("aria-pressed") == "true"
+        page.get_by_role("button", name="In nghiêng").click()
+
         page.get_by_role("tab", name="Sơ đồ & Tổng điểm").click()
         page.wait_for_timeout(200)
         page.get_by_role("tab", name="Đọc & Viết theo phần").click()
@@ -1530,6 +1724,11 @@ def run_learn_smoke(url: str, screenshot_dir: Path | None = None) -> None:
             page.get_by_role("button", name="Chế độ Sáng").click()
             page.wait_for_timeout(120)
 
+        # Cross 1023 -> 1024px breakpoint and verify exact DOM editor preserved
+        page.set_viewport_size({"width": 1023, "height": 800})
+        page.wait_for_timeout(140)
+        page.set_viewport_size({"width": 1024, "height": 800})
+        page.wait_for_timeout(140)
         page.set_viewport_size({"width": 1280, "height": 800})
         page.wait_for_timeout(160)
         same_editor_and_draft = page.evaluate(
@@ -1602,7 +1801,9 @@ def run_learn_smoke(url: str, screenshot_dir: Path | None = None) -> None:
     print(
         json.dumps(
             {
+                "browserVersion": browser_version,
                 "drawerScrolled": scroll_metrics,
+                "touchBoxes": touch_boxes,
                 "tipTapRangeHtml": range_audit["p0Html"],
                 "overflowPx": overflow_report,
                 "lockedEditor": locked_check,
@@ -1618,6 +1819,7 @@ def run_prod_check(url: str) -> None:
     fixture_url = urljoin(url.rstrip("/") + "/", "?liqui-fixtures=1")
     with sync_playwright() as p:
         browser = launch_chromium(p)
+        browser_version = browser.version
         context = browser.new_context(viewport={"width": 1440, "height": 900})
         page = context.new_page()
         console_errors: list[str] = []

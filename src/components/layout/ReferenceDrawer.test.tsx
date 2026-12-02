@@ -108,4 +108,31 @@ describe('ReferenceDrawer manifest tabs & focus return', () => {
       expect(document.activeElement).toBe(triggerBtn);
     });
   });
+
+  it('wires valid bidirectional aria-controls and aria-labelledby across IS2099, MAT1052, and PHI1002 tabs', async () => {
+    const { findCourseById } = await import('../../courses/registry');
+    for (const courseId of ['is2099', 'mat1052', 'phi1002']) {
+      const course = findCourseById(courseId);
+      const { unmount } = render(
+        <HubProvider defaultCourseId={course.id}>
+          <ReferenceDrawer open onClose={() => {}} course={course} />
+        </HubProvider>,
+      );
+
+      const tabs = screen.getAllByRole('tab');
+      expect(tabs.length).toBeGreaterThanOrEqual(1);
+      for (const tab of tabs) {
+        const panelId = tab.getAttribute('aria-controls');
+        expect(panelId).toBeTruthy();
+        const matches = document.querySelectorAll(`#${CSS.escape(panelId!)}`);
+        expect(matches).toHaveLength(1);
+        const panel = matches[0];
+        expect(panel).toHaveAttribute('role', 'tabpanel');
+        expect(tab.id).toBeTruthy();
+        expect(panel.getAttribute('aria-labelledby')).toContain(tab.id);
+      }
+
+      unmount();
+    }
+  });
 });

@@ -29,6 +29,7 @@ import {
   ToolbarButton,
   ToolbarGroup,
   ToolbarSeparator,
+  ToolbarToggle,
 } from '@/components/ui/liqui/toolbar';
 
 export interface RichEssayEditorProps {
@@ -220,9 +221,7 @@ export const RichEssayEditor: React.FC<RichEssayEditorProps> = ({
         if (Number.isFinite(from) && Number.isFinite(to)) {
           const nextFrom = Math.min(from, to);
           const nextTo = Math.max(from, to);
-          if (nextTo > nextFrom || !savedRangeRef.current) {
-            savedRangeRef.current = { from: nextFrom, to: nextTo };
-          }
+          savedRangeRef.current = { from: nextFrom, to: nextTo };
           return;
         }
       } catch {
@@ -255,9 +254,20 @@ export const RichEssayEditor: React.FC<RichEssayEditorProps> = ({
   ) => {
     if (disabled || !editor) return;
     const range = preserveRange ? getSafeRange() : null;
+    const pendingStoredMarks = editor.state.selection.empty ? editor.state.storedMarks : null;
+    const selectionDiffers = Boolean(
+      range &&
+        (editor.state.selection.from !== range.from || editor.state.selection.to !== range.to),
+    );
     let chain = focusEditor ? editor.chain().focus() : editor.chain();
-    if (range) {
+    if (range && selectionDiffers) {
       chain = chain.setTextSelection(range);
+      if (range.from === range.to && pendingStoredMarks && pendingStoredMarks.length > 0) {
+        chain = chain.command(({ tr }) => {
+          tr.setStoredMarks(pendingStoredMarks);
+          return true;
+        });
+      }
     }
     buildCommand(chain).run();
     savedRangeRef.current = {
@@ -282,7 +292,20 @@ export const RichEssayEditor: React.FC<RichEssayEditorProps> = ({
     restoreAfterSelectRef.current = false;
     const range = getSafeRange();
     if (!range) return;
-    editor.chain().focus().setTextSelection(range).run();
+    const pendingStoredMarks = editor.state.selection.empty ? editor.state.storedMarks : null;
+    const selectionDiffers =
+      editor.state.selection.from !== range.from || editor.state.selection.to !== range.to;
+    let chain = editor.chain().focus();
+    if (selectionDiffers) {
+      chain = chain.setTextSelection(range);
+      if (range.from === range.to && pendingStoredMarks && pendingStoredMarks.length > 0) {
+        chain = chain.command(({ tr }) => {
+          tr.setStoredMarks(pendingStoredMarks);
+          return true;
+        });
+      }
+    }
+    chain.run();
     savedRangeRef.current = {
       from: editor.state.selection.from,
       to: editor.state.selection.to,
@@ -400,69 +423,75 @@ export const RichEssayEditor: React.FC<RichEssayEditorProps> = ({
         <Toolbar
           aria-label="Thanh định dạng văn bản"
           glass={{ radius: 16, blur: 1, refraction: 46, bezel: 11 }}
-          className="max-w-full"
+          className="max-w-full w-full sm:w-auto"
         >
-          <ToolbarGroup>
-            <Toggle
+          <ToolbarGroup className="flex-wrap">
+            <ToolbarToggle
               aria-label="In đậm"
               pressed={Boolean(editor?.isActive('bold'))}
               disabled={isDisabled}
+              focusableWhenDisabled={!isDisabled}
               onPressedChange={() => applyWithSelection((c) => c.toggleBold())}
               className="min-h-[28px] px-2 cursor-pointer"
             >
               <FontBoldIcon className="w-3.5 h-3.5" aria-hidden />
-            </Toggle>
+            </ToolbarToggle>
 
-            <Toggle
+            <ToolbarToggle
               aria-label="In nghiêng"
               pressed={Boolean(editor?.isActive('italic'))}
               disabled={isDisabled}
+              focusableWhenDisabled={!isDisabled}
               onPressedChange={() => applyWithSelection((c) => c.toggleItalic())}
               className="min-h-[28px] px-2 cursor-pointer"
             >
               <FontItalicIcon className="w-3.5 h-3.5" aria-hidden />
-            </Toggle>
+            </ToolbarToggle>
 
-            <Toggle
+            <ToolbarToggle
               aria-label="Gạch chân"
               pressed={Boolean(editor?.isActive('underline'))}
               disabled={isDisabled}
+              focusableWhenDisabled={!isDisabled}
               onPressedChange={() => applyWithSelection((c) => c.toggleUnderline())}
               className="min-h-[28px] px-2 cursor-pointer"
             >
               <UnderlineIcon className="w-3.5 h-3.5" aria-hidden />
-            </Toggle>
+            </ToolbarToggle>
 
-            <Toggle
+            <ToolbarToggle
               aria-label="Danh sách chấm"
               pressed={Boolean(editor?.isActive('bulletList'))}
               disabled={isDisabled}
+              focusableWhenDisabled={!isDisabled}
               onPressedChange={() => applyWithSelection((c) => c.toggleBulletList())}
               className="min-h-[28px] px-2 cursor-pointer"
             >
               <ListBulletIcon className="w-3.5 h-3.5" aria-hidden />
-            </Toggle>
+            </ToolbarToggle>
 
-            <Toggle
+            <ToolbarToggle
               aria-label="Danh sách số"
               pressed={Boolean(editor?.isActive('orderedList'))}
               disabled={isDisabled}
+              focusableWhenDisabled={!isDisabled}
               onPressedChange={() => applyWithSelection((c) => c.toggleOrderedList())}
               className="min-h-[28px] px-2 cursor-pointer"
             >
               <span className="text-[11px] font-bold leading-none tabular-nums" aria-hidden>
                 1.
               </span>
-            </Toggle>
+            </ToolbarToggle>
           </ToolbarGroup>
 
-          <ToolbarSeparator orientation="vertical" />
+          <ToolbarSeparator orientation="vertical" className="hidden sm:block" />
 
           <ToolbarGroup>
             <ToolbarButton
               type="button"
               aria-label="Hoàn tác"
               disabled={isDisabled || !editor?.can().undo()}
+              focusableWhenDisabled={!isDisabled}
               onClick={() => {
                 if (!isDisabled) editor.chain().focus().undo().run();
               }}
@@ -475,6 +504,7 @@ export const RichEssayEditor: React.FC<RichEssayEditorProps> = ({
               type="button"
               aria-label="Làm lại"
               disabled={isDisabled || !editor?.can().redo()}
+              focusableWhenDisabled={!isDisabled}
               onClick={() => {
                 if (!isDisabled) editor.chain().focus().redo().run();
               }}
@@ -488,6 +518,7 @@ export const RichEssayEditor: React.FC<RichEssayEditorProps> = ({
               aria-label="Xóa định dạng"
               title="Xóa định dạng"
               disabled={isDisabled}
+              focusableWhenDisabled={!isDisabled}
               onClick={() => applyWithSelection((c) => c.unsetAllMarks().clearNodes())}
               className="min-h-[28px] px-2 cursor-pointer"
             >

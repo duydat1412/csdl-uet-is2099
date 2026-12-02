@@ -4,7 +4,7 @@ import { Toolbar as BaseToolbar } from '@base-ui/react/toolbar';
 import { LiquiGlass, type LiquiGlassProps } from '@liqui-design/glass';
 
 import { cn } from '@/lib/utils';
-import { ToggleOwnsSurface } from './toggle';
+import { Toggle, ToggleOwnsSurface, type ToggleProps } from './toggle';
 
 /**
  * liqui Toolbar — the strip is the lens, everything standing on it is flat.
@@ -52,7 +52,10 @@ export function Toolbar({
             {...glass}
             // `data-orientation` lands on the root, not on the wrapper the items
             // actually sit in, so the wrapper reads it off the group.
-            contentClassName="flex items-center gap-1 p-[5px] lq-nest [--lq-inset:5px] [--lq-item-h:30px] group-data-[orientation=vertical]:flex-col group-data-[orientation=vertical]:items-stretch"
+            contentClassName={cn(
+              'flex flex-wrap items-center gap-1 p-[5px] lq-nest [--lq-inset:5px] [--lq-item-h:30px] group-data-[orientation=vertical]:flex-col group-data-[orientation=vertical]:items-stretch',
+              glass?.contentClassName,
+            )}
           />
         }
       >
@@ -64,6 +67,44 @@ export function Toolbar({
 
 export function ToolbarButton({ className, ...props }: BaseToolbar.Button.Props) {
   return <BaseToolbar.Button {...props} className={cn(itemClass, className)} />;
+}
+
+/**
+ * Composite-registered Toggle inside a Toolbar so ArrowLeft/ArrowRight roving
+ * focus includes format toggles while preserving Toggle's pressed state & wash.
+ */
+export function ToolbarToggle({
+  pressed,
+  defaultPressed,
+  onPressedChange,
+  value,
+  disabled,
+  focusableWhenDisabled = true,
+  className,
+  children,
+  ...buttonProps
+}: Omit<BaseToolbar.Button.Props, 'value' | 'className'> &
+  Pick<ToggleProps, 'pressed' | 'defaultPressed' | 'onPressedChange' | 'value' | 'className'>) {
+  return (
+    <BaseToolbar.Button
+      {...buttonProps}
+      disabled={disabled}
+      focusableWhenDisabled={focusableWhenDisabled}
+      className=""
+      render={
+        <Toggle
+          pressed={pressed}
+          defaultPressed={defaultPressed}
+          onPressedChange={onPressedChange}
+          value={value}
+          disabled={disabled}
+          className={className}
+        />
+      }
+    >
+      {children}
+    </BaseToolbar.Button>
+  );
 }
 
 export function ToolbarLink({ className, ...props }: BaseToolbar.Link.Props) {

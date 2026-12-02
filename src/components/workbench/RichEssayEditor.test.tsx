@@ -150,4 +150,74 @@ describe('RichEssayEditor', () => {
     expect(onChange).not.toHaveBeenCalled();
     expect(editable.textContent).toBe('Đã nộp bài');
   });
+
+  it('keeps storedMarks when picking font/size or toggling Bold+Italic at collapsed caret before typing', async () => {
+    const onChange = vi.fn();
+    render(
+      <RichEssayEditor
+        ariaLabel="Ô nhập caret"
+        valueHtml="<p>Xin chao</p>"
+        onChange={onChange}
+      />,
+    );
+
+    const textbox = screen.getByLabelText('Ô nhập caret');
+    textbox.focus();
+    const p = textbox.querySelector('p')!;
+    const textNode = p.firstChild!;
+    const sel = window.getSelection()!;
+    const caretRange = document.createRange();
+    caretRange.setStart(textNode, textNode.textContent!.length);
+    caretRange.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(caretRange);
+    fireEvent(document, new Event('selectionchange'));
+    fireEvent.mouseUp(textbox);
+
+    await pickLiquiSelectOption(/Phông chữ/i, /Trang trọng \(Serif\)/i);
+    await pickLiquiSelectOption(/Cỡ chữ/i, '19px');
+
+    expect(screen.getByLabelText(/Phông chữ/i).textContent).toMatch(/Serif/i);
+    expect(screen.getByLabelText(/Cỡ chữ/i).textContent).toContain('19px');
+
+    fireEvent.click(screen.getByRole('button', { name: /In đậm/i }));
+    fireEvent.click(screen.getByRole('button', { name: /In nghiêng/i }));
+
+    expect(screen.getByLabelText(/Phông chữ/i).textContent).toMatch(/Serif/i);
+    expect(screen.getByLabelText(/Cỡ chữ/i).textContent).toContain('19px');
+    expect(screen.getByRole('button', { name: /In đậm/i })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /In nghiêng/i })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('supports roving ArrowRight/ArrowLeft keyboard navigation across all Toolbar toggles and actions', async () => {
+    render(
+      <RichEssayEditor
+        ariaLabel="Ô roving toolbar"
+        valueHtml="<p>Kiểm tra toolbar</p>"
+        onChange={() => {}}
+      />,
+    );
+
+    const toolbar = screen.getByRole('toolbar', { name: /Thanh định dạng văn bản/i });
+    const boldBtn = screen.getByRole('button', { name: /In đậm/i });
+    const italicBtn = screen.getByRole('button', { name: /In nghiêng/i });
+    const underlineBtn = screen.getByRole('button', { name: /Gạch chân/i });
+    const bulletBtn = screen.getByRole('button', { name: /Danh sách chấm/i });
+
+    boldBtn.focus();
+    expect(document.activeElement).toBe(boldBtn);
+    expect(toolbar.contains(boldBtn)).toBe(true);
+
+    fireEvent.keyDown(boldBtn, { key: 'ArrowRight' });
+    await waitFor(() => expect(document.activeElement).toBe(italicBtn));
+
+    fireEvent.keyDown(italicBtn, { key: 'ArrowRight' });
+    await waitFor(() => expect(document.activeElement).toBe(underlineBtn));
+
+    fireEvent.keyDown(underlineBtn, { key: 'ArrowRight' });
+    await waitFor(() => expect(document.activeElement).toBe(bulletBtn));
+
+    fireEvent.keyDown(bulletBtn, { key: 'ArrowLeft' });
+    await waitFor(() => expect(document.activeElement).toBe(underlineBtn));
+  });
 });

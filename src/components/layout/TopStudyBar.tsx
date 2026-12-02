@@ -26,7 +26,7 @@ import {
 import { Switch, SwitchLabel } from '@/components/ui/liqui/switch';
 import { Toggle } from '@/components/ui/liqui/toggle';
 import { ToggleGroup } from '@/components/ui/liqui/toggle-group';
-import { Toolbar, ToolbarButton, ToolbarGroup, ToolbarSeparator } from '@/components/ui/liqui/toolbar';
+import { Toolbar, ToolbarButton, ToolbarGroup, ToolbarSeparator, ToolbarToggle } from '@/components/ui/liqui/toolbar';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/liqui/tooltip';
 import { LessonSpec, ModuleSpec } from '../../domain/types';
 import { useHub } from '../../platform/store/hubStore';
@@ -71,6 +71,20 @@ export const TopStudyBar: React.FC<TopStudyBarProps> = ({
   const { state: hubState, toggleFocusMode } = useHub();
   const [sprintSeconds, setSprintSeconds] = useState(15 * 60);
   const [sprintRunning, setSprintRunning] = useState(false);
+  const [viewportWidth, setViewportWidth] = useState<number>(() =>
+    typeof window !== 'undefined' ? window.innerWidth : 1440,
+  );
+
+  useEffect(() => {
+    const syncWidth = () => setViewportWidth(window.innerWidth);
+    syncWidth();
+    window.addEventListener('resize', syncWidth);
+    return () => window.removeEventListener('resize', syncWidth);
+  }, []);
+
+  const showSmControls = viewportWidth >= 640;
+  const showMdControls = viewportWidth >= 768;
+  const showLgControls = viewportWidth >= 1024;
 
   useEffect(() => {
     if (!sprintRunning) return;
@@ -251,140 +265,152 @@ export const TopStudyBar: React.FC<TopStudyBarProps> = ({
             aria-label="Công cụ học tập và Sổ tay"
             glass={{ radius: 20, blur: 1, refraction: 48, bezel: 12 }}
           >
-            <ToolbarGroup className="hidden md:flex">
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <ToolbarButton
-                      type="button"
-                      disabled={!prevLesson}
-                      onClick={() => prevLesson && selectLesson(prevLesson.id)}
-                      aria-label="Bài học trước"
-                      className="min-h-[32px] px-2 cursor-pointer"
-                    >
-                      <ChevronLeftIcon className="w-4 h-4" aria-hidden />
-                    </ToolbarButton>
-                  }
-                />
-                <TooltipContent>
-                  {prevLesson ? `Bài trước: ${prevLesson.title}` : 'Đây là bài đầu tiên'}
-                </TooltipContent>
-              </Tooltip>
+            {showMdControls && (
+              <>
+                <ToolbarGroup>
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <ToolbarButton
+                          type="button"
+                          disabled={!prevLesson}
+                          onClick={() => prevLesson && selectLesson(prevLesson.id)}
+                          aria-label="Bài học trước"
+                          className="min-h-[32px] px-2 cursor-pointer"
+                        >
+                          <ChevronLeftIcon className="w-4 h-4" aria-hidden />
+                        </ToolbarButton>
+                      }
+                    />
+                    <TooltipContent>
+                      {prevLesson ? `Bài trước: ${prevLesson.title}` : 'Đây là bài đầu tiên'}
+                    </TooltipContent>
+                  </Tooltip>
 
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <ToolbarButton
-                      type="button"
-                      disabled={!nextLesson}
-                      onClick={() => nextLesson && selectLesson(nextLesson.id)}
-                      aria-label="Bài học tiếp theo"
-                      className="min-h-[32px] px-2 cursor-pointer"
-                    >
-                      <ChevronRightIcon className="w-4 h-4" aria-hidden />
-                    </ToolbarButton>
-                  }
-                />
-                <TooltipContent>
-                  {nextLesson ? `Bài tiếp: ${nextLesson.title}` : 'Đây là bài cuối cùng'}
-                </TooltipContent>
-              </Tooltip>
-            </ToolbarGroup>
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <ToolbarButton
+                          type="button"
+                          disabled={!nextLesson}
+                          onClick={() => nextLesson && selectLesson(nextLesson.id)}
+                          aria-label="Bài học tiếp theo"
+                          className="min-h-[32px] px-2 cursor-pointer"
+                        >
+                          <ChevronRightIcon className="w-4 h-4" aria-hidden />
+                        </ToolbarButton>
+                      }
+                    />
+                    <TooltipContent>
+                      {nextLesson ? `Bài tiếp: ${nextLesson.title}` : 'Đây là bài cuối cùng'}
+                    </TooltipContent>
+                  </Tooltip>
+                </ToolbarGroup>
 
-            <ToolbarSeparator orientation="vertical" className="hidden md:block" />
+                <ToolbarSeparator orientation="vertical" />
+              </>
+            )}
 
             {/* Sprint 15:00 timer controls */}
-            <ToolbarGroup
-              className="hidden sm:flex items-center gap-1 px-1.5"
-              aria-label="Sprint Tập trung 15 phút"
-            >
-              <TimerIcon
-                className="w-4 h-4 shrink-0"
-                style={{ color: sprintRunning ? 'var(--accent-primary)' : 'var(--text-muted)' }}
-                aria-hidden
-              />
-              <span
-                className="text-xs font-semibold tabular-nums px-1"
-                style={{ color: sprintRunning ? 'var(--accent-primary)' : 'var(--text-primary)' }}
-              >
-                {sprintMm}:{sprintSs}
-              </span>
-              <ToolbarButton
-                type="button"
-                onClick={() => {
-                  if (sprintSeconds === 0) setSprintSeconds(15 * 60);
-                  setSprintRunning((r) => !r);
-                }}
-                aria-label={sprintRunning ? 'Tạm dừng Sprint 15 phút' : 'Bắt đầu Sprint 15 phút'}
-                className="min-h-[30px] px-1.5 cursor-pointer"
-              >
-                {sprintRunning ? <PauseIcon className="w-3.5 h-3.5" aria-hidden /> : <PlayIcon className="w-3.5 h-3.5" aria-hidden />}
-              </ToolbarButton>
-              <ToolbarButton
-                type="button"
-                onClick={() => {
-                  setSprintRunning(false);
-                  setSprintSeconds(15 * 60);
-                }}
-                aria-label="Đặt lại đồng hồ Sprint"
-                className="min-h-[30px] px-1.5 cursor-pointer"
-              >
-                <ResetIcon className="w-3.5 h-3.5" aria-hidden />
-              </ToolbarButton>
-            </ToolbarGroup>
+            {showSmControls && (
+              <>
+                <ToolbarGroup
+                  className="items-center gap-1 px-1.5"
+                  aria-label="Sprint Tập trung 15 phút"
+                >
+                  <TimerIcon
+                    className="w-4 h-4 shrink-0"
+                    style={{ color: sprintRunning ? 'var(--accent-primary)' : 'var(--text-muted)' }}
+                    aria-hidden
+                  />
+                  <span
+                    className="text-xs font-semibold tabular-nums px-1"
+                    style={{ color: sprintRunning ? 'var(--accent-primary)' : 'var(--text-primary)' }}
+                  >
+                    {sprintMm}:{sprintSs}
+                  </span>
+                  <ToolbarButton
+                    type="button"
+                    onClick={() => {
+                      if (sprintSeconds === 0) setSprintSeconds(15 * 60);
+                      setSprintRunning((r) => !r);
+                    }}
+                    aria-label={sprintRunning ? 'Tạm dừng Sprint 15 phút' : 'Bắt đầu Sprint 15 phút'}
+                    className="min-h-[30px] px-1.5 cursor-pointer"
+                  >
+                    {sprintRunning ? <PauseIcon className="w-3.5 h-3.5" aria-hidden /> : <PlayIcon className="w-3.5 h-3.5" aria-hidden />}
+                  </ToolbarButton>
+                  <ToolbarButton
+                    type="button"
+                    onClick={() => {
+                      setSprintRunning(false);
+                      setSprintSeconds(15 * 60);
+                    }}
+                    aria-label="Đặt lại đồng hồ Sprint"
+                    className="min-h-[30px] px-1.5 cursor-pointer"
+                  >
+                    <ResetIcon className="w-3.5 h-3.5" aria-hidden />
+                  </ToolbarButton>
+                </ToolbarGroup>
 
-            <ToolbarSeparator orientation="vertical" className="hidden sm:block" />
+                <ToolbarSeparator orientation="vertical" />
+              </>
+            )}
 
-            <ToolbarGroup className="hidden lg:flex">
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Toggle
-                      pressed={state.freeNavigationMode}
-                      onPressedChange={() => toggleFreeNavigationMode()}
-                      aria-label={state.freeNavigationMode ? 'Ôn thi tự do: Bật' : 'Học dẫn dắt'}
-                      className="min-h-[30px] px-2 text-xs cursor-pointer"
-                    >
-                      {state.freeNavigationMode ? (
-                        <LockOpen1Icon className="w-3.5 h-3.5" aria-hidden />
-                      ) : (
-                        <LockClosedIcon className="w-3.5 h-3.5" aria-hidden />
-                      )}
-                      <span className="hidden 2xl:inline">
-                        {state.freeNavigationMode ? 'Tự do' : 'Dẫn dắt'}
-                      </span>
-                    </Toggle>
-                  }
-                />
-                <TooltipContent>
-                  {state.freeNavigationMode
-                    ? 'Ôn thi tự do đang bật (mở mọi bước)'
-                    : 'Bật để xem tự do mọi bước không cần mở khóa tuần tự'}
-                </TooltipContent>
-              </Tooltip>
+            {showLgControls && (
+              <>
+                <ToolbarGroup>
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <ToolbarToggle
+                          pressed={state.freeNavigationMode}
+                          onPressedChange={() => toggleFreeNavigationMode()}
+                          aria-label={state.freeNavigationMode ? 'Ôn thi tự do: Bật' : 'Học dẫn dắt'}
+                          className="min-h-[30px] px-2 text-xs cursor-pointer"
+                        >
+                          {state.freeNavigationMode ? (
+                            <LockOpen1Icon className="w-3.5 h-3.5" aria-hidden />
+                          ) : (
+                            <LockClosedIcon className="w-3.5 h-3.5" aria-hidden />
+                          )}
+                          <span className="hidden 2xl:inline">
+                            {state.freeNavigationMode ? 'Tự do' : 'Dẫn dắt'}
+                          </span>
+                        </ToolbarToggle>
+                      }
+                    />
+                    <TooltipContent>
+                      {state.freeNavigationMode
+                        ? 'Ôn thi tự do đang bật (mở mọi bước)'
+                        : 'Bật để xem tự do mọi bước không cần mở khóa tuần tự'}
+                    </TooltipContent>
+                  </Tooltip>
 
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <ToolbarButton
-                      type="button"
-                      onClick={() => {
-                        if (window.confirm('Đặt lại tiến độ học tập về ban đầu?')) {
-                          resetProgress();
-                        }
-                      }}
-                      aria-label="Đặt lại tiến độ"
-                      className="min-h-[30px] px-2 cursor-pointer"
-                    >
-                      <ResetIcon className="w-3.5 h-3.5" aria-hidden />
-                    </ToolbarButton>
-                  }
-                />
-                <TooltipContent>Đặt lại tiến độ bài học</TooltipContent>
-              </Tooltip>
-            </ToolbarGroup>
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <ToolbarButton
+                          type="button"
+                          onClick={() => {
+                            if (window.confirm('Đặt lại tiến độ học tập về ban đầu?')) {
+                              resetProgress();
+                            }
+                          }}
+                          aria-label="Đặt lại tiến độ"
+                          className="min-h-[30px] px-2 cursor-pointer"
+                        >
+                          <ResetIcon className="w-3.5 h-3.5" aria-hidden />
+                        </ToolbarButton>
+                      }
+                    />
+                    <TooltipContent>Đặt lại tiến độ bài học</TooltipContent>
+                  </Tooltip>
+                </ToolbarGroup>
 
-            <ToolbarSeparator orientation="vertical" className="hidden lg:block" />
+                <ToolbarSeparator orientation="vertical" />
+              </>
+            )}
 
             <Tooltip>
               <TooltipTrigger
@@ -395,7 +421,7 @@ export const TopStudyBar: React.FC<TopStudyBarProps> = ({
                     data-testid="open-reference-drawer-btn"
                     onClick={onOpenReference}
                     aria-label="Sổ tay Ký hiệu"
-                    className="min-h-[40px] sm:min-h-[32px] px-2.5 text-xs font-semibold cursor-pointer"
+                    className="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-[32px] px-2.5 text-xs font-semibold cursor-pointer"
                   >
                     <ReaderIcon className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-primary)' }} aria-hidden />
                     <span className="hidden sm:inline">Sổ tay Ký hiệu</span>

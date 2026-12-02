@@ -1168,6 +1168,17 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     expect(workbenchTab).toBeInTheDocument();
     expect(storyTab).toBeInTheDocument();
 
+    // Bidirectional tab <-> tabpanel ARIA wiring on mobile SplitStudyWorkspace
+    for (const tabEl of [storyTab, workbenchTab]) {
+      const panelId = tabEl.getAttribute('aria-controls');
+      expect(panelId).toBeTruthy();
+      const targets = document.querySelectorAll(`#${CSS.escape(panelId!)}`);
+      expect(targets).toHaveLength(1);
+      expect(targets[0]).toHaveAttribute('role', 'tabpanel');
+      expect(tabEl.id).toBeTruthy();
+      expect(targets[0].getAttribute('aria-labelledby')).toContain(tabEl.id);
+    }
+
     fireEvent.click(workbenchTab);
     window.innerWidth = 390;
     fireEvent(window, new Event('resize'));
@@ -1180,5 +1191,98 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     expect(screen.getAllByRole('textbox')).toHaveLength(1);
     expect(screen.getAllByRole('textbox')[0]).toBe(editorElBefore);
     expect(editorElBefore.textContent).toContain('Bản nháp giữ nguyên qua đổi tab mobile và resize');
+  });
+
+  it('uses keyboard-accessible Collapsible trigger (aria-expanded + Enter/Space) for Focus Mode completed micro-steps while keeping Predict-Then-Reveal', async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Tham gia học ngay/i }));
+
+    // Complete Step 1 of IS2099 Lesson 1.1 to advance to Step 2
+    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục bước tiếp theo/i }));
+    expect(screen.getAllByText(/Bước 2\//i).length).toBeGreaterThanOrEqual(1);
+
+    // Enable Focus Mode (Alt+F) -> Step 1 collapses into a focusable Collapsible button with aria-expanded="false"
+    fireEvent.keyDown(window, { key: 'f', altKey: true });
+
+    const reopenBtn = screen.getByRole('button', { name: /Bước 1.*Mở lại/i });
+    expect(reopenBtn).toHaveAttribute('aria-expanded', 'false');
+    reopenBtn.focus();
+    expect(document.activeElement).toBe(reopenBtn);
+
+    // Enter expands CollapsiblePanel and keeps Focus Mode trigger semantic state
+    fireEvent.keyDown(reopenBtn, { key: 'Enter' });
+    await waitFor(() => {
+      expect(reopenBtn).toHaveAttribute('aria-expanded', 'true');
+    });
+    // Space toggles it collapsed again
+    fireEvent.keyDown(reopenBtn, { key: ' ', code: 'Space' });
+    fireEvent.keyUp(reopenBtn, { key: ' ', code: 'Space' });
+    await waitFor(() => {
+      expect(reopenBtn).toHaveAttribute('aria-expanded', 'false');
+    });
+  });
+
+  it('syncs TopStudyBar Toolbar tabstop across 1440px <-> 320px resize and includes Học dẫn dắt in arrow roving focus', async () => {
+    window.innerWidth = 1440;
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Tham gia học ngay/i }));
+
+    const refBtn = screen.getByTestId('open-reference-drawer-btn');
+    expect(refBtn.className).toContain('min-w-[44px]');
+    expect(refBtn.className).toContain('min-h-[44px]');
+
+    // ArrowLeft from Sổ tay Ký hiệu -> Đặt lại tiến độ -> Học dẫn dắt
+    await act(async () => {
+      refBtn.focus();
+    });
+    await waitFor(() => expect(refBtn).toHaveAttribute('tabindex', '0'));
+    fireEvent.keyDown(refBtn, { key: 'ArrowLeft' });
+    const resetBtn = screen.getByRole('button', { name: /Đặt lại tiến độ/i });
+    await waitFor(() => expect(document.activeElement).toBe(resetBtn));
+
+    fireEvent.keyDown(resetBtn, { key: 'ArrowLeft' });
+    const guidedBtn = screen.getByRole('button', { name: /Học dẫn dắt/i });
+    await waitFor(() => expect(document.activeElement).toBe(guidedBtn));
+    expect(guidedBtn).toHaveAttribute('aria-pressed', 'false');
+
+    // Space / click toggles Học dẫn dắt once and keeps pressed state
+    fireEvent.click(guidedBtn);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Ôn thi tự do: Bật/i })).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    // Move toolbar tabstop to Đặt lại tiến độ, then shrink to 320px -> tabstop must sync to Sổ tay Ký hiệu
+    await act(async () => {
+      resetBtn.focus();
+    });
+    await waitFor(() => expect(resetBtn).toHaveAttribute('tabindex', '0'));
+    await act(async () => {
+      window.innerWidth = 320;
+      fireEvent(window, new Event('resize'));
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /Đặt lại tiến độ/i })).toBeNull();
+      expect(refBtn).toHaveAttribute('tabindex', '0');
+    });
+
+    // Resize back to 1440px -> desktop toolbar buttons return and ArrowLeft reaches them again
+    await act(async () => {
+      window.innerWidth = 1440;
+      fireEvent(window, new Event('resize'));
+    });
+    const resetBtnRestored = await screen.findByRole('button', { name: /Đặt lại tiến độ/i });
+    await act(async () => {
+      refBtn.focus();
+    });
+    await waitFor(() => expect(refBtn).toHaveAttribute('tabindex', '0'));
+    fireEvent.keyDown(refBtn, { key: 'ArrowLeft' });
+    await waitFor(() => expect(document.activeElement).toBe(resetBtnRestored));
+
+    // Close button in ReferenceDrawer keeps 44x44 mobile hit target classes
+    fireEvent.click(refBtn);
+    const closeBtn = await screen.findByRole('button', { name: /Đóng sổ tay/i });
+    expect(closeBtn.className).toContain('min-w-[44px]');
+    expect(closeBtn.className).toContain('min-h-[44px]');
   });
 });

@@ -14,7 +14,7 @@ import {
   DrawerContent,
   DrawerHandle,
 } from '@/components/ui/liqui/drawer';
-import { Tabs, TabsIndicator, TabsList, TabsTab } from '@/components/ui/liqui/tabs';
+import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@/components/ui/liqui/tabs';
 import { findCourseById } from '../../courses/registry';
 import { useHub } from '../../platform/store/hubStore';
 import { CourseManifest } from '../../platform/types';
@@ -184,7 +184,7 @@ export const ReferenceDrawer: React.FC<ReferenceDrawerProps> = ({
               <button
                 type="button"
                 aria-label="Đóng sổ tay"
-                className="inline-flex items-center justify-center min-w-[36px] min-h-[36px] rounded-xl border transition-colors cursor-pointer shrink-0"
+                className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] rounded-xl border transition-colors cursor-pointer shrink-0"
                 style={{
                   backgroundColor: 'var(--bg-surface-solid)',
                   color: 'var(--text-secondary)',
@@ -197,17 +197,19 @@ export const ReferenceDrawer: React.FC<ReferenceDrawerProps> = ({
           </DrawerClose>
         </div>
 
-        {/* Liqui Tabs rail inside sticky region */}
-        <div
-          className="px-4 py-2.5 border-b overflow-x-auto shrink-0"
-          style={{ borderColor: 'var(--border-subtle)' }}
-        >
-          {!isIs2099 ? (
-            <Tabs
-              value={effectiveCourseTab}
-              onValueChange={(nextId) => {
-                if (typeof nextId === 'string') setCourseTab(nextId);
-              }}
+        {/* Liqui Tabs wrapping strip + DrawerBody so TabsTab <-> TabsPanel ARIA pairs stay valid across all courses */}
+        {!isIs2099 ? (
+          <Tabs
+            key={activeCourse.id}
+            value={effectiveCourseTab}
+            onValueChange={(nextId) => {
+              if (typeof nextId === 'string') setCourseTab(nextId);
+            }}
+            className="flex min-h-0 flex-1 flex-col"
+          >
+            <div
+              className="px-4 py-2.5 border-b overflow-x-auto shrink-0"
+              style={{ borderColor: 'var(--border-subtle)' }}
             >
               <TabsList aria-label="Danh mục tra cứu theo học phần" className="min-w-max">
                 {nonIs2099Tabs.map(({ id, label, Icon }) => (
@@ -222,39 +224,14 @@ export const ReferenceDrawer: React.FC<ReferenceDrawerProps> = ({
                 ))}
                 <TabsIndicator />
               </TabsList>
-            </Tabs>
-          ) : (
-            <Tabs
-              value={tab}
-              onValueChange={(nextId) => {
-                if (typeof nextId === 'string') setTab(nextId as RefTab);
-              }}
-            >
-              <TabsList aria-label="Danh mục ký hiệu Cơ sở dữ liệu" className="min-w-max">
-                {is2099Tabs.map(({ id, label, Icon }) => (
-                  <TabsTab
-                    key={id}
-                    value={id}
-                    className="min-h-[36px] px-3 py-1.5 text-xs font-semibold cursor-pointer"
-                  >
-                    <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden />
-                    <span>{label}</span>
-                  </TabsTab>
-                ))}
-                <TabsIndicator />
-              </TabsList>
-            </Tabs>
-          )}
-        </div>
+            </div>
 
-        <DrawerBody
-          data-testid="reference-drawer-scroll"
-          className="p-5 space-y-4 text-sm leading-relaxed"
-        >
-          {!isIs2099 ? (
-            <>
-              {effectiveCourseTab === 'formulas' &&
-                (activeCourse.formulaSections.length > 0 ? (
+            <DrawerBody
+              data-testid="reference-drawer-scroll"
+              className="p-5 space-y-4 text-sm leading-relaxed"
+            >
+              <TabsPanel keepMounted value="formulas" className="pt-0 space-y-4">
+                {activeCourse.formulaSections.length > 0 ? (
                   activeCourse.formulaSections.map((sec) => (
                     <Surface
                       key={sec.id}
@@ -279,13 +256,12 @@ export const ReferenceDrawer: React.FC<ReferenceDrawerProps> = ({
                   <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
                     Môn học này chưa khai báo mục công thức riêng.
                   </p>
-                ))}
+                )}
+              </TabsPanel>
 
-              {effectiveCourseTab !== 'formulas' &&
-                effectiveCourseTab !== 'tables' &&
-                extraTabs
-                  .find((t) => t.id === effectiveCourseTab)
-                  ?.sections.map((sec) => (
+              {extraTabs.map((extra) => (
+                <TabsPanel key={extra.id} keepMounted value={extra.id} className="pt-0 space-y-4">
+                  {extra.sections.map((sec) => (
                     <Surface
                       key={sec.id}
                       className="rounded-xl p-3.5 border space-y-2"
@@ -305,9 +281,11 @@ export const ReferenceDrawer: React.FC<ReferenceDrawerProps> = ({
                       </div>
                     </Surface>
                   ))}
+                </TabsPanel>
+              ))}
 
-              {effectiveCourseTab === 'tables' && activeCourse.id === 'mat1052' && (
-                <div className="space-y-4">
+              {activeCourse.id === 'mat1052' && (
+                <TabsPanel keepMounted value="tables" className="pt-0 space-y-4">
                   <Surface
                     className="rounded-xl p-3.5 border space-y-2"
                     style={{
@@ -346,13 +324,43 @@ export const ReferenceDrawer: React.FC<ReferenceDrawerProps> = ({
                       <RichText content={'Ghi nhớ: $P(Z > z) = 1 - \\Phi(z)$ và $\\Phi(-z) = 1 - \\Phi(z)$. Trong bài thi UET, bạn có thể mở **Phòng Lab Phân phối** để tra $\\Phi(z)$ tới 4 chữ số thập phân.'} />
                     </div>
                   </Surface>
-                </div>
+                </TabsPanel>
               )}
-            </>
-          ) : (
-            <>
-              {tab === 'algebra' && (
-                <>
+            </DrawerBody>
+          </Tabs>
+        ) : (
+          <Tabs
+            key="is2099"
+            value={tab}
+            onValueChange={(nextId) => {
+              if (typeof nextId === 'string') setTab(nextId as RefTab);
+            }}
+            className="flex min-h-0 flex-1 flex-col"
+          >
+            <div
+              className="px-4 py-2.5 border-b overflow-x-auto shrink-0"
+              style={{ borderColor: 'var(--border-subtle)' }}
+            >
+              <TabsList aria-label="Danh mục ký hiệu Cơ sở dữ liệu" className="min-w-max">
+                {is2099Tabs.map(({ id, label, Icon }) => (
+                  <TabsTab
+                    key={id}
+                    value={id}
+                    className="min-h-[36px] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden />
+                    <span>{label}</span>
+                  </TabsTab>
+                ))}
+                <TabsIndicator />
+              </TabsList>
+            </div>
+
+            <DrawerBody
+              data-testid="reference-drawer-scroll"
+              className="p-5 space-y-4 text-sm leading-relaxed"
+            >
+              <TabsPanel keepMounted value="algebra" className="pt-0 space-y-4">
                   <section className="space-y-2">
                     <h3
                       className="text-xs font-bold uppercase tracking-wider"
@@ -429,10 +437,9 @@ export const ReferenceDrawer: React.FC<ReferenceDrawerProps> = ({
                       />
                     </Surface>
                   </section>
-                </>
-              )}
+              </TabsPanel>
 
-              {tab === 'er' && (
+              <TabsPanel keepMounted value="er" className="pt-0 space-y-4">
                 <section className="space-y-3">
                   <Surface
                     className="rounded-xl p-3.5 border space-y-2"
@@ -462,9 +469,9 @@ export const ReferenceDrawer: React.FC<ReferenceDrawerProps> = ({
                     </div>
                   </Surface>
                 </section>
-              )}
+              </TabsPanel>
 
-              {tab === 'mapping' && (
+              <TabsPanel keepMounted value="mapping" className="pt-0 space-y-4">
                 <section className="space-y-3">
                   <Surface
                     className="rounded-xl p-3.5 border space-y-2"
@@ -486,9 +493,9 @@ export const ReferenceDrawer: React.FC<ReferenceDrawerProps> = ({
                     />
                   </Surface>
                 </section>
-              )}
+              </TabsPanel>
 
-              {tab === 'norm-sql' && (
+              <TabsPanel keepMounted value="norm-sql" className="pt-0 space-y-4">
                 <section className="space-y-3">
                   <Surface
                     className="rounded-xl p-3.5 border space-y-2.5"
@@ -529,10 +536,10 @@ export const ReferenceDrawer: React.FC<ReferenceDrawerProps> = ({
                     />
                   </Surface>
                 </section>
-              )}
-            </>
-          )}
-        </DrawerBody>
+              </TabsPanel>
+            </DrawerBody>
+          </Tabs>
+        )}
       </DrawerContent>
     </Drawer>
   );
