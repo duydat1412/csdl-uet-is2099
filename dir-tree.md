@@ -22,6 +22,7 @@
 - `src/main.tsx`, `src/testSetup.ts`, `src/vite-env.d.ts`
 - `src/styles/design-system.css` — Light/Dark glass tokens, `--coach-*` (formative), `--error-*` (exam/runtime).
 - `src/styles/liqui-theme.css` — Liqui `--lq-*` token mappings, portal styling, reduced-transparency/motion fallbacks.
+- `src/styles/home-landing.css` — Home hero and workspace preview, responsive layout and ambient motion.
 - `src/styles/glin-decor.css` — Tailwind v4 `aurora-shift` keyframes & mobile/reduced-mode rules for GlinUI decor.
 - `src/platform/types.ts` — `HubRouteId`, `LabToolDescriptor`, `ExamPaperSpec`, `ReferenceTabSpec`, `CourseManifest`, `hasEssayExam`.
 - `src/platform/version.ts` — `APP_VERSION` (`Beta v1.8`) & `CHANGELOG_ENTRIES`.

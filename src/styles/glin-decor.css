@@ -19,11 +19,6 @@
   animation: aurora-shift var(--aurora-duration, 18s) ease-in-out infinite;
 }
 
-/* Home keeps the gradients without continuously animating a large blurred layer. */
-.home-hero-aurora .animate-aurora-shift {
-  animation: none;
-}
-
 /* Keep decorative fixtures static on narrow viewports and reduced motion. */
 @media (max-width: 767px), (prefers-reduced-motion: reduce) {
   .animate-aurora-shift {

@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import React, { useRef } from 'react';
+import { Tabs } from '@base-ui/react/tabs';
+import { useInView } from 'motion/react';
 import {
   ArrowRightIcon,
   ArrowTopRightIcon,
@@ -9,14 +10,14 @@ import {
   MagnifyingGlassIcon,
   ReaderIcon,
 } from '@radix-ui/react-icons';
-import { Surface } from '@/components/common/Surface';
-import { AuroraBackground } from '@/components/ui/glin/aurora-background';
 import { BlurFade } from '@/components/ui/glin/blur-fade';
 import { Button } from '@/components/ui/liqui/button';
 import { MathFormula } from '../../components/common/MathFormula';
+import { useProgress } from '../../store/progressStore';
 import { useHub } from '../store/hubStore';
 import { CourseManifest, hasEssayExam } from '../types';
 import { APP_REPOSITORY_URL, APP_VERSION } from '../version';
+import '../../styles/home-landing.css';
 
 export interface HomePageProps {
   courses: CourseManifest[];
@@ -55,12 +56,12 @@ export const HomePage: React.FC<HomePageProps> = ({
   onOpenCommandPalette,
 }) => {
   const { navigate, selectCourse } = useHub();
-  const prefersReduced = useReducedMotion();
-  const [showcaseMode, setShowcaseMode] =
-    useState<(typeof SHOWCASE_MODES)[number]['id']>('algebra');
-
-  const activeShowcase =
-    SHOWCASE_MODES.find((m) => m.id === showcaseMode) ?? SHOWCASE_MODES[0];
+  const { state: progress, isStepCompleted } = useProgress();
+  const ambientRef = useRef<HTMLDivElement>(null);
+  const ambientInView = useInView(ambientRef);
+  const courseLessons = activeCourse.modules.flatMap((module) => module.lessons);
+  const currentLesson = courseLessons.find((lesson) => lesson.id === progress.currentLessonId) ?? courseLessons[0];
+  const completedSteps = currentLesson?.steps.filter((step) => isStepCompleted(step.id)).length ?? 0;
 
   const handleLaunchCourse = (
     courseId: string,
@@ -86,151 +87,148 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   return (
     <div className="w-full min-w-0 min-h-screen flex flex-col justify-between" style={{ fontVariantNumeric: 'tabular-nums' }}>
-      <div className="w-full mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 pt-4 pb-24 space-y-16 sm:space-y-20">
-        {/* Quiet Announcement Banner Strip (Release Version & Change Logs) */}
+      <section className="home-landing" aria-labelledby="home-landing-title">
         <div
-          className="w-full rounded-2xl px-4 sm:px-5 py-3 flex items-center justify-between gap-3.5"
-          style={{
-            backgroundColor: isDark ? 'rgba(255, 255, 255, 0.045)' : 'rgba(15, 23, 42, 0.04)',
-          }}
-        >
-          <span className="text-xs sm:text-[13px] font-medium" style={{ color: 'var(--text-secondary)' }}>
-            Phiên bản hiện tại: <strong style={{ color: 'var(--text-primary)' }}>STUDYHUB · {APP_VERSION}</strong> — Không gian tự học &amp; ôn thi đại học chuẩn Toán học LaTeX đã sẵn sàng.
-          </span>
-          <Button
-            variant="accent"
-            size="sm"
+          ref={typeof IntersectionObserver === 'function' ? ambientRef : undefined}
+          className="home-landing__ambient"
+          data-testid="home-hero-ambient"
+          data-in-view={ambientInView ? '' : undefined}
+          aria-hidden="true"
+        />
+        <div className="home-landing__hero">
+          <button
+            type="button"
             onClick={onOpenChangelog}
-            aria-label="Mở nhật ký phiên bản"
-            title="Xem nhật ký cập nhật"
-            glass={{ radius: 999 }}
-            className="!px-2.5 !py-1.5 min-w-[36px] min-h-[36px] shrink-0 rounded-full cursor-pointer"
+            className="home-landing__release"
+            aria-label={`Nhật ký cập nhật ${APP_VERSION}`}
           >
-            <ArrowTopRightIcon className="w-4 h-4" aria-hidden />
-          </Button>
+            <span className="home-landing__release-dot" aria-hidden="true" />
+            <span>{APP_VERSION}</span>
+            <span className="home-landing__release-label">Không gian học tập của bạn</span>
+            <ArrowTopRightIcon aria-hidden="true" />
+          </button>
+
+          <h1 id="home-landing-title">
+            Hiểu sâu bản chất.
+            <span>Tự tin làm chủ kiến thức.</span>
+          </h1>
+          <p className="home-landing__intro">
+            Từ trực giác đến công thức. Từ lý thuyết đến thực hành.
+            <br />
+            Một không gian tự học &amp; ôn thi đại học, theo mạch tư duy của bạn.
+          </p>
+
+          <div className="home-landing__actions">
+            <Button
+              type="button"
+              variant="accent"
+              glass={{ radius: 999 }}
+              data-testid="home-primary-cta"
+              className="home-landing__primary"
+              onClick={() => handleLaunchCourse(activeCourse.id, 'learn')}
+            >
+              Tham gia học ngay <ArrowRightIcon aria-hidden="true" />
+            </Button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('methodology')}
+              className="home-landing__secondary"
+            >
+              Phương pháp ↓
+            </button>
+          </div>
+
+          <p className="home-landing__affiliation">Nền tảng Học thuật Mở · ĐH Công nghệ, ĐHQGHN</p>
         </div>
 
-        {/* =====================================================================
-         * 1. SERENE EDITORIAL HERO SECTION (with decorative GlinUI Aurora sibling)
-         * =================================================================== */}
-        <section className="relative overflow-hidden rounded-3xl px-2 sm:px-6 py-6 sm:py-10">
-          <AuroraBackground
-            data-testid="home-hero-aurora"
-            className="home-hero-aurora"
-            blobCount={2}
-            duration={18}
-            colors={['var(--lq-aurora-a)', 'var(--lq-aurora-b)']}
-            intensity={isDark ? 0.24 : 0.28}
-          />
+        <section className="home-workspace" aria-labelledby="home-workspace-title" data-testid="home-workspace-preview">
+          <div className="home-workspace__bar">
+            <span className="home-workspace__dots" aria-hidden="true"><i /><i /><i /></span>
+            <span>studyhub / không gian học tập</span>
+            <span className="home-workspace__course">{activeCourse.code.replace(/^UET · /, '')}</span>
+          </div>
 
-          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-            <div className="lg:col-span-6 space-y-5">
-              <div className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-                Nền tảng Học thuật Mở · ĐH Công nghệ, ĐHQGHN
+          <div className="home-workspace__layout">
+            <nav className="home-workspace__sidebar" aria-label="Lối vào không gian học">
+              <div className="home-workspace__brand">
+                <img src="/branding/studyhub-favicon.png" width="24" height="24" alt="" />
+                <span>STUDYHUB</span>
               </div>
+              <button type="button" className="home-workspace__overview" onClick={() => navigate('dashboard')}>Tổng quan</button>
+              <button type="button" onClick={() => navigate('learn')}>Học tập</button>
+              <button type="button" onClick={() => navigate('labs')}>Phòng thí nghiệm</button>
+              <button type="button" onClick={() => navigate('exams')}>Luyện đề cuối kỳ</button>
+            </nav>
 
-              {prefersReduced ? (
-                <h1
-                  className="text-3xl sm:text-4xl lg:text-[44px] font-bold tracking-tight leading-[1.16]"
-                  style={{ color: 'var(--text-primary)' }}
-                >
-                  Hiểu sâu bản chất từng công thức, thực hành trực tiếp trên trình duyệt.
-                </h1>
-              ) : (
-                <motion.h1
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                  className="text-3xl sm:text-4xl lg:text-[44px] font-bold tracking-tight leading-[1.16]"
-                  style={{ color: 'var(--text-primary)' }}
-                >
-                  Hiểu sâu bản chất từng công thức, thực hành trực tiếp trên trình duyệt.
-                </motion.h1>
-              )}
-
-              <p
-                className="text-sm sm:text-base leading-relaxed max-w-xl"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                STUDYHUB biên soạn kiến thức đại học theo mạch tư duy từ trực giác
-                đến định nghĩa hình thức, kết hợp bài giải mẫu tự luận LaTeX,
-                phòng thí nghiệm mô phỏng dữ liệu và bộ đề ôn tập cuối kỳ cho từng môn học.
-              </p>
-
-              <div className="flex flex-wrap items-center gap-4 pt-2">
-                <Button
-                  variant="accent"
-                  size="md"
-                  glass={{ radius: 999 }}
-                  data-testid="home-primary-cta"
-                  onClick={() => handleLaunchCourse(activeCourse.id, 'learn')}
-                  className="min-h-[44px] rounded-full px-6 text-sm font-semibold cursor-pointer gap-2"
-                >
-                  <span>Tham gia học ngay</span>
-                  <ArrowRightIcon className="w-4 h-4" aria-hidden />
-                </Button>
-
-                <button
-                  type="button"
-                  onClick={() => scrollToSection('methodology')}
-                  className="bg-transparent border-0 px-2 py-2 min-h-[44px] text-sm font-medium cursor-pointer hover:underline"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  Phương pháp ↓
-                </button>
-
+            <div className="home-workspace__body">
+              <div className="home-workspace__intro">
+                <h2 id="home-workspace-title">Hôm nay, bạn muốn khám phá điều gì?</h2>
                 <button
                   type="button"
                   onClick={() => scrollToSection('course-catalog')}
-                  className="bg-transparent border-0 px-2 py-2 min-h-[44px] text-sm font-medium cursor-pointer hover:underline"
-                  style={{ color: 'var(--text-secondary)' }}
+                  className="home-workspace__catalog"
                 >
                   Học phần ↓
                 </button>
               </div>
-            </div>
 
-            {/* Single Calm Mathematical Preview Panel (flat Surface + single BlurFade reveal) */}
-            <div className="lg:col-span-6">
-              <Surface className="p-6 sm:p-8 space-y-5 shadow-sm">
-                <div
-                  className="flex flex-wrap items-center gap-6 border-b pb-3 text-xs font-medium"
-                  style={{ borderColor: 'var(--border-subtle)' }}
-                >
-                  {SHOWCASE_MODES.map((m) => {
-                    const active = showcaseMode === m.id;
-                    return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => setShowcaseMode(m.id)}
-                        className="bg-transparent border-0 pb-3 -mb-[13px] cursor-pointer transition-colors"
-                        style={{
-                          color: active ? 'var(--text-primary)' : 'var(--text-muted)',
-                          borderBottom: active
-                            ? '2px solid var(--accent-primary)'
-                            : '2px solid transparent',
-                        }}
-                      >
-                        {m.label}
-                      </button>
-                    );
-                  })}
-                </div>
+              <div className="home-workspace__cards">
+                <article className="home-workspace__card home-workspace__lesson">
+                  <p className="home-workspace__course-label">{activeCourse.shortTitle}</p>
+                  <h3>{currentLesson?.title ?? activeCourse.title}</h3>
+                  <p className="home-workspace__muted">{currentLesson?.subtitle ?? activeCourse.summary}</p>
+                  {currentLesson && (
+                    <div className="home-workspace__progress">
+                      <span>{completedSteps}/{currentLesson.steps.length} bước đã hoàn thành</span>
+                      <progress
+                        aria-label="Tiến độ bài học hiện tại"
+                        max={Math.max(1, currentLesson.steps.length)}
+                        value={completedSteps}
+                      />
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    className="home-workspace__continue"
+                    onClick={() => handleLaunchCourse(activeCourse.id, 'learn')}
+                  >
+                    {completedSteps > 0 ? 'Tiếp tục bài học' : 'Mở bài học'}
+                    <ArrowRightIcon aria-hidden="true" />
+                  </button>
+                </article>
 
-                <BlurFade data-testid="home-showcase-blurfade" once duration={240} blur={2} yOffset={6}>
-                  <div className="space-y-3">
-                    <MathFormula tex={activeShowcase.tex} displayMode />
-                    <p className="text-xs leading-relaxed pt-2" style={{ color: 'var(--text-secondary)' }}>
-                      {activeShowcase.note}
-                    </p>
-                  </div>
-                </BlurFade>
-              </Surface>
+                <article className="home-workspace__card">
+                  <h3>Thử ngay một công thức</h3>
+                  <Tabs.Root defaultValue="algebra" className="home-showcase">
+                    <Tabs.List className="home-showcase__tabs" aria-label="Ví dụ công thức" activateOnFocus>
+                      {SHOWCASE_MODES.map(({ id, label }) => (
+                        <Tabs.Tab key={id} value={id} className="home-showcase__tab">{label}</Tabs.Tab>
+                      ))}
+                    </Tabs.List>
+                    <BlurFade data-testid="home-showcase-blurfade" once duration={240} blur={2} yOffset={6}>
+                      {SHOWCASE_MODES.map(({ id, label, tex, note }) => (
+                        <Tabs.Panel key={id} value={id} keepMounted className="home-showcase__panel">
+                          <div
+                            className="home-showcase__formula"
+                            role="region"
+                            aria-label={`Công thức ${label}`}
+                            tabIndex={0}
+                          >
+                            <MathFormula tex={tex} displayMode />
+                          </div>
+                          <p className="home-workspace__muted">{note}</p>
+                        </Tabs.Panel>
+                      ))}
+                    </BlurFade>
+                  </Tabs.Root>
+                </article>
+              </div>
             </div>
           </div>
         </section>
+      </section>
 
+      <div className="w-full mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 pt-4 pb-24 space-y-16 sm:space-y-20">
         {/* =====================================================================
          * 2. ARCHITECTURAL 3-COLUMN OVERVIEW (Borderless Canvas Typography)
          * =================================================================== */}

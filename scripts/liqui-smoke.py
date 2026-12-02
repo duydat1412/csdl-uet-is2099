@@ -787,26 +787,51 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         bad_ctx.close()
         assert bad_failed_as_expected, "Broken brand asset 404 did not fail wait_for_brand_image check"
 
-        # 2. Static Home Aurora and a single BlurFade across mode switches
-        aurora_desktop = page.evaluate(
-            """() => {
-                const b = document.querySelector('[data-testid="home-hero-aurora"] [data-aurora-blob]');
-                if (!b) return null;
-                const cs = getComputedStyle(b);
-                return { anim: cs.animationName, bg: cs.backgroundImage };
-            }"""
-        )
-        assert aurora_desktop and aurora_desktop["anim"] == "none", (
-            f"Home Aurora should stay static within the release frame budget: {aurora_desktop}"
-        )
-        assert "radial-gradient" in aurora_desktop["bg"], f"Static Home Aurora lost its gradient: {aurora_desktop}"
-
+        # 2. Landing ambient motion and the live formula preview
+        ambient = page.get_by_test_id("home-hero-ambient")
+        ambient_selector = '[data-testid="home-hero-ambient"]'
         page.wait_for_function(
-            "() => parseFloat(getComputedStyle(document.querySelector('[data-testid=\"home-showcase-blurfade\"]')).opacity) >= 0.999",
+            """selector => {
+                const el = document.querySelector(selector);
+                return el?.getAnimations().some(animation => animation.playState === 'running');
+            }""",
+            arg=ambient_selector,
+            timeout=4000,
+        )
+        before = ambient.evaluate("el => getComputedStyle(el).transform")
+        page.wait_for_function(
+            """({selector, before}) => getComputedStyle(document.querySelector(selector)).transform !== before""",
+            arg={"selector": ambient_selector, "before": before},
+            timeout=1800,
+        )
+        paint = ambient.evaluate(
+            "el => { const css = getComputedStyle(el); return [css.backgroundImage, css.filter, css.pointerEvents]; }"
+        )
+        assert "radial-gradient" in paint[0] and paint[1:] == ["none", "none"], paint
+        page.emulate_media(reduced_motion="reduce")
+        assert ambient.evaluate("el => getComputedStyle(el).animationName") == "none"
+        page.emulate_media(reduced_motion="no-preference")
+        page.evaluate("document.documentElement.classList.add('reduce-transparency')")
+        assert ambient.evaluate("el => getComputedStyle(el).display") == "none"
+        page.evaluate("document.documentElement.classList.remove('reduce-transparency')")
+
+        showcase = page.get_by_role("tablist", name="Ví dụ công thức")
+        showcase.scroll_into_view_if_needed()
+        page.wait_for_function(
+            """() => parseFloat(getComputedStyle(document.querySelector('[data-testid="home-showcase-blurfade"]')).opacity) >= 0.999""",
             timeout=4000,
         )
         page.evaluate("() => { window.__bfNode = document.querySelector('[data-testid=\"home-showcase-blurfade\"]'); }")
-        page.get_by_role("button", name="Chuẩn hóa BCNF").click()
+        showcase.get_by_role("tab", name="Đại số Quan hệ").focus()
+        page.keyboard.press("ArrowRight")
+        selected = showcase.get_by_role("tab", name="Chuẩn hóa BCNF")
+        assert selected.get_attribute("aria-selected") == "true"
+        panel = page.get_by_role("tabpanel", name="Chuẩn hóa BCNF")
+        assert selected.get_attribute("aria-controls") == panel.get_attribute("id")
+        assert panel.get_by_role("region", name="Công thức Chuẩn hóa BCNF").is_visible()
+        showcase.get_by_role("tab", name="SQL Cuối kỳ").click()
+        assert page.get_by_role("tabpanel", name="SQL Cuối kỳ").is_visible()
+
         bf_traj = sample_style_trajectory(page, '[data-testid="home-showcase-blurfade"]', duration_ms=260, interval_ms=16)
         assert all(s.get("present") and s.get("opacity", 0) >= 0.999 for s in bf_traj), (
             f"BlurFade re-triggered animation on showcase switch: {bf_traj}"
@@ -814,6 +839,7 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         assert page.evaluate("() => window.__bfNode === document.querySelector('[data-testid=\"home-showcase-blurfade\"]')"), (
             "BlurFade replaced its wrapper node on showcase switch"
         )
+        page.evaluate("window.scrollTo(0, 0)")
 
         # Home catalog course code must use Be Vietnam Pro (not JetBrains Mono)
         course_font = page.evaluate(
@@ -918,6 +944,7 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         dlg.wait_for(state="visible", timeout=3000)
         inp = dlg.get_by_role("combobox")
         inp.wait_for(state="visible", timeout=3000)
+        page.wait_for_function("el => document.activeElement === el", arg=inp.element_handle(), timeout=3000)
 
         # Options must remain out of sequential Tab/Shift+Tab order
         page.keyboard.press("Tab")
@@ -1132,6 +1159,7 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
             if vw in (768, 390, 320):
                 wait_for_brand_image(page, "studyhub-favicon.png", timeout_ms=5000)
             if vw == 320:
+                assert ambient.evaluate("el => getComputedStyle(el).animationName") == "none"
                 mobile_targets = page.evaluate(
                     """() => {
                         const ids = ['[data-testid="shell-search-trigger"]', '.lq-shell__brand-btn', '[data-testid="global-course-select"]', '.lq-shell__streak-btn', '[data-testid="home-primary-cta"]'];
