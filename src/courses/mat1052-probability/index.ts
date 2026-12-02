@@ -16,6 +16,11 @@ export const MAT1052_COURSE: CourseManifest = {
   semesterTag: '2026–2027 · HK1 (Trọn bộ 15 Tuần · Final Ready)',
   accentHex: '#0A84FF',
   status: 'active',
+  catalog: {
+    color: '#EBC4FC',
+    icon: 'chart-no-axes-combined',
+    summary: 'Từ xác suất Bayes đến mô phỏng phân phối và kiểm định giả thuyết.',
+  },
   summary:
     'Hệ thống micro-step trực quan cho người học dễ mất tập trung (ADHD Focus Core): Tóm tắt dữ liệu, Tần suất tự nhiên Bayes, Mô phỏng CLT, Khoảng tin cậy & Kiểm định giả thuyết (Z, t, χ²), Suy luận Nhân quả và Đánh giá mô hình.',
   modules: [

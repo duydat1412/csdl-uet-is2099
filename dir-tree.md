@@ -23,6 +23,7 @@
 - `src/styles/design-system.css` — Light/Dark glass tokens, `--coach-*` (formative), `--error-*` (exam/runtime).
 - `src/styles/liqui-theme.css` — Liqui `--lq-*` token mappings, portal styling, reduced-transparency/motion fallbacks.
 - `src/styles/home-landing.css` — Home hero and workspace preview, responsive layout and ambient motion.
+- `src/styles/home-catalog.css` — Landing catalog, course covers and responsive layout.
 - `src/styles/glin-decor.css` — Tailwind v4 `aurora-shift` keyframes & mobile/reduced-mode rules for GlinUI decor.
 - `src/platform/types.ts` — `HubRouteId`, `LabToolDescriptor`, `ExamPaperSpec`, `ReferenceTabSpec`, `CourseManifest`, `hasEssayExam`.
 - `src/platform/version.ts` — `APP_VERSION` (`Beta v1.8`) & `CHANGELOG_ENTRIES`.
@@ -30,7 +31,8 @@
 - `src/platform/store/hubStore.ts` (+ `hubStore.test.ts`) — Multi-course active route, streak, 56d heatmap, `focusMode`, `recordEssayExamAttempt`.
 - `src/store/progressStore.ts` (+ `progressStore.test.ts`) — Lesson/step completion, answers, theme mode.
 - `src/platform/pages/`
-  - `HomePage.tsx` — Editorial landing page & active course catalog.
+  - `HomePage.tsx` — Editorial landing page and platform overview.
+  - `HomeCourseCatalog.tsx` — Manifest-driven course covers and template entry.
   - `DashboardPage.tsx` — Single-Next-Action spotlight, streak KPIs, 56d heatmap, exam history.
   - `CourseProgressTabs.tsx` — Local Dashboard Liqui Tabs for per-course chapter progress with height reservation.
   - `LearnPage.tsx` — Split workspace host syncing lesson steps, `EssayRecallWorkspace`, and `ReferenceDrawer`.

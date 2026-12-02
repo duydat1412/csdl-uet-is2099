@@ -595,11 +595,9 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     };
 
     const launchView = render(<App />);
-    const epnHeading = screen.getByRole('heading', { name: /Vật lí đại cương 2/i });
-    const epnCard = epnHeading.closest('div.rounded-2xl');
-    expect(epnCard).not.toBeNull();
+    const epnCard = screen.getByRole('article', { name: 'Vật lí đại cương 2' });
     fireEvent.click(
-      within(epnCard as HTMLElement).getByRole('button', { name: /Tham gia học phần/i }),
+      within(epnCard).getByRole('button', { name: /Tham gia học phần/i }),
     );
 
     expect(screen.getAllByText(/EPN1096/i).length).toBeGreaterThanOrEqual(1);
@@ -753,12 +751,10 @@ describe('STUDYHUB Beta v1.1 Multi-Course iOS Glass Shell Integration', () => {
     expect(readActivityTotal()).toBe(0);
 
     // Launch CNXHKH from Home catalog card
-    const cnxhkhCardTitle = screen.getByRole('heading', { name: /Chủ nghĩa xã hội khoa học/i });
-    const cardContainer = cnxhkhCardTitle.closest('div')?.parentElement;
-    expect(cardContainer).not.toBeNull();
-    expect(cardContainer?.textContent).toContain('Đề bốc từ 9 câu');
+    const cardContainer = screen.getByRole('article', { name: 'Chủ nghĩa xã hội khoa học' });
+    expect(within(cardContainer).getByRole('list', { name: 'Nội dung học phần' })).toHaveTextContent('Đề bốc từ 9 câu');
     fireEvent.click(
-      within(cardContainer as HTMLElement).getByRole('button', { name: /Tham gia học phần/i }),
+      within(cardContainer).getByRole('button', { name: /Tham gia học phần/i }),
     );
 
     // Learn phase: 2-mode reading -> per-block pop-out TipTap write -> Groq mock grade across 4 blocks -> Complete

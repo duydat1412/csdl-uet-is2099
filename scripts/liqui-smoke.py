@@ -854,10 +854,14 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         assert overview.get_by_role("tabpanel", name="Ôn thi").is_visible()
         page.evaluate("window.scrollTo(0, 0)")
 
-        # Home catalog course code must use Be Vietnam Pro (not JetBrains Mono)
-        course_font = page.evaluate(
-            "() => { const el = document.querySelector('#course-catalog span'); return el ? getComputedStyle(el).fontFamily : ''; }"
-        )
+        catalog = page.get_by_role("region", name="Danh mục Học phần")
+        covers = catalog.locator(".course-cover-card__cover")
+        assert covers.count() == len(open_course_codes)
+        cover_colors = covers.evaluate_all("els => els.map(el => getComputedStyle(el).backgroundColor)")
+        assert len(set(cover_colors)) == len(open_course_codes), cover_colors
+        assert catalog.get_by_role("button", name=re.compile("^Tham gia học phần")).count() == len(open_course_codes)
+        assert catalog.get_by_role("button", name="Mở khung mẫu").is_visible()
+        course_font = catalog.locator(".course-cover-card__code").first.evaluate("el => getComputedStyle(el).fontFamily")
         assert "JetBrains Mono" not in course_font and "Be Vietnam Pro" in course_font, (
             f"Home catalog course code used unexpected font: {course_font}"
         )
@@ -1184,6 +1188,7 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
                     "buttons => buttons.map(btn => ({height: btn.getBoundingClientRect().height, overflows: btn.scrollWidth > btn.clientWidth}))"
                 )
                 assert all(target["height"] >= 44 and not target["overflows"] for target in course_targets), course_targets
+                assert covers.evaluate_all("els => els.every(el => el.scrollWidth <= el.clientWidth)"), "Course cover overflow at 320px"
                 mobile_targets = page.evaluate(
                     """() => {
                         const ids = ['[data-testid="shell-search-trigger"]', '.lq-shell__brand-btn', '[data-testid="global-course-select"]', '.lq-shell__streak-btn', '[data-testid="home-primary-cta"]'];

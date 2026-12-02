@@ -11,6 +11,11 @@ export const IS2099_COURSE: CourseManifest = {
   semesterTag: 'Trọn bộ Ôn thi Cuối kỳ (C1 → C4_1 + SQL)',
   accentHex: '#007AFF',
   status: 'active',
+  catalog: {
+    color: '#B9C6FF',
+    icon: 'database',
+    summary: 'Thiết kế lược đồ, chuẩn hóa dữ liệu và thực hành truy vấn SQL.',
+  },
   summary:
     'Lộ trình 7 Chặng · 31 Bài học chuyên sâu bám sát 100% giáo trình UET: Kiến trúc 3 lược đồ, Thiết kế ER/EER, Ánh xạ Quan hệ, Đại số Quan hệ, Chuẩn hóa 1NF → BCNF và SQL thực chiến.',
   modules: CURRICULUM_MODULES,

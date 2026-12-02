@@ -89,6 +89,11 @@ export interface CourseManifest {
   accentHex: string;
   status: 'active' | 'template-sample' | 'coming-soon';
   summary: string;
+  catalog?: {
+    color: string;
+    icon: 'database' | 'chart-no-axes-combined' | 'network' | 'atom' | 'book-open-text';
+    summary: string;
+  };
   modules: ModuleSpec[];
   labs: LabToolDescriptor[];
   exams: ExamPaperSpec[];

@@ -24,6 +24,11 @@ export const INT2210_COURSE: CourseManifest = {
   semesterTag: '2026–2027 · HK1 (Luyện thi Tự luận 100%)',
   accentHex: '#10B981',
   status: 'active',
+  catalog: {
+    color: '#A8EBCF',
+    icon: 'network',
+    summary: 'Theo dấu thuật toán, từ sắp xếp và cây tìm kiếm đến đồ thị.',
+  },
   summary:
     'Lộ trình tự luận 100% theo chuẩn giáo trình Sedgewick/UET & đề thi thật 2022–2024: Đếm chính xác thao tác mảng, Union-Find, Stack/Queue, Sắp xếp & Tính ổn định, Binary Max-Heap, BST/AVL/LLRB, Bảng băm và Đồ thị (BFS, DFS, Tô-pô, MST, Dijkstra đa nguồn).',
   modules: [

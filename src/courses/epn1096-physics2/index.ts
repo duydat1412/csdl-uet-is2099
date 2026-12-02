@@ -18,6 +18,11 @@ export const EPN1096_COURSE: CourseManifest = {
   semesterTag: '2026–2027 · Ch. 1–17 · Luyện thi Tự luận',
   accentHex: '#0EA5E9',
   status: 'active',
+  catalog: {
+    color: '#ACE8FC',
+    icon: 'atom',
+    summary: 'Mô phỏng điện, từ và quang học. Luyện giải bài tập với đơn vị SI.',
+  },
   summary:
     'Lộ trình 6 chặng · 24 bài học micro-step từ Điện tĩnh, Mạch DC/AC, Từ trường, Sóng điện từ đến Quang học và Vật lí hiện đại, kèm 4 Lab tính chuẩn SI và 2 đề luyện tự luận.',
   modules: [

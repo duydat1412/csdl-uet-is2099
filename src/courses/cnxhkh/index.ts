@@ -103,6 +103,11 @@ export const CNXHKH_COURSE: CourseManifest = {
   semesterTag: 'Ôn tập Cuối kỳ',
   accentHex: '#B91C1C',
   status: 'active',
+  catalog: {
+    color: '#FFC7B5',
+    icon: 'book-open-text',
+    summary: 'Gợi nhớ bằng từ khóa và sơ đồ. Luyện viết theo tiêu chí chấm.',
+  },
   summary:
     'Ngân hàng 9 câu ôn thi cuối kỳ PHI1002 cho người học ADHD: đọc khối ý tô sáng & sơ đồ nhớ ảnh, viết lại từ keyword, chấm ngữ nghĩa theo barem với Groq và luyện đề bốc 2/9 câu trong 60 phút.',
   modules: CNXHKH_MODULES,

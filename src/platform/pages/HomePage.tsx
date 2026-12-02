@@ -13,8 +13,9 @@ import {
 } from '@radix-ui/react-icons';
 import { Button } from '@/components/ui/liqui/button';
 import { useHub } from '../store/hubStore';
-import { CourseManifest, hasEssayExam } from '../types';
+import { CourseManifest } from '../types';
 import { APP_REPOSITORY_URL, APP_VERSION } from '../version';
+import { HomeCourseCatalog } from './HomeCourseCatalog';
 import '../../styles/home-landing.css';
 
 export interface HomePageProps {
@@ -260,95 +261,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
         </section>
 
-        {/* =====================================================================
-         * 3. QUIET, RESTRAINED MULTI-COURSE DIRECTORY
-         * =================================================================== */}
-        <section
-          id="course-catalog"
-          className="pt-12 border-t space-y-6 scroll-mt-8"
-          style={{ borderColor: 'var(--border-subtle)' }}
-        >
-          <div className="space-y-1.5">
-            <h2 tabIndex={-1} className="text-xl sm:text-2xl font-bold tracking-tight">
-              Danh mục Học phần
-            </h2>
-            <p className="text-xs sm:text-sm" style={{ color: 'var(--text-secondary)' }}>
-              Chọn học phần để mở không gian bài giảng, phòng lab và đề ôn tập tương ứng.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {courses.map((course) => {
-              const totalLessons = course.modules.reduce((a, m) => a + m.lessons.length, 0);
-              const statusLabel =
-                course.status === 'active'
-                  ? 'Đang mở'
-                  : course.status === 'template-sample'
-                    ? 'Khung mẫu'
-                    : 'Sắp ra mắt';
-              return (
-                <div
-                  key={course.id}
-                  className="rounded-2xl border p-6 flex flex-col justify-between gap-5 transition-colors"
-                  style={{
-                    borderColor: 'var(--border-subtle)',
-                    backgroundColor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,255,255,0.55)',
-                  }}
-                >
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-semibold tabular-nums" style={{ color: 'var(--text-muted)' }}>
-                        {course.code} · {course.faculty}
-                      </span>
-                      <span style={{ color: 'var(--text-muted)' }}>{statusLabel}</span>
-                    </div>
-
-                    <h3 className="text-base sm:text-lg font-bold leading-snug">
-                      {course.title}
-                    </h3>
-                    <p className="text-xs sm:text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                      {course.summary}
-                    </p>
-
-                    {course.modules.length > 0 && (
-                      <div className="flex flex-wrap gap-2 pt-1 text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                        <span>{course.modules.length} Chặng</span>
-                        <span>·</span>
-                        <span>{totalLessons} Bài học</span>
-                        <span>·</span>
-                        <span>{course.labs.length} Phòng Lab</span>
-                        <span>·</span>
-                        <span>
-                          {hasEssayExam(course)
-                            ? `Đề bốc từ ${course.essayStudy!.questions.length} câu`
-                            : `${course.exams.length} Đề mẫu`}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-                    {course.modules.length > 0 ? (
-                      <button
-                        type="button"
-                        onClick={() => openCourse(course.id)}
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold hover:underline cursor-pointer w-fit bg-transparent border-0 p-0"
-                        style={{ color: 'var(--text-primary)' }}
-                      >
-                        <span>Tham gia học phần</span>
-                        <ArrowRightIcon className="w-3.5 h-3.5" aria-hidden />
-                      </button>
-                    ) : (
-                      <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                        Đang biên soạn theo khung mẫu <code className="font-mono">TEMPLATE-101</code>
-                      </span>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+        <HomeCourseCatalog courses={courses} onOpenCourse={openCourse} />
       </div>
 
       {/* =====================================================================
