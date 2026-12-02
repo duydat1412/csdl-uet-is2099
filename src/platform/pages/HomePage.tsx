@@ -114,7 +114,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           </h1>
           <p className="home-landing__intro">
             Từ trực giác đến công thức. Từ lý thuyết đến thực hành.
-            <br />
+            <br />{' '}
             Một không gian tự học &amp; ôn thi đại học, theo mạch tư duy của bạn.
           </p>
 

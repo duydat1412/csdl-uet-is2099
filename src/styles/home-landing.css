@@ -458,4 +458,14 @@
   .home-landing__intro br { display: none; }
   .home-workspace__layout { grid-template-columns: minmax(0, 1fr); }
   .home-workspace__sidebar { display: none; }
+  .home-showcase__tabs { gap: .4rem; }
+
+  .home-showcase__tab {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: .1rem;
+    line-height: 1.3;
+    white-space: normal;
+    text-wrap: balance;
+  }
 }

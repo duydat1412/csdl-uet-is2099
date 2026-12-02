@@ -1160,6 +1160,7 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
                 wait_for_brand_image(page, "studyhub-favicon.png", timeout_ms=5000)
             if vw == 320:
                 assert ambient.evaluate("el => getComputedStyle(el).animationName") == "none"
+                assert showcase.evaluate("el => el.scrollWidth === el.clientWidth"), "Home formula tab labels overflow at 320px"
                 mobile_targets = page.evaluate(
                     """() => {
                         const ids = ['[data-testid="shell-search-trigger"]', '.lq-shell__brand-btn', '[data-testid="global-course-select"]', '.lq-shell__streak-btn', '[data-testid="home-primary-cta"]'];
