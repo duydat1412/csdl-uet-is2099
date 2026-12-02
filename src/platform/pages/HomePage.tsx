@@ -42,7 +42,7 @@ const STUDY_MODES = [
   },
   {
     id: 'exams',
-    label: 'Luyện đề',
+    label: 'Ôn thi',
     icon: ClipboardCheck,
     title: 'Làm quen với dạng đề của từng môn',
     description: 'Làm bài có bấm giờ, đối chiếu đáp án hoặc tiêu chí chấm và xem lại kết quả trong mục Tiến độ.',

@@ -837,8 +837,8 @@ def run_shell_smoke(url: str, screenshot_dir: Path | None = None) -> None:
         panel = overview.get_by_role("tabpanel", name="Thực hành")
         assert selected.get_attribute("aria-controls") == panel.get_attribute("id")
         assert panel.get_by_role("heading", name="Thử nghiệm ngay trên trình duyệt").is_visible()
-        showcase.get_by_role("tab", name="Luyện đề").click()
-        assert overview.get_by_role("tabpanel", name="Luyện đề").is_visible()
+        showcase.get_by_role("tab", name="Ôn thi").click()
+        assert overview.get_by_role("tabpanel", name="Ôn thi").is_visible()
 
         bf_traj = sample_style_trajectory(page, '[data-testid="home-showcase-blurfade"]', duration_ms=260, interval_ms=16)
         assert all(s.get("present") and s.get("opacity", 0) >= 0.999 for s in bf_traj), (
