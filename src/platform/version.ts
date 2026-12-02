@@ -1,4 +1,4 @@
-export const APP_VERSION = 'Beta v1.8';
+export const APP_VERSION = 'Beta v1.8.1';
 export const APP_CODENAME = 'Liqui';
 export const APP_RELEASE_DATE = '2026-12-02';
 export const APP_REPOSITORY_URL = 'https://github.com/duydat1412/csdl-uet-is2099';
@@ -15,6 +15,17 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     version: APP_VERSION,
     date: APP_RELEASE_DATE,
+    tag: 'beta',
+    headline: 'Trang chủ mới cho toàn bộ STUDYHUB',
+    highlights: [
+      'Khám phá 5 học phần và cách học ngay trên trang chủ, với chuyển động thích ứng theo thiết bị và tùy chọn Giảm chuyển động.',
+      'Nhận diện từng học phần qua màu bìa, mã môn và biểu tượng riêng. Danh mục có bảng màu sáng và tối.',
+      'Header trang chủ hòa vào nền. Bộ chọn môn xuất hiện ở trang Học tập.',
+    ],
+  },
+  {
+    version: 'Beta v1.8',
+    date: '2026-12-02',
     tag: 'beta',
     headline: 'Giao diện Liqui cho toàn bộ không gian học tập',
     highlights: [

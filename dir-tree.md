@@ -6,7 +6,7 @@
 - `AGENTS.md` — Onboarding state, non-obvious conventions, gotchas, and context pointers.
 - `dir-tree.md` — This file index.
 - `.agents/skills/studyhub-lesson-design/SKILL.md` — Repo skill for lesson design, source/answer verification and written rubrics.
-- `index.html` — HTML shell, `/branding/studyhub-favicon.png` icon, & page `<title>` version badge (`Beta v1.8`).
+- `index.html` — HTML shell, `/branding/studyhub-favicon.png` icon, & page `<title>` version badge (`Beta v1.8.1`).
 - `package.json`, `tsconfig.json`, `vite.config.ts` — Scripts, TypeScript (`src/`, `server/`, `api/`), Vite/Vitest config & local `/api/grade-essay` dev middleware.
 - `components.json` — shadcn CLI paths and Liqui UI, Skiper UI, VengeanceUI registries.
 - `.gitignore`, `.vercelignore` — Keep `materials/` binaries out of git & Vercel builds.
@@ -26,7 +26,7 @@
 - `src/styles/home-catalog.css` — Landing catalog, light/dark palettes and responsive course covers.
 - `src/styles/glin-decor.css` — Tailwind v4 `aurora-shift` keyframes & mobile/reduced-mode rules for GlinUI decor.
 - `src/platform/types.ts` — `HubRouteId`, `LabToolDescriptor`, `ExamPaperSpec`, `ReferenceTabSpec`, `CourseManifest`, `hasEssayExam`.
-- `src/platform/version.ts` — `APP_VERSION` (`Beta v1.8`) & `CHANGELOG_ENTRIES`.
+- `src/platform/version.ts` — `APP_VERSION` (`Beta v1.8.1`) & `CHANGELOG_ENTRIES`.
 - `src/platform/essay/` — `gradeEssayClient.ts`, `practiceDraft.ts`, `examAttemptStorage.ts`.
 - `src/platform/store/hubStore.ts` (+ `hubStore.test.ts`) — Multi-course active route, streak, 56d heatmap, `focusMode`, `recordEssayExamAttempt`.
 - `src/store/progressStore.ts` (+ `progressStore.test.ts`) — Lesson/step completion, answers, theme mode.
