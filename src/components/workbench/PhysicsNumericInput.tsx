@@ -52,7 +52,7 @@ export const PhysicsNumericInput: React.FC<PhysicsNumericInputProps> = ({
   onCommit,
   scale = 1,
   displayDigits = 12,
-  className = 'w-full px-2 py-1.5 rounded-lg border font-mono text-xs',
+  className = 'w-full min-w-0 px-2 py-1.5 rounded-lg border font-mono text-xs',
   style,
   ariaLabel,
   placeholder,

@@ -1,5 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { BarChart3, RefreshCw, ScatterChart, Scale } from 'lucide-react';
+import { Surface } from '@/components/common/Surface';
+import { Button } from '@/components/ui/liqui/button';
+import { Checkbox, CheckboxLabel } from '@/components/ui/liqui/checkbox';
+import { Slider, SliderControl, SliderThumb, SliderTrack } from '@/components/ui/liqui/slider';
+import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@/components/ui/liqui/tabs';
 import {
   computeDescriptiveSummary,
   computeLinearRegression,
@@ -79,46 +84,47 @@ export const DescriptiveStatsWorkbench: React.FC<DescriptiveStatsWorkbenchProps>
 
   return (
     <div className="space-y-4">
-      <div
-        className="rounded-2xl p-4 border space-y-3"
-        style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-sm sm:text-base font-bold">{title}</h2>
-            {caption && (
-              <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                {caption}
-              </p>
-            )}
+      <Surface className="p-4 space-y-3">
+        <Tabs
+          value={mode}
+          onValueChange={(nextMode) => {
+            if (nextMode === 'boxplot' || nextMode === 'regression' || nextMode === 'simpson') {
+              setMode(nextMode);
+            }
+          }}
+          className="space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm sm:text-base font-bold">{title}</h2>
+              {caption && (
+                <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                  {caption}
+                </p>
+              )}
+            </div>
+            <div
+              data-testid="descriptive-tabs-scroll"
+              className="w-full sm:w-auto max-w-full min-w-0 overflow-x-auto"
+            >
+              <TabsList aria-label="Chế độ Thống kê mô tả" className="w-max">
+                {[
+                  { id: 'boxplot' as const, label: 'Boxplot & Outliers', Icon: BarChart3 },
+                  { id: 'regression' as const, label: 'Hồi quy OLS', Icon: ScatterChart },
+                  { id: 'simpson' as const, label: 'Nghịch lý Simpson', Icon: Scale },
+                ].map(({ id, label, Icon }) => (
+                  <TabsTab key={id} value={id} className="text-xs px-2.5 py-1 cursor-pointer">
+                    <Icon className="w-3.5 h-3.5" aria-hidden />
+                    <span>{label}</span>
+                  </TabsTab>
+                ))}
+                <TabsIndicator />
+              </TabsList>
+            </div>
           </div>
-          <div className="inline-flex rounded-lg p-0.5 border" style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-subtle)' }}>
-            {[
-              { id: 'boxplot' as const, label: 'Boxplot & Outliers', Icon: BarChart3 },
-              { id: 'regression' as const, label: 'Hồi quy OLS', Icon: ScatterChart },
-              { id: 'simpson' as const, label: 'Nghịch lý Simpson', Icon: Scale },
-            ].map(({ id, label, Icon }) => {
-              const active = mode === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setMode(id)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors"
-                  style={{
-                    backgroundColor: active ? 'var(--bg-surface)' : 'transparent',
-                    color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                  }}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
 
-        {mode === 'boxplot' && (
+          <TabsPanel keepMounted value="boxplot" className="pt-0">
+            {mode === 'boxplot' && (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-3 text-xs">
               <label className="flex items-center gap-1.5 flex-1 min-w-[200px]">
@@ -134,25 +140,31 @@ export const DescriptiveStatsWorkbench: React.FC<DescriptiveStatsWorkbenchProps>
                 />
               </label>
 
-              <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold">
-                <input
-                  type="checkbox"
+              <CheckboxLabel className="text-xs font-semibold cursor-pointer">
+                <Checkbox
                   checked={outlierEnabled}
-                  onChange={(e) => setOutlierEnabled(e.target.checked)}
+                  onCheckedChange={(checked) => setOutlierEnabled(Boolean(checked))}
                 />
                 <span>Thêm ngoại lai ({outlierVal})</span>
-              </label>
+              </CheckboxLabel>
 
               {outlierEnabled && (
-                <input
-                  type="range"
+                <Slider
                   min={25}
                   max={80}
+                  step={1}
                   value={outlierVal}
-                  onChange={(e) => setOutlierVal(Number(e.target.value))}
-                  aria-label="Kéo giá trị ngoại lai"
-                  className="w-28"
-                />
+                  onValueChange={(v) => {
+                    if (typeof v === 'number') setOutlierVal(v);
+                  }}
+                  className="w-32"
+                >
+                  <SliderControl>
+                    <SliderTrack>
+                      <SliderThumb aria-label="Kéo giá trị ngoại lai" />
+                    </SliderTrack>
+                  </SliderControl>
+                </Slider>
               )}
             </div>
 
@@ -211,30 +223,37 @@ export const DescriptiveStatsWorkbench: React.FC<DescriptiveStatsWorkbenchProps>
               </div>
             </div>
           </div>
-        )}
+            )}
+          </TabsPanel>
 
-        {mode === 'regression' && (
+          <TabsPanel keepMounted value="regression" className="pt-0">
+            {mode === 'regression' && (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <label className="inline-flex items-center gap-1.5 font-semibold cursor-pointer">
-                <input
-                  type="checkbox"
+              <CheckboxLabel className="text-xs font-semibold cursor-pointer">
+                <Checkbox
                   checked={includeLeveragePt}
-                  onChange={(e) => setIncludeLeveragePt(e.target.checked)}
+                  onCheckedChange={(checked) => setIncludeLeveragePt(Boolean(checked))}
                 />
                 <span>Thêm điểm đòn bẩy x = 9, y = {leverageY}</span>
-              </label>
+              </CheckboxLabel>
               {includeLeveragePt && (
-                <input
-                  type="range"
+                <Slider
                   min={1}
                   max={14}
                   step={0.5}
                   value={leverageY}
-                  onChange={(e) => setLeverageY(Number(e.target.value))}
-                  aria-label="Điều chỉnh y của điểm đòn bẩy"
+                  onValueChange={(v) => {
+                    if (typeof v === 'number') setLeverageY(v);
+                  }}
                   className="w-40"
-                />
+                >
+                  <SliderControl>
+                    <SliderTrack>
+                      <SliderThumb aria-label="Điều chỉnh y của điểm đòn bẩy" />
+                    </SliderTrack>
+                  </SliderControl>
+                </Slider>
               )}
             </div>
 
@@ -287,23 +306,26 @@ export const DescriptiveStatsWorkbench: React.FC<DescriptiveStatsWorkbenchProps>
               </div>
             </div>
           </div>
-        )}
+            )}
+          </TabsPanel>
 
-        {mode === 'simpson' && (
+          <TabsPanel keepMounted value="simpson" className="pt-0">
+            {mode === 'simpson' && (
           <div className="space-y-3 text-xs sm:text-sm">
             <div className="flex items-center justify-between">
               <span className="font-semibold">
                 Ví dụ UET · Tuần 3: So sánh Nhóm A vs Nhóm B trước &amp; sau khi tách biến nhiễu
               </span>
-              <button
+              <Button
                 type="button"
+                variant="glass"
+                size="sm"
                 onClick={() => setSimpsonAggregated((v) => !v)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer"
-                style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-primary)', borderColor: 'var(--accent-border)' }}
+                className="text-xs font-semibold cursor-pointer"
               >
-                <RefreshCw className="w-3.5 h-3.5" />
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden />
                 <span>{simpsonAggregated ? 'Tách theo Tầng (Strata)' : 'Gộp toàn bộ (Pooled)'}</span>
-              </button>
+              </Button>
             </div>
 
             {simpsonAggregated ? (
@@ -327,8 +349,10 @@ export const DescriptiveStatsWorkbench: React.FC<DescriptiveStatsWorkbenchProps>
               </div>
             )}
           </div>
-        )}
-      </div>
+            )}
+          </TabsPanel>
+        </Tabs>
+      </Surface>
 
       {challenge && onSaveAnswer && onSolved && (
         <NumericStepChallenger

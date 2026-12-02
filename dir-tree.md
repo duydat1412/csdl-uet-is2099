@@ -14,6 +14,7 @@
 - `public/branding/` — `studyhub-logo.webp` (desktop wordmark) and `studyhub-favicon.png` (compact narrow/favicon mark).
 - `public/assets/cnxhkh/` — `q1-b1.jpg`..`q2-b3.jpg` (7 AI Dual-Coding ADHD mnemonic illustrations).
 - `scripts/liqui-smoke.py` — Chromium Playwright smoke, contrast, reduced-prefs & production harness (`--mode baseline|fixtures|prod-check`).
+- `scripts/liqui-task5-smoke.py` — Chromium Playwright regression smoke gate for Task 5 Labs & Exam Arena.
 - `server/essay/` — `gradeEssay.ts` (+ `.test.ts`), `groq.ts` (Groq Chat Completions Structured Outputs adapter).
 
 ## 2. Platform Core (`src/platform/`, `src/store/`, `src/styles/`)
@@ -35,6 +36,7 @@
   - `LabsPage.tsx` — Free-play workbench selector (`course.labs`, incl. `essay-recall`).
   - `ExamArenaPage.tsx` — Timed 90m MCQ + Written rubric grader & delegation to `EssayExamArena`.
   - `EssayExamArena.tsx` (+ `.test.tsx`) — Random 2/9 60m essay arena (`exam` / `guided`), Groq + self-grading, one-time save.
+  - `LabsAndExamLiqui.test.tsx` — Task 5 Liqui regression tests for Labs, Static Exam, and Essay Exam.
 - `src/platform/ui/` — `ChangelogModal.tsx`, `CommandPalette.tsx`, `FloatingGlassDock.tsx`, `GlassPrimitives.tsx`, `LiquiAppShell.tsx` (`liqui-shell.css`), `LiquiFixturesPage.tsx` (dev fixture `?liqui-fixtures=1`), `SceneTransition.tsx`.
 - `src/platform/platformApp.test.tsx` — End-to-end shell, Focus Mode, ReferenceDrawer, Labs & Exam integration tests.
 

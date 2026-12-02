@@ -1,5 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { GitBranch, Grid3X3 } from 'lucide-react';
+import { Surface } from '@/components/common/Surface';
+import { Checkbox, CheckboxLabel } from '@/components/ui/liqui/checkbox';
+import { Slider, SliderControl, SliderThumb, SliderTrack } from '@/components/ui/liqui/slider';
 import { computeBayesDiagnostic, updateSequentialBayes } from '../../domain/stats/bayesEngine';
 import { NumericStepChallenge } from '../../domain/types';
 import { MathFormula } from '../common/MathFormula';
@@ -74,10 +77,7 @@ export const BayesExplorerWorkbench: React.FC<BayesExplorerWorkbenchProps> = ({
 
   return (
     <div className="space-y-4">
-      <div
-        className="rounded-2xl p-4 border space-y-3"
-        style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-      >
+      <Surface className="p-4 space-y-3">
         <div>
           <h2 className="text-sm sm:text-base font-bold">{title}</h2>
           {caption && (
@@ -89,53 +89,71 @@ export const BayesExplorerWorkbench: React.FC<BayesExplorerWorkbenchProps> = ({
 
         {/* Interactive Parameter Sliders */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <label className="p-2.5 rounded-xl border space-y-1" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
+          <div className="p-2.5 rounded-xl border space-y-1.5" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
             <div className="flex justify-between font-semibold">
               <span>Tỷ lệ gốc P(B)</span>
-              <span className="font-mono">{(prior * 100).toFixed(1)}%</span>
+              <span className="font-mono tabular-nums">{(prior * 100).toFixed(1)}%</span>
             </div>
-            <input
-              type="range"
+            <Slider
               min={0.005}
               max={0.5}
               step={0.005}
               value={prior}
-              onChange={(e) => setPrior(Number(e.target.value))}
-              className="w-full"
-            />
-          </label>
+              onValueChange={(v) => {
+                if (typeof v === 'number') setPrior(v);
+              }}
+            >
+              <SliderControl>
+                <SliderTrack>
+                  <SliderThumb aria-label="Tỷ lệ gốc P(B)" />
+                </SliderTrack>
+              </SliderControl>
+            </Slider>
+          </div>
 
-          <label className="p-2.5 rounded-xl border space-y-1" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
+          <div className="p-2.5 rounded-xl border space-y-1.5" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
             <div className="flex justify-between font-semibold">
               <span>Độ nhạy P(+ | B)</span>
-              <span className="font-mono">{(sensitivity * 100).toFixed(1)}%</span>
+              <span className="font-mono tabular-nums">{(sensitivity * 100).toFixed(1)}%</span>
             </div>
-            <input
-              type="range"
+            <Slider
               min={0.5}
               max={0.995}
               step={0.005}
               value={sensitivity}
-              onChange={(e) => setSensitivity(Number(e.target.value))}
-              className="w-full"
-            />
-          </label>
+              onValueChange={(v) => {
+                if (typeof v === 'number') setSensitivity(v);
+              }}
+            >
+              <SliderControl>
+                <SliderTrack>
+                  <SliderThumb aria-label="Độ nhạy P(+ | B)" />
+                </SliderTrack>
+              </SliderControl>
+            </Slider>
+          </div>
 
-          <label className="p-2.5 rounded-xl border space-y-1" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
+          <div className="p-2.5 rounded-xl border space-y-1.5" style={{ backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}>
             <div className="flex justify-between font-semibold">
               <span>Dương giả P(+ | Bᶜ)</span>
-              <span className="font-mono">{(fpr * 100).toFixed(1)}%</span>
+              <span className="font-mono tabular-nums">{(fpr * 100).toFixed(1)}%</span>
             </div>
-            <input
-              type="range"
+            <Slider
               min={0.005}
               max={0.3}
               step={0.005}
               value={fpr}
-              onChange={(e) => setFpr(Number(e.target.value))}
-              className="w-full"
-            />
-          </label>
+              onValueChange={(v) => {
+                if (typeof v === 'number') setFpr(v);
+              }}
+            >
+              <SliderControl>
+                <SliderTrack>
+                  <SliderThumb aria-label="Dương giả P(+ | Bᶜ)" />
+                </SliderTrack>
+              </SliderControl>
+            </Slider>
+          </div>
         </div>
 
         {/* Dual Natural Frequency Waffle + Decision Summary */}
@@ -181,17 +199,16 @@ export const BayesExplorerWorkbench: React.FC<BayesExplorerWorkbenchProps> = ({
               displayMode
             />
 
-            <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
-              <input
-                type="checkbox"
+            <CheckboxLabel className="text-xs font-semibold cursor-pointer">
+              <Checkbox
                 checked={secondPositive}
-                onChange={(e) => setSecondPositive(e.target.checked)}
+                onCheckedChange={(checked) => setSecondPositive(Boolean(checked))}
               />
               <span>Cập nhật nối tiếp: Dương tính lần 2 độc lập (+)</span>
-            </label>
+            </CheckboxLabel>
           </div>
         </div>
-      </div>
+      </Surface>
 
       {challenge && onSaveAnswer && onSolved && (
         <NumericStepChallenger

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CNXHKH_COURSE } from '../../courses/cnxhkh';
 import { EXAM_DURATION_MS } from '../../domain/essay/examAttempt';
@@ -114,11 +114,12 @@ describe('EssayExamArena', () => {
 
     // Clicking Bốc đề mới asks for confirmation instead of immediately wiping
     fireEvent.click(screen.getByRole('button', { name: /Bốc đề mới/i }));
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
     expect(screen.getByText(/Xác nhận bỏ lượt hiện tại/i)).toBeInTheDocument();
-    expect(screen.getAllByRole('textbox')[0].textContent).toBe('Bài đang làm dở');
 
-    // Switch to guided mode after confirming discard
+    // Cancel keeps active draft intact, then switch to guided mode after confirming discard
     fireEvent.click(screen.getByRole('button', { name: /Hủy/i }));
+    expect(screen.getAllByRole('textbox')[0].textContent).toBe('Bài đang làm dở');
     fireEvent.click(screen.getByRole('button', { name: /Luyện đề có gợi ý/i }));
     expect(screen.getByText(/Xác nhận bỏ lượt hiện tại/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận/i }));
@@ -238,7 +239,7 @@ describe('EssayExamArena', () => {
     expect(screen.queryAllByRole('button', { name: /Chấm .*Groq|Tự chấm theo barem/i })).toHaveLength(0);
   });
 
-  it('stops the old grading batch before sending another draft when a new attempt starts', async () => {
+  it('stops the old grading batch before sending another draft when a new attempt starts, and keeps old attempt if Hủy is chosen', async () => {
     let finishFirst!: (response: Response) => void;
     const firstResponse = new Promise<Response>((resolve) => {
       finishFirst = resolve;
@@ -249,6 +250,7 @@ describe('EssayExamArena', () => {
 
     renderArena();
     fireEvent.click(screen.getByRole('button', { name: /Bắt đầu làm đề/i }));
+    const oldAttemptId = screen.getByTestId('essay-exam-arena').getAttribute('data-attempt-id');
     const draftInputs = screen.getAllByRole('textbox');
     await typeIntoTipTap(draftInputs[0], 'Bản nháp câu đầu.');
     await typeIntoTipTap(draftInputs[1], 'Bản nháp câu sau chưa gửi.');
@@ -258,12 +260,90 @@ describe('EssayExamArena', () => {
     fireEvent.click(screen.getByRole('button', { name: /Chấm toàn bài bằng Groq/i }));
     expect(fetchSpy).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole('button', { name: /Bắt đầu lượt mới/i }));
+    // Clicking Bắt đầu lượt mới while grading is pending opens AlertDialog; Hủy keeps old attempt so it still receives result
+    const newAttemptBtn = screen.getByRole('button', { name: /Bắt đầu lượt mới/i });
+    newAttemptBtn.focus();
+    fireEvent.click(newAttemptBtn);
+    const dlg = await screen.findByRole('alertdialog');
+    expect(within(dlg).getByText(/đang chờ chấm và chưa lưu/i)).toBeVisible();
+    fireEvent.click(within(dlg).getByRole('button', { name: /^Hủy$/i }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(screen.getByTestId('essay-exam-arena').getAttribute('data-attempt-id')).toBe(oldAttemptId);
+
+    // Confirming Bắt đầu lượt mới aborts old request and ignores late response
+    fireEvent.click(newAttemptBtn);
+    const dlg2 = await screen.findByRole('alertdialog');
+    fireEvent.click(within(dlg2).getByRole('button', { name: /^Xác nhận$/i }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
     await act(async () => {
       finishFirst(makeGroqOk(firstQuestion));
     });
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('essay-exam-arena').getAttribute('data-attempt-id')).not.toBe(oldAttemptId);
     expect(screen.getAllByRole('textbox')[0].textContent?.trim() ?? '').toBe('');
+    expect(screen.getByText(/^(60:00|59:5[89])$/)).toBeVisible();
+  });
+
+  it('guards both Bốc đề mới and Bắt đầu lượt mới for submitted-ungraded and graded-unsaved attempts, but starts immediately after save', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as { questionId?: string };
+      const q = STUDY.questions.find((item) => item.id === body.questionId) ?? STUDY.questions[0];
+      return makeGroqOk(q);
+    });
+
+    const { unmount } = renderArena();
+    fireEvent.click(screen.getByRole('button', { name: /Bắt đầu làm đề/i }));
+    await typeIntoTipTap(screen.getAllByRole('textbox')[0], 'Bài viết câu 1 cần bảo vệ.');
+    fireEvent.click(screen.getByRole('button', { name: /Nộp bài/i }));
+
+    const attemptId = screen.getByTestId('essay-exam-arena').getAttribute('data-attempt-id');
+    const headingsBefore = screen.getAllByTestId('exam-question-heading').map((h) => h.textContent);
+
+    // Submitted, ungraded: Bốc đề mới opens dialog -> Hủy keeps attempt & restores focus
+    const redrawBtn = screen.getByRole('button', { name: /Bốc đề mới/i });
+    redrawBtn.focus();
+    fireEvent.click(redrawBtn);
+    const dlgUnsubmitted = await screen.findByRole('alertdialog');
+    expect(within(dlgUnsubmitted).getByText(/chưa được lưu vào Dashboard/i)).toBeVisible();
+    fireEvent.click(within(dlgUnsubmitted).getByRole('button', { name: /^Hủy$/i }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(screen.getByTestId('essay-exam-arena').getAttribute('data-attempt-id')).toBe(attemptId);
+    expect(screen.getAllByTestId('exam-question-heading').map((h) => h.textContent)).toEqual(headingsBefore);
+    expect(document.activeElement).toBe(redrawBtn);
+
+    // Grade via Groq (graded, unsaved) -> Bắt đầu lượt mới opens dialog -> Escape cancels & preserves storage
+    fireEvent.click(screen.getByRole('button', { name: /Chấm toàn bài bằng Groq/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Tổng điểm luyện tập: 5\.00\/10/i)).toBeVisible();
+    });
+
+    const newBtn = screen.getByRole('button', { name: /Bắt đầu lượt mới/i });
+    newBtn.focus();
+    fireEvent.click(newBtn);
+    const dlgGraded = await screen.findByRole('alertdialog');
+    fireEvent.keyDown(dlgGraded, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(screen.getByTestId('essay-exam-arena').getAttribute('data-attempt-id')).toBe(attemptId);
+    expect(screen.getByText(/Tổng điểm luyện tập: 5\.00\/10/i)).toBeVisible();
+    expect(document.activeElement).toBe(newBtn);
+
+    // Reload after cancel -> submitted/graded draft still in storage
+    unmount();
+    renderArena();
+    expect(screen.getByTestId('essay-exam-arena').getAttribute('data-attempt-id')).toBe(attemptId);
+    expect(screen.getAllByRole('textbox')[0].textContent).toBe('Bài viết câu 1 cần bảo vệ.');
+
+    // Save to Dashboard -> now Bắt đầu lượt mới starts immediately without dialog & preserves saved record
+    fireEvent.click(screen.getByRole('button', { name: /Lưu kết quả/i }));
+    expect(screen.getByRole('button', { name: /Đã lưu kết quả vào Dashboard/i })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /Bắt đầu lượt mới/i }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.getByTestId('essay-exam-arena').getAttribute('data-attempt-id')).not.toBe(attemptId);
+    const storedHub = JSON.parse(window.localStorage.getItem(HUB_STORAGE_KEY) || '{}') as {
+      examAttempts?: Array<{ id: string }>;
+    };
+    expect(storedHub.examAttempts).toHaveLength(1);
+    expect(storedHub.examAttempts?.[0].id).toBe(attemptId);
   });
 });
